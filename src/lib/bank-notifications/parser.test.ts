@@ -49,6 +49,23 @@ describe('Revolut notification contract', () => {
   ])('retains ambiguous messages for review: %s', (body) => {
     expect(parseBankNotification({ ...notification, body }, now).parsed).toBeNull();
   });
+  it.each([
+    'Hai speso 1.234 €',
+    'Hai speso 1,234 €',
+    'Hai speso 1.234.56 €',
+    'Hai speso 1,234,56 €',
+    'Hai speso 1.234,567 €',
+    'Hai speso 1 2,50 €',
+    'Hai speso +17 €',
+  ])('does not infer an amount from ambiguous grouping or formatting: %s', (body) => {
+    expect(parseBankNotification({ ...notification, body }, now).parsed).toBeNull();
+  });
+  it.each(['Hai speso 1.000,00 €', 'Hai speso 1,000.00 €'])(
+    'accepts a consistently grouped amount: %s',
+    (body) => {
+      expect(parseBankNotification({ ...notification, body }, now).parsed?.amount).toBe('1000.00');
+    }
+  );
   it('does not invent a timestamp or guess another bank', () => {
     const { occurredAt: _, ...withoutDate } = notification;
     expect(parseBankNotification(withoutDate, now).reason).toBe('missing_date');
