@@ -2319,6 +2319,8 @@
     "pending": "La richiesta è ancora in attesa di conferma. I dati sono conservati e un nuovo invio resta bloccato finché non arriva l’esito.",
     "recoveringTitle": "Verifica operazione",
     "recovering": "Sto controllando il tentativo precedente prima di inviare di nuovo.",
+    "checkStateBeforeRetry": "Non è disponibile un identificativo locale per recuperare il tentativo. Aggiorna i dati e controlla lo stato prima di decidere se inviare di nuovo.",
+    "retryOperation": "Riprova l’operazione",
     "timeout": "La risposta non è arrivata in tempo. I dati compilati sono conservati. Verifica se il salvataggio è riuscito prima di riprovare, per evitare duplicati.",
     "error": "Operazione non riuscita. I dati compilati sono conservati. Riprova tra poco.",
     "referenceUnavailable": "Non è stato possibile aggiornare conti e categorie. Ricarica i dati prima di inserire nuovi elementi.",
