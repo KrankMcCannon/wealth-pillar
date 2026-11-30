@@ -4,6 +4,7 @@ import type { BudgetPeriod } from '@/lib/types';
 import { serialize } from '@/lib/utils/serializer';
 import { resolveDb, type DbExecutor } from '@/server/repositories/db-executor';
 import { readWithRetry } from '@/server/db/read-with-retry';
+import { normalizeMoneyAmount } from '@/lib/utils/exact-money';
 
 export type InsertBudgetPeriod = typeof budgetPeriods.$inferInsert;
 export type UpdateBudgetPeriod = Partial<InsertBudgetPeriod>;
@@ -65,7 +66,10 @@ export class BudgetPeriodsRepository {
 
   static async create(data: InsertBudgetPeriod, executor: DbExecutor): Promise<BudgetPeriod> {
     const dbConn = executor;
-    const result = await dbConn.insert(budgetPeriods).values(data).returning();
+    const result = await dbConn
+      .insert(budgetPeriods)
+      .values(normalizePeriodAmounts(data))
+      .returning();
     return serialize(result[0]) as unknown as BudgetPeriod;
   }
 
@@ -77,7 +81,7 @@ export class BudgetPeriodsRepository {
     const dbConn = executor;
     const result = await dbConn
       .update(budgetPeriods)
-      .set({ ...data, updated_at: new Date() })
+      .set({ ...normalizePeriodAmounts(data), updated_at: new Date() })
       .where(eq(budgetPeriods.id, id))
       .returning();
     return serialize(result[0]) as unknown as BudgetPeriod;
@@ -87,4 +91,16 @@ export class BudgetPeriodsRepository {
     const dbConn = executor;
     await dbConn.delete(budgetPeriods).where(eq(budgetPeriods.id, id));
   }
+}
+
+function normalizePeriodAmounts<T extends Partial<InsertBudgetPeriod>>(data: T): T {
+  return {
+    ...data,
+    spendable_spent:
+      data.spendable_spent == null
+        ? data.spendable_spent
+        : normalizeMoneyAmount(data.spendable_spent),
+    reserve_saved:
+      data.reserve_saved == null ? data.reserve_saved : normalizeMoneyAmount(data.reserve_saved),
+  };
 }

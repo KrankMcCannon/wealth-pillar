@@ -1790,8 +1790,7 @@
         "notFound": "Budget not found",
         "unknown": "The operation could not be completed. Your form entries are preserved. Please try again."
       },
-      "periodHelp": "Annual targets allocate 1/12 of the amount to each budget period. Spending shown is for the current period.",
-      "overlapHelp": "Budgets may share categories. Each movement is counted only once in total spending."
+      "periodHelp": "Annual targets allocate 1/12 of the amount to each budget period. Spending shown is for the current period."
     },
     "Actions": {
       "errors": {
@@ -1800,6 +1799,7 @@
         "userRequired": "User is required",
         "noPermissionUserData": "You do not have permission to access this user's data.",
         "createFailed": "Failed to create budget",
+        "categoryAlreadyAssigned": "One or more categories are already assigned to another budget.",
         "userMissing": "The budget has no assigned user",
         "noPermissionUpdate": "You do not have permission to update this budget.",
         "cannotReassignAsMember": "You cannot assign the budget to another user.",
@@ -1892,6 +1892,7 @@
         "periodMustBeActive": "Only the open period can be deleted.",
         "rewindFailed": "Failed to delete this period and reopen the previous one",
         "budgetNotFound": "Budget not found in this period.",
+        "categoryAlreadyAssigned": "One or more categories are already assigned to another budget in this period.",
         "periodBudgetFailed": "Could not update this period's budget"
       }
     },
@@ -1914,7 +1915,7 @@
       "none": "No categories found.",
       "preview": "{shown} of {total} transactions · full daily totals",
       "viewAll": "View all ({count})",
-      "shared": "Categories shared with: {names}.",
+      "assignedTo": "Already assigned to: {names}",
       "annual": "Annual target",
       "allocation": "{cycle} per period · {annual} per year",
       "chartDay": "Day to inspect",
@@ -1930,8 +1931,6 @@
       "alphabetical": "Name",
       "partialDay": "partial · full total",
       "overLabel": "Limit exceeded",
-      "sharedTitle": "Shared categories",
-      "sharedNotice": "Shared categories: the same expense can count toward several envelopes.",
       "previousPeriod": "Closing period",
       "nextPeriod": "New start date",
       "dateChange": "{field}: {old} → {next}",

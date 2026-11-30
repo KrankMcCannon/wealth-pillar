@@ -1,5 +1,6 @@
 import { recurringReadColumns, relationalReadsEnabled } from './relational-projections';
 import { resolveDb, type DbExecutor } from './db-executor';
+import { normalizeMoneyAmount } from '@/lib/utils/exact-money';
 import { recurringTransactions, accounts, transactions } from '@/server/db/schema';
 import { eq, arrayOverlaps, arrayContains, and, sql, exists } from 'drizzle-orm';
 import { readWithRetry } from '@/server/db/read-with-retry';
@@ -110,7 +111,10 @@ export class RecurringRepository {
   }
 
   static async create(data: typeof recurringTransactions.$inferInsert, executor: DbExecutor) {
-    const results = await executor.insert(recurringTransactions).values(data).returning();
+    const results = await executor
+      .insert(recurringTransactions)
+      .values({ ...data, amount: normalizeMoneyAmount(data.amount) })
+      .returning();
     return results.length > 0 ? results[0] : null;
   }
 
@@ -122,7 +126,11 @@ export class RecurringRepository {
   ) {
     const results = await executor
       .update(recurringTransactions)
-      .set({ ...data, updated_at: new Date() })
+      .set({
+        ...data,
+        amount: data.amount === undefined ? undefined : normalizeMoneyAmount(data.amount),
+        updated_at: new Date(),
+      })
       .where(seriesConditions(id, scope, executor))
       .returning();
     return results.length > 0 ? results[0] : null;

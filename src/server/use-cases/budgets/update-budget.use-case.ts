@@ -7,6 +7,11 @@ import type { UpdateBudgetInput } from './types';
 import type { Budget } from '@/lib/types';
 import { invalidateBudgetCaches } from '@/lib/utils/cache-utils';
 import { financialTransaction } from '@/server/repositories/db-executor';
+import {
+  assertBudgetCategoriesExclusive,
+  BudgetCategoryConflictError,
+  isBudgetCategoryConflict,
+} from './budget-category-conflict';
 
 export async function updateBudgetUseCase(
   id: string,
@@ -31,6 +36,7 @@ export async function updateBudgetUseCase(
   if (data.categories?.length === 0) {
     throw new Error('At least one category is required');
   }
+  if (data.categories) assertBudgetCategoriesExclusive([], data.categories);
   if (data.user_id !== undefined && data.user_id.trim() === '') {
     throw new Error('User ID cannot be empty');
   }
@@ -44,12 +50,19 @@ export async function updateBudgetUseCase(
   if (data.categories !== undefined) updateData.categories = data.categories;
   if (data.user_id !== undefined) updateData.user_id = data.user_id;
 
-  const { existing, updatedBudget } = await financialTransaction(async (tx) => {
-    const existing = await BudgetsRepository.getById(id, scope, tx);
-    if (!existing) throw new Error('Budget not found');
-    const updatedBudget = await BudgetsRepository.update(id, updateData, tx, scope);
-    return { existing, updatedBudget };
-  });
+  let existing: Budget;
+  let updatedBudget: Budget;
+  try {
+    ({ existing, updatedBudget } = await financialTransaction(async (tx) => {
+      const existing = await BudgetsRepository.getById(id, scope, tx);
+      if (!existing) throw new Error('Budget not found');
+      const updatedBudget = await BudgetsRepository.update(id, updateData, tx, scope);
+      return { existing, updatedBudget };
+    }));
+  } catch (error) {
+    if (isBudgetCategoryConflict(error)) throw new BudgetCategoryConflictError();
+    throw error;
+  }
 
   invalidateBudgetCaches({
     budgetId: id,

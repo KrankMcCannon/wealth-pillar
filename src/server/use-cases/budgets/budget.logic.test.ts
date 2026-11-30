@@ -146,9 +146,12 @@ describe('buildBudgetsByUserPure', () => {
     };
     const budgets = [
       budget({ id: 'b-1', categories: ['food'] }),
-      budget({ id: 'b-2', categories: ['food'], description: 'Food 2' }),
+      budget({ id: 'b-2', categories: ['transport'], description: 'Transport' }),
     ];
-    const transactions = [tx({ date: '2024-06-10', amount: 100 })];
+    const transactions = [
+      tx({ id: 'food', date: '2024-06-10', amount: 100 }),
+      tx({ id: 'transport', date: '2024-06-10', amount: 100, category: 'transport' }),
+    ];
     const result = buildBudgetsByUserPure(
       [user],
       budgets,
@@ -353,11 +356,12 @@ describe('calculateEnvelopePeriodTotals', () => {
     const budgets = [
       budget({ id: 'personal', amount: 200, categories: ['hobby'] }),
       budget({ id: 'food-a', amount: 400, categories: ['food'] }),
-      budget({ id: 'food-b', amount: 100, categories: ['food'] }),
+      budget({ id: 'transport', amount: 100, categories: ['transport'] }),
     ];
     const transactions = [
       tx({ id: 'refund', amount: 50, type: 'income', category: 'hobby', date: '2024-06-10' }),
       tx({ id: 'groceries', amount: 80, category: 'food', date: '2024-06-10' }),
+      tx({ id: 'bus', amount: 80, category: 'transport', date: '2024-06-10' }),
     ];
     const totals = calculateEnvelopePeriodTotals(
       budgets,

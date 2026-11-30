@@ -1,5 +1,6 @@
 import { resolveDb, type DbExecutor } from './db-executor';
 import { portfolioValueSnapshots } from '@/server/db/schema';
+import { normalizeMoneyAmount } from '@/lib/utils/exact-money';
 import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 
 export class PortfolioSnapshotRepository {
@@ -44,7 +45,12 @@ export class PortfolioSnapshotRepository {
     for (let index = 0; index < rows.length; index += 500) {
       await executor
         .insert(portfolioValueSnapshots)
-        .values(rows.slice(index, index + 500))
+        .values(
+          rows.slice(index, index + 500).map((row) => ({
+            ...row,
+            value: normalizeMoneyAmount(row.value),
+          }))
+        )
         .onConflictDoUpdate({
           target: [portfolioValueSnapshots.user_id, portfolioValueSnapshots.snapshot_date],
           set: { value: sql`excluded.value` },

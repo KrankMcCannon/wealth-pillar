@@ -53,12 +53,8 @@
           "name": "account_users_account_id_fkey",
           "tableFrom": "account_users",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -66,12 +62,8 @@
           "name": "account_users_user_id_fkey",
           "tableFrom": "account_users",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -79,20 +71,14 @@
       "compositePrimaryKeys": {
         "account_users_pkey": {
           "name": "account_users_pkey",
-          "columns": [
-            "account_id",
-            "user_id"
-          ]
+          "columns": ["account_id", "user_id"]
         }
       },
       "uniqueConstraints": {
         "account_users_account_id_position_key": {
           "name": "account_users_account_id_position_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "account_id",
-            "position"
-          ]
+          "columns": ["account_id", "position"]
         }
       },
       "policies": {},
@@ -230,12 +216,8 @@
           "name": "accounts_group_id_fkey",
           "tableFrom": "accounts",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -245,10 +227,7 @@
         "accounts_id_group_unique": {
           "name": "accounts_id_group_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "group_id"
-          ]
+          "columns": ["id", "group_id"]
         }
       },
       "policies": {
@@ -256,34 +235,26 @@
           "name": "Users can view their accounts",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "(EXISTS ( SELECT 1\n   FROM users u\n  WHERE ((u.clerk_id = (auth.jwt() ->> 'sub'::text)) AND ((u.id = ANY (accounts.user_ids)) OR (u.group_id = accounts.group_id)))))"
         },
         "Users can update their accounts": {
           "name": "Users can update their accounts",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can create accounts in their group": {
           "name": "Users can create accounts in their group",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can delete their accounts": {
           "name": "Users can delete their accounts",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {
@@ -443,9 +414,7 @@
         "available_shares_symbol_key": {
           "name": "available_shares_symbol_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "symbol"
-          ]
+          "columns": ["symbol"]
         }
       },
       "policies": {},
@@ -599,12 +568,8 @@
           "name": "bank_connections_user_id_users_id_fk",
           "tableFrom": "bank_connections",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -612,12 +577,8 @@
           "name": "bank_connections_group_id_groups_id_fk",
           "tableFrom": "bank_connections",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -625,12 +586,8 @@
           "name": "bank_connections_account_id_accounts_id_fk",
           "tableFrom": "bank_connections",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -638,14 +595,8 @@
           "name": "bank_connections_account_group_fkey",
           "tableFrom": "bank_connections",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id",
-            "group_id"
-          ],
-          "columnsTo": [
-            "id",
-            "group_id"
-          ],
+          "columnsFrom": ["account_id", "group_id"],
+          "columnsTo": ["id", "group_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -655,9 +606,7 @@
         "bank_connections_token_hash_unique": {
           "name": "bank_connections_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -761,12 +710,8 @@
           "name": "bank_merchant_rules_group_id_groups_id_fk",
           "tableFrom": "bank_merchant_rules",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -774,12 +719,8 @@
           "name": "bank_merchant_rules_user_id_users_id_fk",
           "tableFrom": "bank_merchant_rules",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -976,12 +917,8 @@
           "name": "bank_notification_events_connection_id_bank_connections_id_fk",
           "tableFrom": "bank_notification_events",
           "tableTo": "bank_connections",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["connection_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -989,12 +926,8 @@
           "name": "bank_notification_events_group_id_groups_id_fk",
           "tableFrom": "bank_notification_events",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1002,12 +935,8 @@
           "name": "bank_notification_events_user_id_users_id_fk",
           "tableFrom": "bank_notification_events",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1015,12 +944,8 @@
           "name": "bank_notification_events_account_id_accounts_id_fk",
           "tableFrom": "bank_notification_events",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1028,14 +953,8 @@
           "name": "bank_events_account_group_fkey",
           "tableFrom": "bank_notification_events",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id",
-            "group_id"
-          ],
-          "columnsTo": [
-            "id",
-            "group_id"
-          ],
+          "columnsFrom": ["account_id", "group_id"],
+          "columnsTo": ["id", "group_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1043,12 +962,8 @@
           "name": "bank_events_transaction_fkey",
           "tableFrom": "bank_notification_events",
           "tableTo": "transactions",
-          "columnsFrom": [
-            "transaction_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["transaction_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1115,12 +1030,8 @@
           "name": "budget_categories_budget_id_fkey",
           "tableFrom": "budget_categories",
           "tableTo": "budgets",
-          "columnsFrom": [
-            "budget_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["budget_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1128,12 +1039,8 @@
           "name": "budget_categories_category_key_fkey",
           "tableFrom": "budget_categories",
           "tableTo": "categories",
-          "columnsFrom": [
-            "category_key"
-          ],
-          "columnsTo": [
-            "key"
-          ],
+          "columnsFrom": ["category_key"],
+          "columnsTo": ["key"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1141,20 +1048,14 @@
       "compositePrimaryKeys": {
         "budget_categories_pkey": {
           "name": "budget_categories_pkey",
-          "columns": [
-            "budget_id",
-            "category_key"
-          ]
+          "columns": ["budget_id", "category_key"]
         }
       },
       "uniqueConstraints": {
         "budget_categories_budget_id_position_key": {
           "name": "budget_categories_budget_id_position_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "budget_id",
-            "position"
-          ]
+          "columns": ["budget_id", "position"]
         }
       },
       "policies": {},
@@ -1366,12 +1267,8 @@
           "name": "budget_periods_user_id_fkey",
           "tableFrom": "budget_periods",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1538,12 +1435,8 @@
           "name": "budgets_group_id_fkey",
           "tableFrom": "budgets",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1551,14 +1444,8 @@
           "name": "budgets_user_group_fkey",
           "tableFrom": "budgets",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "group_id"
-          ],
-          "columnsTo": [
-            "id",
-            "group_id"
-          ],
+          "columnsFrom": ["user_id", "group_id"],
+          "columnsTo": ["id", "group_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1570,34 +1457,26 @@
           "name": "Users can view their own budgets",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "(user_id IN ( SELECT users.id\n   FROM users\n  WHERE (users.clerk_id = (auth.jwt() ->> 'sub'::text))))"
         },
         "Users can update their own budgets": {
           "name": "Users can update their own budgets",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can create their own budgets": {
           "name": "Users can create their own budgets",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can delete their own budgets": {
           "name": "Users can delete their own budgets",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {
@@ -1723,12 +1602,8 @@
           "name": "categories_group_id_fkey",
           "tableFrom": "categories",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1738,9 +1613,7 @@
         "categories_key_key": {
           "name": "categories_key_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {
@@ -1748,18 +1621,14 @@
           "name": "Categories are readable by all authenticated users",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "authenticated"
-          ],
+          "to": ["authenticated"],
           "using": "true"
         },
         "Only admins can modify categories": {
           "name": "Only admins can modify categories",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {},
@@ -1847,12 +1716,8 @@
           "name": "financial_operations_actor_id_fkey",
           "tableFrom": "financial_operations",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1860,12 +1725,8 @@
           "name": "financial_operations_group_id_fkey",
           "tableFrom": "financial_operations",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1873,12 +1734,7 @@
       "compositePrimaryKeys": {
         "financial_operations_pkey": {
           "name": "financial_operations_pkey",
-          "columns": [
-            "group_id",
-            "actor_id",
-            "kind",
-            "operation_id"
-          ]
+          "columns": ["group_id", "actor_id", "kind", "operation_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2080,12 +1936,8 @@
           "name": "group_invitations_group_id_fkey",
           "tableFrom": "group_invitations",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2093,12 +1945,8 @@
           "name": "group_invitations_invited_by_user_id_fkey",
           "tableFrom": "group_invitations",
           "tableTo": "users",
-          "columnsFrom": [
-            "invited_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invited_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2108,9 +1956,7 @@
         "group_invitations_invitation_token_key": {
           "name": "group_invitations_invitation_token_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "invitation_token"
-          ]
+          "columns": ["invitation_token"]
         }
       },
       "policies": {
@@ -2118,34 +1964,26 @@
           "name": "Group members can view their group invitations",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "(group_id IN ( SELECT users.group_id\n   FROM users\n  WHERE (users.clerk_id = (auth.uid())::text)))"
         },
         "Group admins can create invitations": {
           "name": "Group admins can create invitations",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Group admins can update invitations": {
           "name": "Group admins can update invitations",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Group admins can delete invitations": {
           "name": "Group admins can delete invitations",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {
@@ -2352,34 +2190,26 @@
           "name": "Users can view their groups",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "(EXISTS ( SELECT 1\n   FROM users u\n  WHERE ((u.clerk_id = (auth.jwt() ->> 'sub'::text)) AND (u.id = ANY (groups.user_ids)))))"
         },
         "Admins can update their groups": {
           "name": "Admins can update their groups",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Superadmins can create groups": {
           "name": "Superadmins can create groups",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Superadmins can delete groups": {
           "name": "Superadmins can delete groups",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {
@@ -2512,12 +2342,8 @@
           "name": "investments_user_id_fkey",
           "tableFrom": "investments",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2529,34 +2355,26 @@
           "name": "Users can view their own investments",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "((auth.uid())::text = ( SELECT users.clerk_id\n   FROM users\n  WHERE (users.id = investments.user_id)))"
         },
         "Users can insert their own investments": {
           "name": "Users can insert their own investments",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can update their own investments": {
           "name": "Users can update their own investments",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can delete their own investments": {
           "name": "Users can delete their own investments",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {},
@@ -2738,12 +2556,8 @@
           "name": "portfolio_value_snapshots_user_id_fkey",
           "tableFrom": "portfolio_value_snapshots",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2751,10 +2565,7 @@
       "compositePrimaryKeys": {
         "portfolio_value_snapshots_pkey": {
           "name": "portfolio_value_snapshots_pkey",
-          "columns": [
-            "user_id",
-            "snapshot_date"
-          ]
+          "columns": ["user_id", "snapshot_date"]
         }
       },
       "uniqueConstraints": {},
@@ -2763,26 +2574,20 @@
           "name": "Users can view their own portfolio snapshots",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "((auth.uid())::text = ( SELECT users.clerk_id\n   FROM users\n  WHERE (users.id = portfolio_value_snapshots.user_id)))"
         },
         "Users can insert their own portfolio snapshots": {
           "name": "Users can insert their own portfolio snapshots",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can update their own portfolio snapshots": {
           "name": "Users can update their own portfolio snapshots",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {},
@@ -2967,12 +2772,8 @@
           "name": "recurring_transactions_account_id_fkey",
           "tableFrom": "recurring_transactions",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2984,34 +2785,26 @@
           "name": "Users can view their associated recurring transactions",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "((auth.uid())::text = ANY (user_ids))"
         },
         "Users can create recurring transactions for themselves": {
           "name": "Users can create recurring transactions for themselves",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can update their associated recurring transactions": {
           "name": "Users can update their associated recurring transactions",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can delete their associated recurring transactions": {
           "name": "Users can delete their associated recurring transactions",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {
@@ -3081,12 +2874,8 @@
           "name": "recurring_users_recurring_id_fkey",
           "tableFrom": "recurring_users",
           "tableTo": "recurring_transactions",
-          "columnsFrom": [
-            "recurring_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recurring_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3094,12 +2883,8 @@
           "name": "recurring_users_user_id_fkey",
           "tableFrom": "recurring_users",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3107,20 +2892,14 @@
       "compositePrimaryKeys": {
         "recurring_users_pkey": {
           "name": "recurring_users_pkey",
-          "columns": [
-            "recurring_id",
-            "user_id"
-          ]
+          "columns": ["recurring_id", "user_id"]
         }
       },
       "uniqueConstraints": {
         "recurring_users_recurring_id_position_key": {
           "name": "recurring_users_recurring_id_position_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "recurring_id",
-            "position"
-          ]
+          "columns": ["recurring_id", "position"]
         }
       },
       "policies": {},
@@ -3763,14 +3542,8 @@
           "name": "transactions_account_group_fkey",
           "tableFrom": "transactions",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id",
-            "group_id"
-          ],
-          "columnsTo": [
-            "id",
-            "group_id"
-          ],
+          "columnsFrom": ["account_id", "group_id"],
+          "columnsTo": ["id", "group_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3778,14 +3551,8 @@
           "name": "transactions_destination_group_fkey",
           "tableFrom": "transactions",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "to_account_id",
-            "group_id"
-          ],
-          "columnsTo": [
-            "id",
-            "group_id"
-          ],
+          "columnsFrom": ["to_account_id", "group_id"],
+          "columnsTo": ["id", "group_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3793,14 +3560,8 @@
           "name": "transactions_user_group_fkey",
           "tableFrom": "transactions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "group_id"
-          ],
-          "columnsTo": [
-            "id",
-            "group_id"
-          ],
+          "columnsFrom": ["user_id", "group_id"],
+          "columnsTo": ["id", "group_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3808,12 +3569,8 @@
           "name": "fk_transactions_group_id",
           "tableFrom": "transactions",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3821,12 +3578,8 @@
           "name": "fk_transactions_recurring_series_id",
           "tableFrom": "transactions",
           "tableTo": "recurring_transactions",
-          "columnsFrom": [
-            "recurring_series_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recurring_series_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3834,12 +3587,8 @@
           "name": "fk_transactions_user_id",
           "tableFrom": "transactions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3851,33 +3600,25 @@
           "name": "Users can view their own transactions and group transactions",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can create their own transactions": {
           "name": "Users can create their own transactions",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can update their own transactions": {
           "name": "Users can update their own transactions",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can delete their own transactions": {
           "name": "Users can delete their own transactions",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {
@@ -3989,12 +3730,8 @@
           "name": "user_preferences_user_id_fkey",
           "tableFrom": "user_preferences",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4004,9 +3741,7 @@
         "user_preferences_user_id_key": {
           "name": "user_preferences_user_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         }
       },
       "policies": {
@@ -4014,26 +3749,20 @@
           "name": "Users can view their own preferences",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "((auth.uid())::text IN ( SELECT users.clerk_id\n   FROM users\n  WHERE (users.id = user_preferences.user_id)))"
         },
         "Users can update their own preferences": {
           "name": "Users can update their own preferences",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Users can insert their own preferences": {
           "name": "Users can insert their own preferences",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {},
@@ -4209,12 +3938,8 @@
           "name": "users_group_id_fkey",
           "tableFrom": "users",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -4222,12 +3947,8 @@
           "name": "users_default_account_id_fkey",
           "tableFrom": "users",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "default_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["default_account_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4237,24 +3958,17 @@
         "users_clerk_id_key": {
           "name": "users_clerk_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "clerk_id"
-          ]
+          "columns": ["clerk_id"]
         },
         "users_email_key": {
           "name": "users_email_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         },
         "users_id_group_unique": {
           "name": "users_id_group_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "group_id"
-          ]
+          "columns": ["id", "group_id"]
         }
       },
       "policies": {
@@ -4262,34 +3976,26 @@
           "name": "Users can view users in their group",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "(group_id IN ( SELECT users_1.group_id\n   FROM users users_1\n  WHERE (users_1.clerk_id = (auth.jwt() ->> 'sub'::text))))"
         },
         "Users can update their own record": {
           "name": "Users can update their own record",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Superadmins can insert users": {
           "name": "Superadmins can insert users",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         },
         "Superadmins can delete users": {
           "name": "Superadmins can delete users",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": [
-            "public"
-          ]
+          "to": ["public"]
         }
       },
       "checkConstraints": {

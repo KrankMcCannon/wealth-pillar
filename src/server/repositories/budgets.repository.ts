@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Budget } from '@/lib/types';
 import { serialize } from '@/lib/utils/serializer';
 import { readWithRetry } from '@/server/db/read-with-retry';
+import { normalizeMoneyAmount } from '@/lib/utils/exact-money';
 
 export type InsertBudget = typeof budgets.$inferInsert;
 export type UpdateBudget = Partial<InsertBudget>;
@@ -52,7 +53,10 @@ export class BudgetsRepository {
   }
 
   static async create(data: InsertBudget, executor: DbExecutor): Promise<Budget> {
-    const result = await executor.insert(budgets).values(data).returning();
+    const result = await executor
+      .insert(budgets)
+      .values({ ...data, amount: normalizeMoneyAmount(data.amount) })
+      .returning();
     return serialize(result[0]) as unknown as Budget;
   }
 
@@ -64,7 +68,10 @@ export class BudgetsRepository {
   ): Promise<Budget> {
     const result = await executor
       .update(budgets)
-      .set(data)
+      .set({
+        ...data,
+        amount: data.amount === undefined ? undefined : normalizeMoneyAmount(data.amount),
+      })
       .where(budgetConditions(id, scope))
       .returning();
     if (!result[0]) throw new Error('Budget not found');

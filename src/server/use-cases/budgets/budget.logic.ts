@@ -131,8 +131,8 @@ function categorySpendingFromUnion(
 }
 
 /**
- * Same rollup as active budgets: each envelope folds its own categories, and
- * envelope utilization can count a movement in multiple envelopes.
+ * Each envelope folds its own categories. The database and period editor keep
+ * category assignments exclusive, so a movement contributes to at most one.
  */
 export function calculatePeriodBudgetRollup(
   budgets: Budget[],

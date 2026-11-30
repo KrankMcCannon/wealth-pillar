@@ -12,6 +12,11 @@ export function minorUnitsToMoney(value: bigint): string {
   return `${value < BigInt(0) ? '-' : ''}${absolute / BigInt(100)}.${String(absolute % BigInt(100)).padStart(2, '0')}`;
 }
 
+/** Normalize a persisted currency amount through integer minor units. */
+export function normalizeMoneyAmount(value: string | number): string {
+  return minorUnitsToMoney(moneyToMinorUnits(value));
+}
+
 /** Compatibility presentation boundary. Never use this result for persisted deltas. */
 export function minorUnitsToPresentation(value: bigint): number {
   if (!Number.isSafeInteger(Number(value)))

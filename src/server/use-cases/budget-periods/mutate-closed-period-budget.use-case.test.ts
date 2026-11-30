@@ -12,6 +12,7 @@ import {
   deleteClosedPeriodBudgetUseCase,
   upsertClosedPeriodBudgetUseCase,
 } from './mutate-closed-period-budget.use-case';
+import { BudgetCategoryConflictError } from '../budgets/budget-category-conflict';
 
 vi.mock('@/server/repositories/budget-periods.repository', () => ({
   BudgetPeriodsRepository: {
@@ -91,6 +92,17 @@ describe('upsertClosedPeriodBudgetUseCase', () => {
       .budgets_snapshot as Budget[];
     expect(written).toHaveLength(1);
     expect(written[0]).toMatchObject({ description: 'Groceries', amount: 80 });
+  });
+
+  it('rejects categories assigned to a different budget in the same period', async () => {
+    vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(
+      closedPeriod({ budgets_snapshot: [live] })
+    );
+
+    await expect(upsertClosedPeriodBudgetUseCase('u1', 'closed-1', input)).rejects.toBeInstanceOf(
+      BudgetCategoryConflictError
+    );
+    expect(BudgetPeriodsRepository.update).not.toHaveBeenCalled();
   });
 
   it('updates an existing snapshot row', async () => {

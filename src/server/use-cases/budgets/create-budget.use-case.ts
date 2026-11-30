@@ -12,6 +12,11 @@ import {
 } from '@/lib/utils/validation-utils';
 import { invalidateBudgetCaches } from '@/lib/utils/cache-utils';
 import { financialTransaction } from '@/server/repositories/db-executor';
+import {
+  assertBudgetCategoriesExclusive,
+  BudgetCategoryConflictError,
+  isBudgetCategoryConflict,
+} from './budget-category-conflict';
 
 export async function createBudgetUseCase(data: CreateBudgetInput): Promise<Budget> {
   const description = validateRequiredString(data.description, 'Description');
@@ -19,6 +24,7 @@ export async function createBudgetUseCase(data: CreateBudgetInput): Promise<Budg
   validatePositiveNumber(data.amount, 'Amount');
   validateEnum(data.type, ['monthly', 'annually'] as const, 'Budget type');
   validateNonEmptyArray(data.categories, 'category');
+  assertBudgetCategoriesExclusive([], data.categories);
   validateId(data.user_id, 'User ID');
 
   const groupId = await getUserGroupIdUseCase(data.user_id);
@@ -36,7 +42,13 @@ export async function createBudgetUseCase(data: CreateBudgetInput): Promise<Budg
     group_id: groupId,
   };
 
-  const budget = await financialTransaction((tx) => BudgetsRepository.create(insertData, tx));
+  let budget: Budget;
+  try {
+    budget = await financialTransaction((tx) => BudgetsRepository.create(insertData, tx));
+  } catch (error) {
+    if (isBudgetCategoryConflict(error)) throw new BudgetCategoryConflictError();
+    throw error;
+  }
 
   invalidateBudgetCaches({ userId: data.user_id, groupId });
 

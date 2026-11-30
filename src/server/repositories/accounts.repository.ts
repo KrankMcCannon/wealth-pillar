@@ -4,6 +4,7 @@ import { accounts } from '@/server/db/schema';
 import { eq, sql, getTableColumns, inArray, asc } from 'drizzle-orm';
 import type { Account } from '@/lib/types';
 import { resolveDb, type DbExecutor } from './db-executor';
+import { normalizeMoneyAmount } from '@/lib/utils/exact-money';
 
 const accountColumns = {
   ...getTableColumns(accounts),
@@ -74,7 +75,13 @@ export class AccountsRepository {
   }
 
   static async create(data: typeof accounts.$inferInsert, executor: DbExecutor): Promise<Account> {
-    const rows = await executor.insert(accounts).values(data).returning(accountColumns);
+    const rows = await executor
+      .insert(accounts)
+      .values({
+        ...data,
+        balance: data.balance == null ? data.balance : normalizeMoneyAmount(data.balance),
+      })
+      .returning(accountColumns);
     return rows[0] as unknown as Account;
   }
 
@@ -87,6 +94,7 @@ export class AccountsRepository {
       .update(accounts)
       .set({
         ...data,
+        balance: data.balance == null ? data.balance : normalizeMoneyAmount(data.balance),
         updated_at: new Date(),
       })
       .where(eq(accounts.id, id))
