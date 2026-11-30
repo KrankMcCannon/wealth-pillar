@@ -68,7 +68,10 @@ const fetchTimeSeries = async (symbol: string, interval: string, outputsize: num
     const from = new Date();
     from.setUTCFullYear(from.getUTCFullYear() - 2);
     return (
-      await fetchExchangeRates(base, [quote], undefined, from.toISOString().slice(0, 10))
+      await fetchExchangeRates(base, [quote], undefined, from.toISOString().slice(0, 10), {
+        retries: 2,
+        timeoutMs: 15000,
+      })
     ).map((row) => ({ datetime: row.date, close: row.rate }));
   }
   if (!TWELVE_DATA_API_KEY) throw new Error('Missing Twelve Data API key for stock prices');
