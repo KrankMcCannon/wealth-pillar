@@ -2319,6 +2319,8 @@
     "pending": "The request is still awaiting confirmation. Your entries are preserved and another submission is blocked until the outcome arrives.",
     "recoveringTitle": "Checking operation",
     "recovering": "Checking the previous attempt before sending again.",
+    "checkStateBeforeRetry": "This attempt has no local recovery ID. Refresh and check the latest data before choosing to submit again.",
+    "retryOperation": "Retry operation",
     "timeout": "The response timed out. Your entries have been kept. Check whether the save completed before trying again to avoid duplicates.",
     "error": "The operation failed. Your entries have been kept. Please try again shortly.",
     "referenceUnavailable": "Accounts and categories could not be refreshed. Reload the data before adding new items.",

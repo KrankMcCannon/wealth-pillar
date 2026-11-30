@@ -1,12 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { withDeadline, ActionTimeoutError, isTechnicalError } from '@/lib/utils/with-deadline';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { toast } from '@/hooks/use-toast';
 import { useCurrentUser } from '@/providers/user-provider';
-import { runPendingFinancialOperation } from '@/lib/utils/pending-financial-operations';
+import {
+  runPendingFinancialOperation,
+  verifyPendingFinancialOperation,
+} from '@/lib/utils/pending-financial-operations';
 
 // Retain in-flight ownership across closing/reopening a modal in this tab.
 const pendingSubmissions = new Set<string>();
@@ -21,6 +24,19 @@ export interface EntityFormSubmitToastMessages {
   success: { title: string; description: string };
   error: { title: string; description?: string };
 }
+
+export type EntityFormRecoveryState = 'none' | 'verify' | 'retry' | 'identity_missing';
+type PendingCommand = { scope: string; kind: string; payload: unknown; verified: boolean };
+
+export type EntityFormSubmitHandler<T extends FieldValues> = ((
+  values: T,
+  form: UseFormReturn<T>,
+  signal?: AbortSignal
+) => Promise<void>) & {
+  recoveryState?: EntityFormRecoveryState;
+  verifyPending?: (form: UseFormReturn<T>) => Promise<void>;
+  retryPending?: (form: UseFormReturn<T>) => Promise<void>;
+};
 
 export interface UseEntityFormSubmitOptions<T extends FieldValues, Payload, Result, Handle = void> {
   isEditMode: boolean;
@@ -88,11 +104,29 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
     };
   }, [scope]);
   const localPending = useRef(false);
-  return useCallback(
-    async (values: T, form: UseFormReturn<T>) => {
+  const [recoveryState, setRecoveryState] = useState<EntityFormRecoveryState>('none');
+  const pendingCommand = useRef<PendingCommand | null>(null);
+  const submitRef = useRef<
+    ((values: T, form: UseFormReturn<T>, allowRetry?: boolean) => Promise<void>) | null
+  >(null);
+  const submit = useCallback(
+    async (values: T, form: UseFormReturn<T>, allowRetry = false) => {
+      if (recoveryState === 'verify' || (recoveryState === 'retry' && !allowRetry)) {
+        form.setError('root', { message: tStatus('pending') });
+        return;
+      }
       if (localPending.current || (scope && pendingSubmissions.has(scope))) {
         form.setError('root', { message: tStatus('pending') });
         return;
+      }
+      if (allowRetry) {
+        setRecoveryState('none');
+        form.clearErrors('root');
+      }
+      if (recoveryState === 'identity_missing') {
+        setRecoveryState('none');
+        pendingCommand.current = null;
+        form.clearErrors('root');
       }
       let handle: Handle | undefined;
       let timedOut = false;
@@ -109,8 +143,19 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
         if (!closeBeforeSubmit && canUpdateForm()) form.setError('root', { message });
         toast({ title: errorToast.title, description: message, variant: 'destructive' });
       };
+      let attemptCommand: PendingCommand | null = null;
       try {
         const payload = buildPayload(values);
+        const operationKind = isEditMode ? operationKinds?.update : operationKinds?.create;
+        if (durableScope && operationKind) {
+          attemptCommand = {
+            scope: durableScope,
+            kind: operationKind,
+            payload: { editId, payload },
+            verified: false,
+          };
+          pendingCommand.current = attemptCommand;
+        }
         localPending.current = true;
         if (scope) pendingSubmissions.add(scope);
         if (!durableScope) {
@@ -154,9 +199,11 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
                     }
                   )
                 : await send();
+            if (attemptCommand?.verified) return;
             if (result.error) {
               if (result.errorCode === 'OUTCOME_UNKNOWN') {
                 timedOut = true;
+                setRecoveryState('verify');
                 if (!closeBeforeSubmit && canUpdateForm())
                   form.setError('root', { message: tStatus('pending') });
                 toast({
@@ -167,6 +214,8 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
                 return;
               }
               const message = isTechnicalError(result.error) ? tStatus('error') : result.error;
+              setRecoveryState('none');
+              pendingCommand.current = null;
               rollback(message);
               if (!closeBeforeSubmit && canUpdateForm()) form.setError('root', { message });
               toast({
@@ -184,12 +233,15 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
               else commitCreate?.(handle, result.data);
             }
             if (!closeBeforeSubmit && canUpdateForm()) onClose();
+            setRecoveryState('none');
+            pendingCommand.current = null;
             toast({ ...getSuccessToast(isEditMode), variant: 'success' });
             if (!timedOut || ('reusedOperation' in result && result.reusedOperation))
               refreshAfterSuccess?.();
           } catch (error) {
             if (durableScope) {
               timedOut = true;
+              setRecoveryState('verify');
               if (!closeBeforeSubmit && canUpdateForm())
                 form.setError('root', { message: tStatus('pending') });
               toast({
@@ -209,6 +261,7 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
       } catch (error) {
         if (error instanceof ActionTimeoutError) {
           timedOut = true;
+          setRecoveryState('verify');
           const message = tStatus('pending');
           // No rollback: a timeout does not establish that the write failed.
           if (!closeBeforeSubmit && canUpdateForm()) form.setError('root', { message });
@@ -217,12 +270,15 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
         } else {
           localPending.current = false;
           if (scope) pendingSubmissions.delete(scope);
+          setRecoveryState('none');
+          pendingCommand.current = null;
           fail(error);
         }
       }
     },
     [
       isEditMode,
+      recoveryState,
       scope,
       editId,
       onClose,
@@ -247,4 +303,90 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
       tStatus,
     ]
   );
+
+  useEffect(() => {
+    submitRef.current = submit;
+  }, [submit]);
+  const verifyPending = useCallback(
+    async (form: UseFormReturn<T>) => {
+      const pending = pendingCommand.current;
+      if (!pending) {
+        setRecoveryState('identity_missing');
+        form.setError('root', { message: tStatus('checkStateBeforeRetry') });
+        (refreshAfterUncertain ?? refreshAfterSuccess)?.();
+        return;
+      }
+
+      const verified = await verifyPendingFinancialOperation<Result>(
+        pending.scope,
+        pending.kind,
+        pending.payload
+      );
+      // The original request may settle while the receipt read is in flight.
+      // Let that response own reconciliation if it already cleared this attempt.
+      if (pendingCommand.current !== pending) return;
+      if (verified.status === 'not_registered') {
+        setRecoveryState('identity_missing');
+        form.setError('root', { message: tStatus('checkStateBeforeRetry') });
+        (refreshAfterUncertain ?? refreshAfterSuccess)?.();
+        return;
+      }
+      if (verified.status === 'verification_failed') {
+        setRecoveryState('verify');
+        form.setError('root', { message: tStatus('pending') });
+        return;
+      }
+      if (verified.status === 'unconfirmed') {
+        setRecoveryState('retry');
+        form.setError('root', { message: tStatus('pending') });
+        return;
+      }
+
+      pending.verified = true;
+      pendingCommand.current = null;
+      setRecoveryState('none');
+      if (verified.result.error) {
+        const message = isTechnicalError(verified.result.error)
+          ? tStatus('error')
+          : verified.result.error;
+        form.setError('root', { message });
+        toast({
+          title: errorToast.title,
+          description:
+            formatErrorDescription?.(message, isEditMode) ?? errorToast.description ?? message,
+          variant: 'destructive',
+        });
+        return;
+      }
+      refreshAfterSuccess?.();
+      onClose();
+      toast({ ...getSuccessToast(isEditMode), variant: 'success' });
+    },
+    [
+      errorToast,
+      formatErrorDescription,
+      getSuccessToast,
+      isEditMode,
+      onClose,
+      refreshAfterSuccess,
+      refreshAfterUncertain,
+      tStatus,
+    ]
+  );
+  const retryPending = useCallback(async (form: UseFormReturn<T>) => {
+    await submitRef.current?.(form.getValues(), form, true);
+  }, []);
+  const submitPublic = useCallback(
+    async (values: T, form: UseFormReturn<T>) => submit(values, form),
+    [submit]
+  );
+  return useMemo(() => {
+    // Attach state metadata to the callback; Object.assign does not invoke it.
+    // eslint-disable-next-line react-hooks/refs
+    return Object.assign(submitPublic, {
+      recoveryState,
+      verifyPending,
+      retryPending,
+    });
+  }, [recoveryState, retryPending, submitPublic, verifyPending]);
 }

@@ -177,6 +177,37 @@ it('enforces a persistent per-device rate limit', async () => {
   ).rejects.toMatchObject({ code: 'rate_limited', status: 429 });
 });
 
+it('admits exactly 60 concurrent requests, rejects the next, then resumes in a new window', async () => {
+  const device = await connection(false);
+  const results = await Promise.allSettled(
+    Array.from({ length: 61 }, (_, n) =>
+      ingestBankNotification(device.token, { ...payload, eventId: `parallel-${n}` })
+    )
+  );
+  expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(60);
+  expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+  const rejection = results.find((result) => result.status === 'rejected');
+  expect(rejection).toMatchObject({
+    status: 'rejected',
+    reason: { code: 'rate_limited', status: 429 },
+  });
+  const [before] = await db.execute(
+    sql`SELECT rate_count FROM bank_connections WHERE id = ${device.id}`
+  );
+  expect(before!.rate_count).toBe(60);
+
+  await db.execute(
+    sql`UPDATE bank_connections SET rate_window = now() - interval '61 seconds' WHERE id = ${device.id}`
+  );
+  await expect(
+    ingestBankNotification(device.token, { ...payload, eventId: 'next-window' })
+  ).resolves.toMatchObject({ status: 'pending' });
+  const [after] = await db.execute(
+    sql`SELECT rate_count FROM bank_connections WHERE id = ${device.id}`
+  );
+  expect(after!.rate_count).toBe(1);
+});
+
 it('learns a category correction made in the ordinary transaction editor', async () => {
   const device = await connection();
   const first = await ingestBankNotification(device.token, payload);

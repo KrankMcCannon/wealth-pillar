@@ -24,6 +24,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { ConfirmationDialog } from '@/components/shared/confirmation-dialog';
 import { ModalRootError } from './modal-fields/modal-root-error';
 import { formModalStyles } from './form-modal-styles';
+import type { EntityFormSubmitHandler } from './use-entity-form-submit';
 
 export type EntityFormModalWrapperProps = Omit<
   ModalWrapperProps,
@@ -56,7 +57,7 @@ export interface EntityFormModalProps<T extends FieldValues> {
   schema: ZodType<T>;
   defaultValues: DefaultValues<T>;
   resetValues?: DefaultValues<T>;
-  onSubmit: (values: T, form: UseFormReturn<T>, signal: AbortSignal) => Promise<void>;
+  onSubmit: EntityFormSubmitHandler<T>;
   children: (form: UseFormReturn<T>) => ReactNode;
   footer?: (
     form: UseFormReturn<T>,
@@ -122,6 +123,7 @@ export function EntityFormModal<T extends FieldValues>({
   const { reset } = form;
   const { isDirty, isSubmitting } = form.formState;
   const hasErrors = Object.keys(form.formState.errors).length > 0;
+  const recoveryState = onSubmit.recoveryState ?? 'none';
 
   useEffect(() => {
     if (isOpen && !isLoading && !isDirty && !isSubmitting && !hasErrors) {
@@ -256,7 +258,7 @@ export function EntityFormModal<T extends FieldValues>({
               {autoRootError && form.formState.errors.root?.message ? (
                 <ModalRootError message={form.formState.errors.root.message} />
               ) : null}
-              {deleteOutcomeUncertain ? (
+              {deleteOutcomeUncertain || recoveryState === 'verify' || recoveryState === 'retry' ? (
                 <fieldset disabled className="min-w-0 border-0 p-0">
                   {children(form)}
                 </fieldset>
@@ -273,11 +275,48 @@ export function EntityFormModal<T extends FieldValues>({
                   {tStatus('verifyOutcome')}
                 </button>
               ) : null}
+              {!deleteOutcomeUncertain && recoveryState === 'verify' && onSubmit.verifyPending ? (
+                <button
+                  type="button"
+                  className="min-h-11 self-start underline"
+                  onClick={async () => {
+                    try {
+                      await withDeadline(onSubmit.verifyPending?.(form) ?? Promise.resolve());
+                    } catch {
+                      form.setError('root', { message: tStatus('pending') });
+                    }
+                  }}
+                >
+                  {tStatus('verifyOutcome')}
+                </button>
+              ) : null}
+              {!deleteOutcomeUncertain && recoveryState === 'retry' && onSubmit.retryPending ? (
+                <button
+                  type="button"
+                  className="min-h-11 self-start underline"
+                  onClick={async () => {
+                    try {
+                      await withDeadline(onSubmit.retryPending?.(form) ?? Promise.resolve());
+                    } catch {
+                      form.setError('root', { message: tStatus('pending') });
+                    }
+                  }}
+                >
+                  {tStatus('retryOperation')}
+                </button>
+              ) : null}
             </FieldGroup>
           </ModalBody>
           {footer ? (
             <ModalFooter className={footerClassName}>
-              {footer(form, form.formState.isSubmitting || deleteOutcomeUncertain, footerActions)}
+              {footer(
+                form,
+                form.formState.isSubmitting ||
+                  deleteOutcomeUncertain ||
+                  recoveryState === 'verify' ||
+                  recoveryState === 'retry',
+                footerActions
+              )}
             </ModalFooter>
           ) : null}
         </form>
