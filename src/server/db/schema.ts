@@ -524,6 +524,7 @@ export const budgets = pgTable(
   },
   (table) => [
     index('budgets_group_idx').on(table.group_id),
+    unique('budgets_user_id_id_key').on(table.user_id, table.id),
 
     foreignKey({
       name: 'budgets_group_id_fkey',
@@ -964,7 +965,7 @@ export const categoryUsageStats = pgView('category_usage_stats', {
 })
   .with({ securityInvoker: true })
   .as(
-    sql`WITH budget_categories AS ( SELECT jsonb_array_elements_text(budgets.categories) AS category_key FROM budgets ), transaction_categories AS ( SELECT transactions.category AS category_key FROM transactions WHERE transactions.category IS NOT NULL ) SELECT c.id, c.key, c.label, c.icon, c.color, COALESCE(budget_usage.usage_count, 0::bigint) + COALESCE(transaction_usage.usage_count, 0::bigint) AS total_usage, COALESCE(budget_usage.usage_count, 0::bigint) AS budget_usage, COALESCE(transaction_usage.usage_count, 0::bigint) AS transaction_usage FROM categories c LEFT JOIN ( SELECT budget_categories.category_key, count(*) AS usage_count FROM budget_categories GROUP BY budget_categories.category_key) budget_usage ON c.key = budget_usage.category_key LEFT JOIN ( SELECT transaction_categories.category_key, count(*) AS usage_count FROM transaction_categories GROUP BY transaction_categories.category_key) transaction_usage ON c.key = transaction_usage.category_key::text`
+    sql`WITH budget_categories AS ( SELECT budget_categories.category_key FROM budget_categories ), transaction_categories AS ( SELECT transactions.category AS category_key FROM transactions WHERE transactions.category IS NOT NULL ) SELECT c.id, c.key, c.label, c.icon, c.color, COALESCE(budget_usage.usage_count, 0::bigint) + COALESCE(transaction_usage.usage_count, 0::bigint) AS total_usage, COALESCE(budget_usage.usage_count, 0::bigint) AS budget_usage, COALESCE(transaction_usage.usage_count, 0::bigint) AS transaction_usage FROM categories c LEFT JOIN ( SELECT budget_categories.category_key, count(*) AS usage_count FROM budget_categories GROUP BY budget_categories.category_key) budget_usage ON c.key = budget_usage.category_key LEFT JOIN ( SELECT transaction_categories.category_key, count(*) AS usage_count FROM transaction_categories GROUP BY transaction_categories.category_key) transaction_usage ON c.key = transaction_usage.category_key::text`
   );
 
 // Device secrets never leave the server. Only their SHA-256 digests are stored.
@@ -1136,6 +1137,7 @@ export const budgetCategories = pgTable(
   'budget_categories',
   {
     budget_id: uuid().notNull(),
+    user_id: uuid('user_id').notNull(),
     category_key: text().notNull(),
     position: integer().notNull(),
   },
@@ -1144,6 +1146,16 @@ export const budgetCategories = pgTable(
       name: 'budget_categories_budget_id_fkey',
       columns: [table.budget_id],
       foreignColumns: [budgets.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'budget_categories_user_id_fkey',
+      columns: [table.user_id],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'budget_categories_user_budget_fkey',
+      columns: [table.user_id, table.budget_id],
+      foreignColumns: [budgets.user_id, budgets.id],
     }).onDelete('cascade'),
     unique('budget_categories_budget_id_position_key').on(table.budget_id, table.position),
     foreignKey({
@@ -1154,8 +1166,36 @@ export const budgetCategories = pgTable(
     check('budget_categories_position_check', sql.raw('(("position" > 0))')),
 
     primaryKey({ name: 'budget_categories_pkey', columns: [table.budget_id, table.category_key] }),
+    unique('budget_categories_user_category_key').on(table.user_id, table.category_key),
     ...[],
     index('budget_categories_category').on(table.category_key, table.budget_id),
+  ]
+).enableRLS();
+export const budgetPeriodCategories = pgTable(
+  'budget_period_categories',
+  {
+    period_id: uuid('period_id').notNull(),
+    budget_id: text('budget_id').notNull(),
+    category_key: text('category_key').notNull(),
+    position: integer().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'budget_period_categories_period_id_fkey',
+      columns: [table.period_id],
+      foreignColumns: [budgetPeriods.id],
+    }).onDelete('cascade'),
+    check('budget_period_categories_position_check', sql.raw('position > 0')),
+    primaryKey({
+      name: 'budget_period_categories_pkey',
+      columns: [table.period_id, table.category_key],
+    }),
+    unique('budget_period_categories_period_budget_position_key').on(
+      table.period_id,
+      table.budget_id,
+      table.position
+    ),
+    index('budget_period_categories_budget').on(table.period_id, table.budget_id),
   ]
 ).enableRLS();
 export const financialOperations = pgTable(

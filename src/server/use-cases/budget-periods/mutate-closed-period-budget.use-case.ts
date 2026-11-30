@@ -15,6 +15,7 @@ import { CACHE_TAGS } from '@/lib/cache/config';
 import type { DbExecutor } from '@/server/repositories/db-executor';
 import { withBudgetPeriodTransaction } from './budget-period-transaction';
 import { isSyntheticBudgetPeriodId } from './synthetic-active-period.logic';
+import { assertBudgetCategoriesExclusive } from '../budgets/budget-category-conflict';
 import {
   deletePeriodBudgetList,
   materializePeriodBudgets,
@@ -35,6 +36,7 @@ function validateBudgetInput(data: CreateBudgetInput): CreateBudgetInput {
   validatePositiveNumber(data.amount, 'Amount');
   validateEnum(data.type, ['monthly', 'annually'] as const, 'Budget type');
   validateNonEmptyArray(data.categories, 'category');
+  assertBudgetCategoriesExclusive([], data.categories);
   return {
     ...data,
     description,
@@ -105,6 +107,7 @@ export async function upsertClosedPeriodBudgetUseCase(
       user_id: period.user_id,
       group_id: period.group_id ?? validated.group_id ?? '',
     };
+    assertBudgetCategoriesExclusive(list, scoped.categories, budgetId);
     list = upsertPeriodBudgetList(list, scoped, budgetId);
     await persistSnapshot(period, list, tx);
     const savedId = budgetId ?? list[list.length - 1]!.id;

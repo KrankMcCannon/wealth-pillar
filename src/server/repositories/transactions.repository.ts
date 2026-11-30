@@ -1,5 +1,5 @@
 import { measureDatabaseMapping } from '@/server/db/telemetry';
-import { minorUnitsToMoney } from '@/lib/utils/exact-money';
+import { minorUnitsToMoney, normalizeMoneyAmount } from '@/lib/utils/exact-money';
 import { readWithRetry } from '@/server/db/read-with-retry';
 import { financialDateKey } from '@/lib/utils/financial-date';
 import { transactions, accounts } from '@/server/db/schema';
@@ -388,7 +388,10 @@ export class TransactionsRepository {
    */
   static async create(data: InsertTransaction, executor: DbExecutor) {
     const dbConn = resolveDb(executor);
-    const [row] = await dbConn.insert(transactions).values(data).returning();
+    const [row] = await dbConn
+      .insert(transactions)
+      .values({ ...data, amount: normalizeMoneyAmount(data.amount) })
+      .returning();
     return row;
   }
 
@@ -400,7 +403,7 @@ export class TransactionsRepository {
     const dbConn = resolveDb(executor);
     return dbConn
       .insert(transactions)
-      .values(data)
+      .values(data.map((row) => ({ ...row, amount: normalizeMoneyAmount(row.amount) })))
       .onConflictDoNothing({
         target: [transactions.account_id, transactions.import_hash],
         where: sql`${transactions.import_hash} IS NOT NULL`,
@@ -478,7 +481,11 @@ export class TransactionsRepository {
     const [row] = await dbConn
       .update(transactions)
       // updated_at will be handled or we manually pass it here
-      .set({ ...data, updated_at: new Date() })
+      .set({
+        ...data,
+        amount: data.amount === undefined ? undefined : normalizeMoneyAmount(data.amount),
+        updated_at: new Date(),
+      })
       .where(eq(transactions.id, id))
       .returning();
     return row;

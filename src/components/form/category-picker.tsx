@@ -16,6 +16,7 @@ export type CategoryPickerOption = {
   color?: string | null;
   categoryIcon?: string | null;
   description?: string;
+  disabled?: boolean;
 };
 
 export type CategoryPickerStep = {
@@ -95,11 +96,21 @@ export function CategoryPickerList({
     if (listRef.current) listRef.current.scrollTop = 0;
   }
 
-  function focusOption(index: number) {
-    const option = filtered[index];
+  function focusOption(index: number, direction: 1 | -1 = 1) {
+    let enabledIndex = index;
+    while (
+      enabledIndex >= 0 &&
+      enabledIndex < filtered.length &&
+      filtered[enabledIndex]?.disabled
+    ) {
+      enabledIndex += direction;
+    }
+    const option = filtered[enabledIndex];
     if (!option) return;
     setActiveValue(option.value);
-    listRef.current?.querySelector<HTMLButtonElement>(`[data-option-index="${index}"]`)?.focus();
+    listRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-option-index="${enabledIndex}"]`)
+      ?.focus();
   }
 
   return (
@@ -122,7 +133,10 @@ export function CategoryPickerList({
             if (event.key === 'Enter') event.preventDefault();
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
               event.preventDefault();
-              focusOption(event.key === 'ArrowDown' ? 0 : filtered.length - 1);
+              focusOption(
+                event.key === 'ArrowDown' ? 0 : filtered.length - 1,
+                event.key === 'ArrowDown' ? 1 : -1
+              );
             }
           }}
           className="h-11 pr-12 pl-9 shadow-none focus-visible:border-ring [&::-webkit-search-cancel-button]:hidden"
@@ -160,14 +174,14 @@ export function CategoryPickerList({
                 focusOption(0);
                 break;
               case 'End':
-                focusOption(filtered.length - 1);
+                focusOption(filtered.length - 1, -1);
                 break;
               case 'ArrowDown':
                 focusOption(Math.min(activeIndex + 1, filtered.length - 1));
                 break;
               case 'ArrowUp':
                 if (activeIndex === 0) inputRef.current?.focus();
-                else focusOption(activeIndex - 1);
+                else focusOption(activeIndex - 1, -1);
                 break;
               default:
                 return;
@@ -183,12 +197,15 @@ export function CategoryPickerList({
                 type="button"
                 role="option"
                 aria-selected={isSelected}
-                tabIndex={index === activeIndex ? 0 : -1}
+                tabIndex={index === activeIndex && !option.disabled ? 0 : -1}
                 data-option-index={index}
+                disabled={option.disabled}
                 onFocus={() => setActiveValue(option.value)}
-                onClick={() => onSelect(option.value)}
+                onClick={() => {
+                  if (!option.disabled) onSelect(option.value);
+                }}
                 className={cn(
-                  'flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                  'flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55',
                   isSelected && 'bg-primary/10 hover:bg-primary/15'
                 )}
               >

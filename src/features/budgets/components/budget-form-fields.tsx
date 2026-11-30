@@ -62,7 +62,6 @@ export function BudgetFormFields({
     name: ['type', 'amount', 'user_id', 'categories'],
   });
   const related = budgets.filter((b) => b.user_id === userId);
-  const shared = related.filter((b) => b.categories.some((key) => selected.includes(key)));
   const yearlyAmount = parseDecimal(amount);
 
   const typeOptions = useMemo(
@@ -135,18 +134,13 @@ export function BudgetFormFields({
               .map((b) => b.description);
             return {
               ...option,
-              description: names.length ? names.join(', ') : '',
+              description: names.length ? ux('assignedTo', { names: names.join(', ') }) : '',
+              disabled: names.length > 0 && !selected.includes(option.value),
             };
           })}
           shape="chips"
           disabled={isSubmitting}
         />
-
-        {shared.length ? (
-          <p className="px-4 text-sm text-muted-foreground" role="status">
-            {ux('shared', { names: shared.map((b) => b.description).join(', ') })}
-          </p>
-        ) : null}
 
         {userOptions.length > 1 && !shouldDisableUserField ? (
           userOptions.length <= 5 ? (

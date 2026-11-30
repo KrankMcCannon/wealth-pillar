@@ -69,8 +69,8 @@ it('accepts verified indexes prepared after adoption and completes all migration
       // CREATE INDEX CONCURRENTLY cannot run inside this rollback-only fixture;
       // its resulting catalog is identical to CREATE INDEX.
       for (const index of indexes) await tx.unsafe(index.sql);
-      expect(await migrateDatabase(tx, 'migrate')).toEqual({ applied: 4, pending: 0 });
-      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 4, pending: 0 });
+      expect(await migrateDatabase(tx, 'migrate')).toEqual({ applied: 5, pending: 0 });
+      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 5, pending: 0 });
       throw rollback;
     })
   ).rejects.toBe(rollback);
@@ -99,6 +99,65 @@ it('stops the backfill if the legacy group list disagrees with membership', asyn
       await migrateDatabase(tx, 'adopt');
       await tx`insert into groups(id,name,user_ids) values('11111111-1111-4111-8111-111111111111','Synthetic',ARRAY['22222222-2222-4222-8222-222222222222'::uuid])`;
       await expect(migrateDatabase(tx, 'migrate')).rejects.toThrow('group_membership_mismatch');
+      throw rollback;
+    })
+  ).rejects.toBe(rollback);
+});
+
+it('stops category exclusivity migration when existing owners have unresolved overlaps', async () => {
+  await expect(
+    client.begin(async (tx) => {
+      await tx.unsafe(prerequisites);
+      await tx.unsafe(baseline);
+      await migrateDatabase(tx, 'adopt');
+      for (const index of indexes) await tx.unsafe(index.sql);
+      await migrateDatabase(tx, 'migrate', 3);
+
+      const groupId = '11111111-1111-4111-8111-111111111111';
+      const userId = '22222222-2222-4222-8222-222222222222';
+      await tx`insert into groups(id,name,user_ids) values(${groupId},'Synthetic',ARRAY[]::uuid[])`;
+      await tx`insert into users(id,group_id,role,name,email,clerk_id)
+        values(${userId},${groupId},'admin','Synthetic','overlap@example.test','overlap')`;
+      await tx`insert into categories(key,label,icon,color,group_id)
+        values('overlap_food','Food','Circle','#000000',${groupId})`;
+      await tx`insert into budgets(description,amount,categories,user_id,group_id)
+        values('First',10,'["overlap_food"]'::jsonb,${userId},${groupId}),
+              ('Second',20,'["overlap_food"]'::jsonb,${userId},${groupId})`;
+
+      await expect(migrateDatabase(tx, 'migrate')).rejects.toThrow(
+        'Budget category exclusivity preflight failed'
+      );
+      throw rollback;
+    })
+  ).rejects.toBe(rollback);
+});
+
+it('stops category exclusivity migration when a closed-period snapshot has overlapping categories', async () => {
+  await expect(
+    client.begin(async (tx) => {
+      await tx.unsafe(prerequisites);
+      await tx.unsafe(baseline);
+      await migrateDatabase(tx, 'adopt');
+      for (const index of indexes) await tx.unsafe(index.sql);
+      await migrateDatabase(tx, 'migrate', 3);
+
+      const groupId = '33333333-3333-4333-8333-333333333333';
+      const userId = '44444444-4444-4444-8444-444444444444';
+      await tx`insert into groups(id,name,user_ids) values(${groupId},'Synthetic',ARRAY[]::uuid[])`;
+      await tx`insert into users(id,group_id,role,name,email,clerk_id)
+        values(${userId},${groupId},'admin','Synthetic','history@example.test','history')`;
+      await tx`insert into categories(key,label,icon,color,group_id)
+        values('history_food','Food','Circle','#000000',${groupId})`;
+      const snapshot = [
+        { id: 'period-budget-a', categories: ['history_food'] },
+        { id: 'period-budget-b', categories: ['history_food'] },
+      ];
+      await tx`insert into budget_periods(user_id,group_id,start_date,end_date,is_active,budgets_snapshot)
+        values(${userId},${groupId},'2026-10-01','2026-10-31',false,${tx.json(snapshot)})`;
+
+      await expect(migrateDatabase(tx, 'migrate')).rejects.toThrow(
+        'Historical budget category preflight failed'
+      );
       throw rollback;
     })
   ).rejects.toBe(rollback);

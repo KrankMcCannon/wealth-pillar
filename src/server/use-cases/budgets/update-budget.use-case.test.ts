@@ -27,6 +27,7 @@ import { BudgetsRepository } from '@/server/repositories/budgets.repository';
 import { BudgetPeriodsRepository } from '@/server/repositories/budget-periods.repository';
 import { invalidateBudgetCaches } from '@/lib/utils/cache-utils';
 import { updateBudgetUseCase } from './update-budget.use-case';
+import { BudgetCategoryConflictError } from './budget-category-conflict';
 
 const existing: Budget = {
   id: 'b1',
@@ -66,5 +67,17 @@ describe('updateBudgetUseCase', () => {
       userId: 'u1',
       groupId: 'g1',
     });
+  });
+
+  it('maps a concurrent category collision to a domain error', async () => {
+    vi.mocked(BudgetsRepository.update).mockRejectedValueOnce({
+      code: '23505',
+      constraint: 'budget_categories_user_category_key',
+    });
+
+    await expect(updateBudgetUseCase('b1', { categories: ['transport'] })).rejects.toBeInstanceOf(
+      BudgetCategoryConflictError
+    );
+    expect(invalidateBudgetCaches).not.toHaveBeenCalled();
   });
 });

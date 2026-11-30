@@ -45,6 +45,7 @@ import { getBudgetsByUserUseCase } from '@/server/use-cases/budgets/get-budgets.
 import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import type { Budget, BudgetPeriod, User } from '@/lib/types';
 import type { CreateBudgetInput } from '@/server/use-cases/budgets/types';
+import { BudgetCategoryConflictError } from '@/server/use-cases/budgets/budget-category-conflict';
 import type { ServiceResult } from '@/lib/types/service-result';
 
 async function getBudgetPeriodActionTranslator(locale?: string) {
@@ -622,6 +623,7 @@ function mapClosedPeriodBudgetError(
     periodMustBeClosed: t('errors.periodMustBeClosed'),
     syntheticPeriod: t('errors.syntheticPeriod'),
     budgetNotFound: t('errors.budgetNotFound'),
+    categoryAlreadyAssigned: t('errors.categoryAlreadyAssigned'),
   };
   return errorMessages[error.code] ?? null;
 }
@@ -652,6 +654,9 @@ export async function upsertClosedPeriodBudgetAction(
         const budget = await upsertClosedPeriodBudgetUseCase(userId, periodId, input, budgetId);
         return { data: budget, error: null };
       } catch (error) {
+        if (error instanceof BudgetCategoryConflictError && t) {
+          return { data: null, error: t('errors.categoryAlreadyAssigned') };
+        }
         if (error instanceof ClosedPeriodBudgetError && t) {
           const mapped = mapClosedPeriodBudgetError(error, t);
           if (mapped) return { data: null, error: mapped };

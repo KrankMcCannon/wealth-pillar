@@ -14,5 +14,9 @@
   {
     "name": "0003_verified_indexes",
     "catalog": "0003_catalog.json"
+  },
+  {
+    "name": "0004_budget_category_exclusivity",
+    "catalog": "0004_catalog.json"
   }
 ]

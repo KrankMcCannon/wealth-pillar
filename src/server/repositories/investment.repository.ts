@@ -1,4 +1,5 @@
 import { lockPortfolio } from './portfolio-lock';
+import { normalizeMoneyAmount } from '@/lib/utils/exact-money';
 import { resolveDb, type DbExecutor } from './db-executor';
 import { PortfolioSnapshotRepository } from './portfolio-snapshot.repository';
 import { financialDateKey } from '@/lib/utils/financial-date';
@@ -59,7 +60,7 @@ export class InvestmentRepository {
 
   static async create(data: typeof investments.$inferInsert, tx: DbExecutor) {
     await lockPortfolio(data.user_id, tx);
-    const [row] = await tx.insert(investments).values(data).returning();
+    const [row] = await tx.insert(investments).values(normalizeInvestmentAmounts(data)).returning();
     if (row)
       await PortfolioSnapshotRepository.deleteFrom(
         row.user_id,
@@ -84,7 +85,7 @@ export class InvestmentRepository {
     if (!previous) return null;
     const [row] = await tx
       .update(investments)
-      .set({ ...data, user_id: userId, updated_at: new Date() })
+      .set({ ...normalizeInvestmentAmounts(data), user_id: userId, updated_at: new Date() })
       .where(and(eq(investments.id, id), eq(investments.user_id, userId)))
       .returning();
     if (row) {
@@ -109,4 +110,15 @@ export class InvestmentRepository {
       );
     return row ?? null;
   }
+}
+
+function normalizeInvestmentAmounts<T extends Partial<typeof investments.$inferInsert>>(
+  data: T
+): T {
+  return {
+    ...data,
+    amount: data.amount == null ? data.amount : normalizeMoneyAmount(data.amount),
+    tax_paid: data.tax_paid == null ? data.tax_paid : normalizeMoneyAmount(data.tax_paid),
+    net_earn: data.net_earn == null ? data.net_earn : normalizeMoneyAmount(data.net_earn),
+  };
 }

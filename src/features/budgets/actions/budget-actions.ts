@@ -16,6 +16,7 @@ import { createBudgetUseCase } from '@/server/use-cases/budgets/create-budget.us
 import { updateBudgetUseCase } from '@/server/use-cases/budgets/update-budget.use-case';
 import { deleteBudgetUseCase } from '@/server/use-cases/budgets/delete-budget.use-case';
 import { getBudgetByIdUseCase } from '@/server/use-cases/budgets/get-budgets.use-case';
+import { BudgetCategoryConflictError } from '@/server/use-cases/budgets/budget-category-conflict';
 
 import type { ServiceResult } from '@/lib/types/service-result';
 
@@ -81,9 +82,12 @@ export async function createBudgetAction(
       return {
         data: null,
         error:
-          error instanceof Error
-            ? error.message
-            : (t?.('errors.createFailed') ?? 'Failed to create budget'),
+          error instanceof BudgetCategoryConflictError
+            ? (t?.('errors.categoryAlreadyAssigned') ??
+              'Category already assigned to another budget')
+            : error instanceof Error
+              ? error.message
+              : (t?.('errors.createFailed') ?? 'Failed to create budget'),
       };
     }
   });
@@ -158,9 +162,12 @@ export async function updateBudgetAction(
       return {
         data: null,
         error:
-          error instanceof Error
-            ? error.message
-            : (t?.('errors.updateFailed') ?? 'Failed to update budget'),
+          error instanceof BudgetCategoryConflictError
+            ? (t?.('errors.categoryAlreadyAssigned') ??
+              'Category already assigned to another budget')
+            : error instanceof Error
+              ? error.message
+              : (t?.('errors.updateFailed') ?? 'Failed to update budget'),
       };
     }
   });

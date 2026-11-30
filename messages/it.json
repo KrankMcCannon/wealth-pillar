@@ -1790,8 +1790,7 @@
         "notFound": "Budget non trovato",
         "unknown": "Non è stato possibile completare l’operazione. I dati del modulo sono conservati: riprova."
       },
-      "periodHelp": "Per un obiettivo annuo, ogni periodo dispone di 1/12 dell’importo. Le spese indicate riguardano il periodo corrente.",
-      "overlapHelp": "Puoi condividere categorie tra budget: ogni movimento conta una sola volta nel totale delle uscite."
+      "periodHelp": "Per un obiettivo annuo, ogni periodo dispone di 1/12 dell’importo. Le spese indicate riguardano il periodo corrente."
     },
     "Actions": {
       "errors": {
@@ -1800,6 +1799,7 @@
         "userRequired": "L'utente è obbligatorio",
         "noPermissionUserData": "Non hai i permessi per accedere ai dati di questo utente.",
         "createFailed": "Impossibile creare il budget",
+        "categoryAlreadyAssigned": "Una o più categorie sono già assegnate a un altro budget.",
         "userMissing": "Il budget non ha un utente assegnato",
         "noPermissionUpdate": "Non hai i permessi per modificare questo budget.",
         "cannotReassignAsMember": "Non puoi assegnare il budget a un altro utente.",
@@ -1892,6 +1892,7 @@
         "periodMustBeActive": "Puoi eliminare solo il periodo aperto.",
         "rewindFailed": "Impossibile eliminare questo periodo e riaprire il precedente",
         "budgetNotFound": "Budget non trovato in questo periodo.",
+        "categoryAlreadyAssigned": "Una o più categorie sono già assegnate a un altro budget di questo periodo.",
         "periodBudgetFailed": "Impossibile aggiornare il budget di questo periodo"
       }
     },
@@ -1914,7 +1915,7 @@
       "none": "Nessuna categoria trovata.",
       "preview": "{shown} di {total} transazioni · totali giornalieri completi",
       "viewAll": "Vedi tutte ({count})",
-      "shared": "Categorie condivise con: {names}.",
+      "assignedTo": "Già assegnata a: {names}",
       "annual": "Obiettivo annuo",
       "allocation": "{cycle} per periodo · {annual} all’anno",
       "chartDay": "Giorno da consultare",
@@ -1930,8 +1931,6 @@
       "alphabetical": "Nome",
       "partialDay": "parziale · totale completo",
       "overLabel": "Limite superato",
-      "sharedTitle": "Categorie condivise",
-      "sharedNotice": "Categorie condivise: la stessa spesa può contribuire a più buste.",
       "previousPeriod": "Chiusura periodo",
       "nextPeriod": "Nuovo inizio",
       "dateChange": "{field}: {old} → {next}",

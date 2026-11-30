@@ -5,6 +5,11 @@ Actions. I browser non interrogano direttamente Supabase. Drizzle usa il ruolo
 `pool_user` server-side; il percorso diretto richiede la configurazione di rilascio; l'onboarding e i job di mercato usano `service_role`.
 Entrambi i ruoli backend hanno `BYPASSRLS` e devono restare esclusivamente sul server.
 
+Le assegnazioni di categoria correnti e storiche sono conservate in
+`budget_categories` e `budget_period_categories`. RLS è attiva e i grant restano
+limitati a `pool_user` e `service_role`; i vincoli unici impediscono assegnazioni
+duplicate rispettivamente per intestatario e periodo.
+
 ## Audit e correzione del 30 ottobre 2026
 
 L'audit in sola lettura del progetto Wealth Pillar ha confermato:

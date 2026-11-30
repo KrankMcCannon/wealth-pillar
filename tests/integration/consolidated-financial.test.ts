@@ -89,6 +89,93 @@ it('rolls back budget mutations with their owning transaction', async () => {
   expect(await BudgetsRepository.getById(budget.id)).not.toBeNull();
 });
 
+it('allows one budget per category and owner while permitting the same category for another owner', async () => {
+  const secondOwner = randomUUID();
+  await client`insert into users(id,group_id,role,name,email,clerk_id)
+    values(${secondOwner},${group},'member','Second','second@example.test',${secondOwner})`;
+
+  const firstBudget = await BudgetsRepository.create(
+    {
+      description: 'First groceries',
+      amount: '100.00',
+      categories: ['synthetic_food'],
+      user_id: actorId,
+      group_id: group,
+    },
+    db
+  );
+
+  await expect(
+    BudgetsRepository.create(
+      {
+        description: 'Duplicate groceries',
+        amount: '50.00',
+        categories: ['synthetic_food'],
+        user_id: actorId,
+        group_id: group,
+      },
+      db
+    )
+  ).rejects.toMatchObject({
+    cause: expect.objectContaining({
+      code: '23505',
+      constraint_name: 'budget_categories_user_category_key',
+    }),
+  });
+
+  const secondBudget = await BudgetsRepository.create(
+    {
+      description: 'Second owner groceries',
+      amount: '75.00',
+      categories: ['synthetic_food'],
+      user_id: secondOwner,
+      group_id: group,
+    },
+    db
+  );
+  expect(firstBudget.user_id).not.toBe(secondBudget.user_id);
+});
+
+it('keeps historical budget category assignments indexed and rejects snapshot overlaps', async () => {
+  const periodId = randomUUID();
+  const first = {
+    id: randomUUID(),
+    description: 'Historical food',
+    amount: 100,
+    type: 'monthly',
+    icon: null,
+    categories: ['synthetic_food'],
+    user_id: actorId,
+    group_id: group,
+    created_at: '2026-11-01T00:00:00.000Z',
+    updated_at: '2026-11-01T00:00:00.000Z',
+  };
+  await client`insert into budget_periods(id,user_id,group_id,start_date,end_date,is_active,budgets_snapshot)
+    values(${periodId},${actorId},${group},'2026-11-01','2026-11-30',false,${client.json([first])})`;
+
+  const assignments = await client`
+    select period_id,budget_id,category_key,position
+    from budget_period_categories where period_id=${periodId}`;
+  expect(assignments).toEqual([
+    expect.objectContaining({
+      period_id: periodId,
+      budget_id: first.id,
+      category_key: 'synthetic_food',
+      position: 1,
+    }),
+  ]);
+
+  const duplicate = {
+    ...first,
+    id: randomUUID(),
+    description: 'Second historical food',
+  };
+  await expect(
+    client`update budget_periods set budgets_snapshot=${client.json([first, duplicate])}
+      where id=${periodId}`
+  ).rejects.toMatchObject({ constraint_name: 'budget_period_categories_pkey' });
+});
+
 it('rolls back account, recurring and portfolio writes with their owning transaction', async () => {
   const seriesId = randomUUID();
   await expect(
