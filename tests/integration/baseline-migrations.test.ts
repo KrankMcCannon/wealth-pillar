@@ -70,6 +70,7 @@ it('accepts verified indexes prepared after adoption and completes all migration
       // its resulting catalog is identical to CREATE INDEX.
       for (const index of indexes) await tx.unsafe(index.sql);
       expect(await migrateDatabase(tx, 'migrate')).toEqual({ applied: 6, pending: 0 });
+      await tx`set local search_path = pg_catalog`;
       expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 6, pending: 0 });
       throw rollback;
     })

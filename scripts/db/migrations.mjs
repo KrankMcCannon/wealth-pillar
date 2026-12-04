@@ -73,6 +73,9 @@ export async function migrateDatabase(
 ) {
   if (!['migrate', 'adopt', 'verify'].includes(mode))
     throw new Error('Expected migrate, adopt or verify');
+  // Catalog deparsing depends on search_path (e.g. extensions.uuid_generate_v4).
+  // Use the baseline path for both fresh installs and later standalone verification.
+  await executor`set local search_path = public, extensions`;
   const [version] = await executor`select current_setting('server_version_num')::int as version`;
   if (version.version < 170000) throw new Error('PostgreSQL 17 or newer is required');
   await executor`set local lock_timeout = '5s'`;

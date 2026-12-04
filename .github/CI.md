@@ -51,6 +51,11 @@ Do not declare a speedup from one warm run or trade away coverage for it.
 
 ## Netlify and production jobs
 
+The currently linked Supabase project reported PostgreSQL 17.4 and journal
+versions 0 through 3 during the audit. CI exercises ordinary PostgreSQL 17
+on a maintained image, not that exact managed patch and platform; the release
+and preview gates are necessary for the remaining compatibility checks.
+
 - CI and Netlify builds use Node 24 via `.nvmrc`; deployed Next server-handler
   metadata for preview and production reported `nodejs24.x`. Check the Functions
   runtime again after deploy; the Netlify CLI/build Node is not that evidence.
