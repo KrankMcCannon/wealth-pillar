@@ -89,7 +89,7 @@ beforeAll(async () => {
     sql`CREATE TABLE categories (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), key text, label text, icon text, color text, group_id uuid, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())`
   );
   await db.execute(
-    sql`CREATE TABLE market_data_cache (symbol text PRIMARY KEY, data jsonb NOT NULL DEFAULT '[]', last_updated timestamptz NOT NULL DEFAULT now())`
+    sql`CREATE TABLE market_data_cache (symbol text PRIMARY KEY, data jsonb NOT NULL DEFAULT '[]', last_updated timestamptz NOT NULL DEFAULT now(), last_checked_at timestamptz, refresh_lease_until timestamptz, refresh_lease_id uuid)`
   );
   await db.execute(
     sql`CREATE TABLE investments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, name text, symbol text, amount numeric, shares_acquired numeric, currency text, currency_rate numeric, tax_paid numeric, net_earn numeric, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())`
@@ -286,7 +286,8 @@ it('atomically invalidates the affected investment history on backdating, editin
       row!.id,
       { shares_acquired: '12', created_at: new Date('2026-10-05T12:00:00Z') },
       adminA,
-      tx
+      tx,
+      row!.updated_at?.toISOString() ?? null
     )
   );
   expect(
@@ -440,7 +441,13 @@ it('retains quotes outside rolling windows and persists only complete closed-day
     expect(snapshots.every((s) => s.snapshot_date < financialDateKey(new Date()))).toBe(true);
     const lot = (await InvestmentRepository.findByUser(adminA))[0]!;
     await financialTransaction((tx) =>
-      InvestmentRepository.update(lot.id, { shares_acquired: '12' }, adminA, tx)
+      InvestmentRepository.update(
+        lot.id,
+        { shares_acquired: '12' },
+        adminA,
+        tx,
+        lot.updated_at?.toISOString() ?? null
+      )
     );
     await persistPortfolioSnapshotsUseCase(adminA);
     expect(Number((await PortfolioSnapshotRepository.findByUserIds([adminA]))[0]?.value)).toBe(120);
@@ -548,13 +555,25 @@ it.each(['projection-first', 'mutation-first'] as const)(
         order === 'projection-first'
           ? persistPortfolioSnapshotsUseCase(adminA)
           : financialTransaction((tx) =>
-              InvestmentRepository.update(lot!.id, { shares_acquired: '12' }, adminA, tx)
+              InvestmentRepository.update(
+                lot!.id,
+                { shares_acquired: '12' },
+                adminA,
+                tx,
+                lot!.updated_at?.toISOString() ?? null
+              )
             );
       await reached;
       const second =
         order === 'projection-first'
           ? financialTransaction((tx) =>
-              InvestmentRepository.update(lot!.id, { shares_acquired: '12' }, adminA, tx)
+              InvestmentRepository.update(
+                lot!.id,
+                { shares_acquired: '12' },
+                adminA,
+                tx,
+                lot!.updated_at?.toISOString() ?? null
+              )
             )
           : persistPortfolioSnapshotsUseCase(adminA);
       await delay(25);

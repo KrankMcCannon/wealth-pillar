@@ -19,7 +19,7 @@ export default defineConfig({
         'modals.spec.ts',
         'pending-operations.spec.ts',
       ],
-      grep: /keeps bottom navigation mounted|creates a transaction and keeps it|updates its own transaction|opens notification import|retains the same pending operation/,
+      grep: /keeps bottom navigation mounted|creates a transaction and keeps it|updates its own transaction|opens notification import|retains the same pending operation|blocks a different command/,
     },
   ],
 });

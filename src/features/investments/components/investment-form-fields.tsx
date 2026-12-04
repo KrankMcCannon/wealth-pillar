@@ -20,6 +20,7 @@ export type InvestmentFormData = {
   shares: string;
   created_at: string;
   currency: Currency;
+  expectedVersion?: string | null | undefined;
 };
 
 interface InvestmentFormFieldsProps {

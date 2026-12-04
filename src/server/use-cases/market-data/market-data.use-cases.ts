@@ -9,34 +9,14 @@ import {
   getLatestCloseFromSeries as getLatestClose,
 } from '@/lib/types/market-data.types';
 
-const refreshInFlight = new Map<string, Promise<void>>();
-const lastRefreshAttemptAt = new Map<string, number>();
-const REFRESH_COOLDOWN_MS = 60_000;
 const BATCH_FETCH_CONCURRENCY = 3;
+const SCHEDULED_CHECK_INTERVAL_MS = 20 * 60 * 60 * 1000;
 
 export async function getMarketDataUseCase(symbol: string): Promise<TimeSeriesEntry[]> {
-  const normalizedSymbol = symbol.toUpperCase();
-
-  // 1. Check cache
-  const cached = await MarketDataRepository.findBySymbol(normalizedSymbol);
-  const cachedValues = validSeriesValues(cached?.data);
-  const now = new Date();
-  const isFresh =
-    cached?.last_updated &&
-    now.getTime() - new Date(cached.last_updated).getTime() < 24 * 60 * 60 * 1000;
-
-  if (isFresh && cachedValues.length) {
-    return cachedValues;
-  }
-
-  // 2. Refresh needed - handle in background if we have stale data
-  if (cachedValues.length) {
-    refreshMarketDataInBackground(normalizedSymbol);
-    return cachedValues;
-  }
-
-  // 3. Force fetch if no data at all
-  return await fetchAndCacheMarketData(normalizedSymbol);
+  const normalized = symbol.toUpperCase();
+  const cached = validSeriesValues((await MarketDataRepository.findBySymbol(normalized))?.data);
+  // Scheduled refresh owns warm data. The web request only handles a cold miss.
+  return cached.length ? cached : (await refreshMarketSymbol(normalized, 'cold')).data;
 }
 
 export async function getBatchMarketDataUseCase(
@@ -47,7 +27,6 @@ export async function getBatchMarketDataUseCase(
 
   const cachedRows = await MarketDataRepository.findBySymbols(normalized);
   const cacheMap = new Map(cachedRows.map((row) => [row.symbol.toUpperCase(), row]));
-  const now = new Date();
 
   const results: MarketDataBatchResult[] = new Array(normalized.length);
   const missing: Array<{ symbol: string; index: number }> = [];
@@ -55,25 +34,11 @@ export async function getBatchMarketDataUseCase(
   for (const [index, sym] of normalized.entries()) {
     const cached = cacheMap.get(sym);
     const cachedValues = validSeriesValues(cached?.data);
-    const isFresh =
-      cached?.last_updated &&
-      now.getTime() - new Date(cached.last_updated).getTime() < 24 * 60 * 60 * 1000;
-
-    if (isFresh && cached && cachedValues.length) {
+    if (cachedValues.length) {
       results[index] = {
         symbol: sym,
-        data: validSeriesValues(cached.data),
-        lastUpdated: latestQuoteDate(cached.data),
-      };
-      continue;
-    }
-
-    if (cached && cachedValues.length) {
-      refreshMarketDataInBackground(sym);
-      results[index] = {
-        symbol: sym,
-        data: validSeriesValues(cached.data),
-        lastUpdated: latestQuoteDate(cached.data),
+        data: cachedValues,
+        lastUpdated: latestQuoteDate(cachedValues),
       };
       continue;
     }
@@ -87,7 +52,7 @@ export async function getBatchMarketDataUseCase(
     Array.from({ length: Math.min(BATCH_FETCH_CONCURRENCY, missing.length) }, async () => {
       while (next < missing.length) {
         const { symbol, index } = missing[next++]!;
-        const fetched = await fetchAndCacheMarketData(symbol);
+        const { data: fetched } = await refreshMarketSymbol(symbol, 'cold');
         results[index] = { symbol, data: fetched, lastUpdated: latestQuoteDate(fetched) };
       }
     })
@@ -112,65 +77,80 @@ export async function getCachedQuotePricesUseCase(
   return priceMap;
 }
 
-// Internal Helpers
-
-async function fetchAndCacheMarketData(symbol: string): Promise<TimeSeriesEntry[]> {
+export async function refreshMarketSymbol(
+  symbol: string,
+  reason: 'cold' | 'scheduled',
+  options: { interval?: string; outputsize?: number; dryRun?: boolean; signal?: AbortSignal } = {}
+): Promise<{ outcome: 'refreshed' | 'skipped' | 'failed'; data: TimeSeriesEntry[] }> {
   try {
+    const token = options.dryRun
+      ? null
+      : await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS);
+    if (!token && !options.dryRun)
+      return {
+        outcome: 'skipped',
+        data:
+          reason === 'cold'
+            ? validSeriesValues((await MarketDataRepository.findBySymbol(symbol))?.data)
+            : [],
+      };
+
+    const budget = reason === 'scheduled' ? 17_000 : 4_500;
+    const signal = AbortSignal.any([
+      AbortSignal.timeout(budget),
+      ...(options.signal ? [options.signal] : []),
+    ]);
+    const policy = {
+      retries: reason === 'scheduled' ? 2 : 1,
+      timeoutMs: reason === 'scheduled' ? 4_000 : 1_800,
+      budgetMs: budget,
+      signal,
+    };
     const [base, quote] = symbol.split('/');
-    let timeSeries: TimeSeriesEntry[];
+    let values: TimeSeriesEntry[];
     if (isCurrency(base) && isCurrency(quote)) {
       const from = new Date();
       from.setUTCFullYear(from.getUTCFullYear() - 2);
-      timeSeries = (
-        await fetchExchangeRates(base, [quote], undefined, from.toISOString().slice(0, 10))
-      ).map((row) => ({ datetime: row.date, close: row.rate }));
-    } else timeSeries = await twelveData.getTimeSeries(symbol, '1day', 365 * 2);
-
-    if (!timeSeries || timeSeries.length === 0) {
-      const quote = await twelveData.getQuote(symbol);
-      if (quote?.close) {
-        const datetime = quote.datetime;
-        timeSeries = [
-          {
-            time: datetime,
-            open: quote.open,
-            high: quote.high,
-            low: quote.low,
-            close: quote.close,
-            volume: quote.volume,
-          },
-        ];
+      values = validSeriesValues(
+        (
+          await fetchExchangeRates(
+            base,
+            [quote],
+            undefined,
+            from.toISOString().slice(0, 10),
+            policy
+          )
+        ).map((row) => ({ datetime: row.date, close: row.rate }))
+      );
+    } else {
+      values = validSeriesValues(
+        await twelveData.getTimeSeries(
+          symbol,
+          options.interval ?? '1day',
+          options.outputsize ?? 730,
+          policy
+        )
+      );
+      if (!values.length) {
+        const quote = await twelveData.getQuote(symbol, policy);
+        if (quote?.close)
+          values = validSeriesValues([{ datetime: quote.datetime, close: quote.close }]);
       }
     }
-
-    const values = timeSeries && timeSeries.length > 0 ? validSeriesValues(timeSeries) : [];
-
-    if (values.length > 0) {
-      await MarketDataRepository.upsert(symbol, values);
-    }
-
-    return values;
-  } catch (error) {
-    console.error(`[MarketDataUseCase] Error fetching data for ${symbol}:`, error);
-    return [];
+    if (!values.length) return { outcome: 'failed', data: [] };
+    if (!token) return { outcome: 'refreshed', data: values };
+    const saved = await MarketDataRepository.completeRefresh(symbol, token, values);
+    if (!saved)
+      return {
+        outcome: 'skipped',
+        data:
+          reason === 'cold'
+            ? validSeriesValues((await MarketDataRepository.findBySymbol(symbol))?.data)
+            : [],
+      };
+    return { outcome: 'refreshed', data: validSeriesValues(saved.data) };
+  } catch {
+    // No provider URL or credentials in logs. The failed lease expires on its own.
+    return { outcome: 'failed', data: [] };
   }
-}
-
-function refreshMarketDataInBackground(symbol: string): void {
-  if (refreshInFlight.has(symbol)) return;
-
-  const now = Date.now();
-  const lastAttempt = lastRefreshAttemptAt.get(symbol);
-  if (lastAttempt && now - lastAttempt < REFRESH_COOLDOWN_MS) return;
-
-  lastRefreshAttemptAt.set(symbol, now);
-
-  const refreshPromise = fetchAndCacheMarketData(symbol)
-    .then(() => undefined)
-    .catch((err) =>
-      console.error(`[MarketDataUseCase] Background refresh failed for ${symbol}:`, err)
-    )
-    .finally(() => refreshInFlight.delete(symbol));
-
-  refreshInFlight.set(symbol, refreshPromise);
 }

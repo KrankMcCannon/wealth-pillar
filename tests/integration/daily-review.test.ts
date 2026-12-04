@@ -43,7 +43,7 @@ beforeAll(async () => {
     'CREATE TABLE bank_connections (default_category text, group_id uuid)',
     'CREATE TABLE bank_notification_events (category text, group_id uuid)',
     'CREATE TABLE bank_merchant_rules (category text, group_id uuid)',
-    "CREATE TABLE market_data_cache (symbol text PRIMARY KEY, data jsonb NOT NULL DEFAULT '[]', last_updated timestamptz NOT NULL DEFAULT now())",
+    "CREATE TABLE market_data_cache (symbol text PRIMARY KEY, data jsonb NOT NULL DEFAULT '[]', last_updated timestamptz NOT NULL DEFAULT now(), last_checked_at timestamptz, refresh_lease_until timestamptz, refresh_lease_id uuid)",
   ])
     await db.execute(sql.raw(statement));
   const migration = readFileSync(
@@ -194,7 +194,10 @@ it('preserves cached quotes and their timestamp on empty, invalid or unchanged r
     expect(await MarketDataRepository.findBySymbol('AAA')).toEqual(first);
   }
   await MarketDataRepository.upsert('AAA', [{ datetime: '2026-10-30', close: '10' }]);
-  expect(await MarketDataRepository.findBySymbol('AAA')).toEqual(first);
+  const unchanged = await MarketDataRepository.findBySymbol('AAA');
+  expect(unchanged?.last_updated).toEqual(first?.last_updated);
+  expect(unchanged?.last_checked_at).not.toBeNull();
+  expect(unchanged?.data).toEqual(first?.data);
   await MarketDataRepository.upsert('AAA', [{ datetime: '2026-11-02', close: '12' }]);
   const updated = await MarketDataRepository.findBySymbol('AAA');
   expect(updated?.data).toEqual([
@@ -256,4 +259,30 @@ it('removes device default categories and their trigger without blocking unrelat
       sql`SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bank_connections' AND column_name='default_category'`
     )
   ).toHaveLength(0);
+});
+
+it('allows just one cold refresh and rejects expired or superseded writers', async () => {
+  const leases = await Promise.all(
+    Array.from({ length: 5 }, () => MarketDataRepository.tryClaimRefresh('LEASE', 60000))
+  );
+  const acquired = leases.filter((value): value is string => value !== null);
+  expect(acquired).toHaveLength(1);
+  const old = acquired[0]!;
+  expect((await MarketDataRepository.findBySymbol('LEASE'))?.last_checked_at).toBeNull();
+  await db.execute(
+    sql`update market_data_cache set refresh_lease_until = now() - interval '1 second' where symbol = 'LEASE'`
+  );
+  const second = await MarketDataRepository.tryClaimRefresh('LEASE', 60000);
+  expect(second).toBeTruthy();
+  expect(
+    await MarketDataRepository.completeRefresh('LEASE', old, [
+      { datetime: '2026-10-30', close: '5' },
+    ])
+  ).toBeNull();
+  const result = await MarketDataRepository.completeRefresh('LEASE', second!, [
+    { datetime: '2026-10-30', close: '10' },
+  ]);
+  expect(result?.data).toEqual([{ datetime: '2026-10-30', close: '10' }]);
+  expect(result?.last_checked_at).not.toBeNull();
+  expect(await MarketDataRepository.tryClaimRefresh('LEASE', 60000)).toBeNull();
 });

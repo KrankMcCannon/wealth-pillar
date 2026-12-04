@@ -700,6 +700,9 @@ export const marketDataCache = pgTable(
     last_updated: timestamp('last_updated', { precision: 6, withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
+    last_checked_at: timestamp('last_checked_at', { withTimezone: true }),
+    refresh_lease_until: timestamp('refresh_lease_until', { withTimezone: true }),
+    refresh_lease_id: uuid('refresh_lease_id'),
   },
   (table) => [
     index('idx_market_data_last_updated').using(

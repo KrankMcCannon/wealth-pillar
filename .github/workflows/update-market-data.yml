@@ -37,12 +37,14 @@ jobs:
         run: pnpm run verify:sheetjs && pnpm install --frozen-lockfile
 
       - name: Run update script
+        id: market
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
         run: pnpm exec tsx scripts/update-market-data-cache.ts
 
       - name: Persist complete portfolio history
+        if: ${{ !cancelled() && (steps.market.outcome == 'success' || steps.market.outcome == 'failure') }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: pnpm exec tsx scripts/persist-portfolio-snapshots.ts

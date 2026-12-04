@@ -30,7 +30,8 @@ export interface InvestmentsPageQuery {
 
 export interface InvestmentsPageData {
   summary: PortfolioSummary;
-  assetAllocation: AssetAllocationSlice[];
+  investedAllocation: AssetAllocationSlice[];
+  marketValueAllocation: AssetAllocationSlice[] | null;
   portfolioHistory: { date: string; value: number }[];
   marketDataUpdatedAt: string | null;
   indexData: TimeSeriesEntry[];
@@ -81,7 +82,8 @@ async function getCachedInvestmentsPageData(
 
   return {
     summary: overview.summary,
-    assetAllocation: overview.assetAllocation,
+    investedAllocation: overview.investedAllocation,
+    marketValueAllocation: overview.marketValueAllocation,
     portfolioHistory: overview.portfolioHistory,
     marketDataUpdatedAt: overview.marketDataUpdatedAt,
     indexData,

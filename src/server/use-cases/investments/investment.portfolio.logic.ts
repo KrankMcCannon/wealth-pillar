@@ -7,7 +7,6 @@ import {
   type MarketDataCacheRow,
   type ParsedSeriesPoint,
 } from '@/lib/types/market-data.types';
-import { PortfolioSnapshotRepository } from '@/server/repositories/portfolio-snapshot.repository';
 import type { investments } from '@/server/db/schema';
 import type {
   AssetAllocationSlice,
@@ -20,11 +19,6 @@ import { conversionSymbol } from './currency-conversion';
 type InvestmentRow = typeof investments.$inferSelect;
 
 export type SeriesIndex = Record<string, ParsedSeriesPoint[]>;
-
-export type PrecomputedPortfolioTotals = {
-  totalInvested: string | number;
-  totalTaxPaid: string | number;
-};
 
 export function batchResultsToSeriesIndex(
   batch: Array<{ symbol: string; data: MarketDataCacheRow['data'] }>
@@ -39,19 +33,23 @@ export function batchResultsToSeriesIndex(
 export function enrichPortfolioFromInvestments(
   rows: InvestmentRow[],
   seriesIndex: SeriesIndex,
-  precomputedTotals?: PrecomputedPortfolioTotals
+  day = financialDateKey(new Date())
 ): {
   investments: EnrichedInvestment[];
   summary: PortfolioSummary;
-  assetAllocation: AssetAllocationSlice[];
+  investedAllocation: AssetAllocationSlice[];
+  marketValueAllocation: AssetAllocationSlice[] | null;
 } {
-  let totalInvested = financialDecimal(precomputedTotals?.totalInvested ?? 0);
-  let totalTaxPaid = financialDecimal(precomputedTotals?.totalTaxPaid ?? 0);
+  let totalInvested = financialDecimal(0);
+  let totalTaxPaid = financialDecimal(0);
   let totalCurrentValue = financialDecimal(0);
   let totalInitialValue = financialDecimal(0);
   let currentComplete = true;
   let initialComplete = true;
-  const trackTotalsInLoop = !precomputedTotals;
+  const invested = new Map<string, ReturnType<typeof financialDecimal>>();
+  const market = new Map<string, ReturnType<typeof financialDecimal>>();
+  const add = (map: typeof invested, key: string, value: ReturnType<typeof financialDecimal>) =>
+    map.set(key, (map.get(key) ?? financialDecimal(0)).plus(value));
 
   const enrichedInvestments: EnrichedInvestment[] = rows.map((inv) => {
     const symbolKey = inv.symbol.toUpperCase();
@@ -60,18 +58,18 @@ export function enrichPortfolioFromInvestments(
       inv.currency === 'EUR'
         ? '1'
         : rateSymbol
-          ? getExactCloseForDate(seriesIndex[rateSymbol], financialDateKey(new Date()))
+          ? getExactCloseForDate(seriesIndex[rateSymbol], day)
           : null;
     const shares = financialDecimal(inv.shares_acquired);
 
     const symbolData = seriesIndex[symbolKey];
-    const livePrice = getExactCloseForDate(symbolData, financialDateKey(new Date()));
+    const livePrice = getExactCloseForDate(symbolData, day);
     const currentValue =
       livePrice == null || currencyRate == null
         ? null
         : financialDecimal(livePrice).times(currencyRate).times(shares);
 
-    const creationDateKey = financialDateKey(inv.created_at || new Date());
+    const creationDateKey = inv.created_at ? financialDateKey(inv.created_at) : day;
     const initialPrice = getExactCloseForDate(symbolData, creationDateKey);
     const historicalRate = financialDecimal(inv.currency === 'EUR' ? '1' : inv.currency_rate);
     const initialValue =
@@ -84,12 +82,14 @@ export function enrichPortfolioFromInvestments(
     const totalPaid = investmentAmount.plus(taxPaid);
     const totalGain = currentValue == null ? null : currentValue.minus(totalPaid);
 
-    if (trackTotalsInLoop) {
-      totalInvested = totalInvested.plus(investmentAmount);
-      totalTaxPaid = totalTaxPaid.plus(taxPaid);
-    }
+    totalInvested = totalInvested.plus(investmentAmount);
+    totalTaxPaid = totalTaxPaid.plus(taxPaid);
+    add(invested, symbolKey, totalPaid);
     if (currentValue == null) currentComplete = false;
-    else totalCurrentValue = totalCurrentValue.plus(currentValue);
+    else {
+      totalCurrentValue = totalCurrentValue.plus(currentValue);
+      add(market, symbolKey, currentValue);
+    }
     if (initialValue == null) initialComplete = false;
     else totalInitialValue = totalInitialValue.plus(initialValue);
 
@@ -102,10 +102,7 @@ export function enrichPortfolioFromInvestments(
       net_earn: Number(inv.net_earn),
       priceDate:
         symbolData?.findLast(
-          (point) =>
-            point.date <= financialDateKey(new Date()) &&
-            Number.isFinite(point.close) &&
-            point.close > 0
+          (point) => point.date <= day && Number.isFinite(point.close) && point.close > 0
         )?.date ?? null,
       currentPrice:
         livePrice == null || currencyRate == null
@@ -127,17 +124,10 @@ export function enrichPortfolioFromInvestments(
         ? totalReturn.div(totalPaid).times(100).toNumber()
         : 0;
 
-  const allocationMap = new Map<string, ReturnType<typeof financialDecimal>>();
-  for (const inv of rows) {
-    const key = inv.symbol.toUpperCase();
-    allocationMap.set(
-      key,
-      (allocationMap.get(key) ?? financialDecimal(0)).plus(inv.amount).plus(inv.tax_paid)
-    );
-  }
-  const assetAllocation = [...allocationMap.entries()]
-    .map(([symbol, value]) => ({ symbol, value: value.toNumber() }))
-    .sort((a, b) => b.value - a.value);
+  const allocation = (map: typeof invested) =>
+    [...map.entries()]
+      .map(([symbol, value]) => ({ symbol, value: value.toNumber() }))
+      .sort((a, b) => b.value - a.value);
 
   return {
     investments: enrichedInvestments,
@@ -150,19 +140,20 @@ export function enrichPortfolioFromInvestments(
       totalReturn: totalReturn?.toNumber() ?? null,
       totalReturnPercent,
     },
-    assetAllocation,
+    investedAllocation: allocation(invested),
+    marketValueAllocation: currentComplete ? allocation(market) : null,
   };
 }
 
 /** Carry the last known close forward; never invent a value before the first quote. */
 export function buildPortfolioHistoryExact(
   rows: InvestmentRow[],
-  seriesIndex: SeriesIndex
+  seriesIndex: SeriesIndex,
+  today = financialDateKey(new Date())
 ): { date: string; value: string }[] {
   if (rows.length === 0) return [];
-  const today = financialDateKey(new Date());
   const lots = rows.map((row) => ({
-    start: financialDateKey(row.created_at ?? new Date()),
+    start: row.created_at ? financialDateKey(row.created_at) : today,
     symbol: row.symbol.toUpperCase(),
     units: financialDecimal(row.shares_acquired),
     currency: row.currency,
@@ -266,24 +257,24 @@ export function buildPortfolioHistory(
  * first changed accounting day. Available quotes rebuild those points in memory;
  * earlier, unaffected snapshots preserve history outside the quote window.
  */
-export async function buildPortfolioHistoryWithSnapshots(
+export function buildPortfolioHistoryWithSnapshots(
   userIds: string[],
   rows: InvestmentRow[],
-  seriesIndex: SeriesIndex
-): Promise<{ date: string; value: number }[]> {
+  seriesIndex: SeriesIndex,
+  snapshots: ReadonlyArray<{ user_id: string; snapshot_date: string; value: string }>,
+  today = financialDateKey(new Date())
+): { date: string; value: number }[] {
   if (!rows.length) return [];
-  const snapshots = await PortfolioSnapshotRepository.findByUserIds(userIds);
-  const byUser = new Map<string, Map<string, number>>();
+  const byUser = new Map<string, Map<string, string>>();
   const starts = new Map<string, string>();
   const dates = new Set<string>();
-  const today = financialDateKey(new Date());
   const lotsByUser = new Map<string, InvestmentRow[]>();
   for (const row of rows) {
     const lots = lotsByUser.get(row.user_id) ?? [];
     lots.push(row);
     lotsByUser.set(row.user_id, lots);
   }
-  const snapshotsByUser = new Map<string, typeof snapshots>();
+  const snapshotsByUser = new Map<string, Array<(typeof snapshots)[number]>>();
   for (const snapshot of snapshots) {
     const points = snapshotsByUser.get(snapshot.user_id) ?? [];
     points.push(snapshot);
@@ -293,21 +284,21 @@ export async function buildPortfolioHistoryWithSnapshots(
     const lots = lotsByUser.get(userId) ?? [];
     if (!lots.length) continue;
     const start = lots.reduce((first, lot) => {
-      const day = financialDateKey(lot.created_at ?? new Date());
+      const day = lot.created_at ? financialDateKey(lot.created_at) : today;
       return day < first ? day : first;
     }, today);
     starts.set(userId, start);
-    const points = new Map<string, number>();
+    const points = new Map<string, string>();
     for (const point of snapshotsByUser.get(userId) ?? []) {
       if (
         point.snapshot_date >= start &&
         point.snapshot_date < today &&
         Number.isFinite(Number(point.value))
       ) {
-        points.set(point.snapshot_date, Number(point.value));
+        points.set(point.snapshot_date, point.value);
       }
     }
-    for (const point of buildPortfolioHistory(lots, seriesIndex))
+    for (const point of buildPortfolioHistoryExact(lots, seriesIndex, today))
       points.set(point.date, point.value);
     for (const day of points.keys()) dates.add(day);
     byUser.set(userId, points);

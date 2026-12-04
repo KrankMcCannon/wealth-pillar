@@ -15,34 +15,13 @@ export class InvestmentRepository {
       .orderBy(investments.created_at);
   }
 
-  static async findByUsers(userIds: string[]) {
+  static async findByUsers(userIds: string[], executor?: DbExecutor) {
     if (userIds.length === 0) return [];
-    return await resolveDb()
+    return await resolveDb(executor)
       .select()
       .from(investments)
       .where(inArray(investments.user_id, userIds))
       .orderBy(investments.created_at);
-  }
-
-  static async getTotalsByUsers(userIds: string[]) {
-    if (userIds.length === 0) {
-      return { totalInvested: 0, totalTaxPaid: 0, count: 0 };
-    }
-
-    const [result] = await resolveDb()
-      .select({
-        totalInvested: sql<string>`coalesce(sum(${investments.amount}), 0)`,
-        totalTaxPaid: sql<string>`coalesce(sum(${investments.tax_paid}), 0)`,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(investments)
-      .where(inArray(investments.user_id, userIds));
-
-    return {
-      totalInvested: result?.totalInvested ?? '0',
-      totalTaxPaid: result?.totalTaxPaid ?? '0',
-      count: result?.count ?? 0,
-    };
   }
 
   static async findById(id: string) {
@@ -74,7 +53,8 @@ export class InvestmentRepository {
     id: string,
     data: Partial<typeof investments.$inferInsert>,
     userId: string,
-    tx: DbExecutor
+    tx: DbExecutor,
+    expectedVersion: string | null
   ) {
     await lockPortfolio(userId, tx);
     const [previous] = await tx
@@ -83,9 +63,15 @@ export class InvestmentRepository {
       .where(and(eq(investments.id, id), eq(investments.user_id, userId)))
       .for('update');
     if (!previous) return null;
+    if ((previous.updated_at?.toISOString() ?? null) !== expectedVersion)
+      throw new Error('INVESTMENT_VERSION_CONFLICT');
     const [row] = await tx
       .update(investments)
-      .set({ ...normalizeInvestmentAmounts(data), user_id: userId, updated_at: new Date() })
+      .set({
+        ...normalizeInvestmentAmounts(data),
+        user_id: userId,
+        updated_at: sql`greatest(date_trunc('milliseconds', clock_timestamp()), date_trunc('milliseconds', ${investments.updated_at}) + interval '1 millisecond')`,
+      })
       .where(and(eq(investments.id, id), eq(investments.user_id, userId)))
       .returning();
     if (row) {

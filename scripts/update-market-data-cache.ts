@@ -1,17 +1,11 @@
-import { isCurrency } from '../src/lib/currency/types';
-import { fetchExchangeRates } from '../src/lib/currency/frankfurter';
 import { db } from '../src/server/db/drizzle';
-import { investments, availableShares } from '../src/server/db/schema';
-import { MarketDataRepository } from '../src/server/repositories/market-data.repository';
-
-import { validSeriesValues } from '../src/lib/types/market-data.types';
+import { investments, availableShares, marketDataCache } from '../src/server/db/schema';
+import { refreshMarketSymbol } from '../src/server/use-cases/market-data/market-data.use-cases';
+import { and, notInArray, sql } from 'drizzle-orm';
 import { portfolioMarketSymbols } from '../src/server/use-cases/investments/currency-conversion';
 
-const BASE_URL = 'https://api.twelvedata.com';
 const DEFAULT_INTERVAL = '1day';
 const DEFAULT_OUTPUTSIZE = 365 * 2;
-
-const { TWELVE_DATA_API_KEY } = process.env;
 
 const parseArgs = () => {
   const args = process.argv.slice(2);
@@ -62,33 +56,6 @@ const fetchSymbols = async (from: string, limit: number) => {
   ]).filter(Boolean);
 };
 
-const fetchTimeSeries = async (symbol: string, interval: string, outputsize: number) => {
-  const [base, quote] = symbol.split('/');
-  if (isCurrency(base) && isCurrency(quote)) {
-    const from = new Date();
-    from.setUTCFullYear(from.getUTCFullYear() - 2);
-    return (
-      await fetchExchangeRates(base, [quote], undefined, from.toISOString().slice(0, 10), {
-        retries: 2,
-        timeoutMs: 15000,
-      })
-    ).map((row) => ({ datetime: row.date, close: row.rate }));
-  }
-  if (!TWELVE_DATA_API_KEY) throw new Error('Missing Twelve Data API key for stock prices');
-  const url = `${BASE_URL}/time_series?symbol=${symbol}&interval=${interval}&outputsize=${outputsize}&apikey=${TWELVE_DATA_API_KEY}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} for ${symbol}`);
-  }
-  const json = await res.json();
-  if (json.status === 'error') {
-    throw new Error(`TwelveData error for ${symbol}: ${JSON.stringify(json)}`);
-  }
-  const values = validSeriesValues(json.values);
-  if (!values.length) throw new Error(`No valid quotes for ${symbol}`);
-  return values;
-};
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const main = async () => {
@@ -101,6 +68,25 @@ const main = async () => {
   for (const pair of ['EUR/USD', 'EUR/GBP', 'EUR/CHF'])
     if (!symbols.includes(pair)) symbols.push(pair);
 
+  // Benchmarks and other catalog symbols may be viewed without being held.
+  // Refresh a bounded oldest-first batch after the held assets and FX pairs.
+  if (!options.symbols.length && options.from === 'investments') {
+    const cached = await db
+      .select({ symbol: marketDataCache.symbol })
+      .from(marketDataCache)
+      .where(
+        and(
+          sql`case when jsonb_typeof(${marketDataCache.data}) = 'array'
+          then jsonb_array_length(${marketDataCache.data}) > 0 else false end`,
+          notInArray(marketDataCache.symbol, symbols),
+          sql`${marketDataCache.refresh_lease_until} is null or ${marketDataCache.refresh_lease_until} <= clock_timestamp()`
+        )
+      )
+      .orderBy(sql`${marketDataCache.last_checked_at} asc nulls first, ${marketDataCache.symbol}`)
+      .limit(20);
+    symbols.push(...cached.map((row) => row.symbol));
+  }
+
   if (symbols.length === 0) {
     process.stdout.write('No symbols found to update.\n');
     return;
@@ -109,26 +95,28 @@ const main = async () => {
   process.stdout.write(`Updating ${symbols.length} symbols from ${options.from}...\n`);
 
   let failureCount = 0;
-
+  let processed = 0;
+  const signal = AbortSignal.timeout(24 * 60_000);
   for (const symbol of symbols) {
-    try {
-      const series = await fetchTimeSeries(symbol, options.interval, options.outputsize);
-      if (options.dryRun) {
-        process.stdout.write(`[DRY] ${symbol}: ${series.length} rows\n`);
-      } else {
-        await MarketDataRepository.upsert(symbol, series);
-        process.stdout.write(`[OK] ${symbol}: ${series.length} rows\n`);
-      }
-      await sleep(250); // Basic throttling for free tier
-    } catch (error) {
-      failureCount += 1;
-      console.error(`[ERR] ${symbol}:`, error instanceof Error ? error.message : 'Fetch failed');
+    if (signal.aborted) break;
+    const result = await refreshMarketSymbol(symbol, 'scheduled', {
+      interval: options.interval,
+      outputsize: options.outputsize,
+      dryRun: options.dryRun,
+      signal,
+    });
+    processed++;
+    if (result.outcome === 'failed') {
+      failureCount++;
+      process.stderr.write(`[ERR] ${symbol}: no usable provider result\n`);
+    } else {
+      process.stdout.write(
+        `[${options.dryRun ? 'DRY' : result.outcome}] ${symbol}: ${result.data.length} rows\n`
+      );
     }
+    await sleep(250); // Applies after failures too.
   }
-
-  if (failureCount > 0) {
-    process.exitCode = 1;
-  }
+  if (failureCount || processed < symbols.length) process.exitCode = 1;
 };
 
 main()

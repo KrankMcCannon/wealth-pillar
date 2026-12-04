@@ -1,8 +1,9 @@
-import { financialTransaction } from '@/server/repositories/db-executor';
+import { consistentFinancialRead, financialTransaction } from '@/server/repositories/db-executor';
 import { historicalPurchaseRate } from '@/lib/currency/frankfurter';
 import { financialDateKey } from '@/lib/utils/financial-date';
 import { portfolioMarketSymbols } from './currency-conversion';
 import { InvestmentRepository } from '@/server/repositories/investment.repository';
+import { PortfolioSnapshotRepository } from '@/server/repositories/portfolio-snapshot.repository';
 import { investments } from '@/server/db/schema';
 import { getBatchMarketDataUseCase } from '../market-data/market-data.use-cases';
 import {
@@ -25,10 +26,16 @@ export async function getInvestmentsOverviewUseCase(
   userIds: string | string[]
 ): Promise<InvestmentsOverviewResult> {
   const ids = Array.isArray(userIds) ? userIds : [userIds];
-  const rows =
-    ids.length === 1 && ids[0]
-      ? await InvestmentRepository.findByUser(ids[0])
-      : await InvestmentRepository.findByUsers(ids);
+  const now = new Date();
+  const day = financialDateKey(now);
+  const { rows, snapshots } = await consistentFinancialRead(async (tx) => {
+    const rows =
+      ids.length === 1 && ids[0]
+        ? await InvestmentRepository.findByUser(ids[0], tx)
+        : await InvestmentRepository.findByUsers(ids, tx);
+    const snapshots = rows.length ? await PortfolioSnapshotRepository.findByUserIds(ids, tx) : [];
+    return { rows, snapshots };
+  });
 
   if (rows.length === 0) {
     return {
@@ -42,13 +49,13 @@ export async function getInvestmentsOverviewUseCase(
         totalReturn: 0,
         totalReturnPercent: 0,
       },
-      assetAllocation: [],
+      investedAllocation: [],
+      marketValueAllocation: [],
       portfolioHistory: [],
       marketDataUpdatedAt: null,
     };
   }
 
-  const sqlTotals = await InvestmentRepository.getTotalsByUsers(ids);
   const symbols = portfolioMarketSymbols(rows);
   const batch = await getBatchMarketDataUseCase(symbols);
   const seriesIndex = batchResultsToSeriesIndex(batch);
@@ -63,11 +70,14 @@ export async function getInvestmentsOverviewUseCase(
       ? new Date(Math.min(...freshnessTimes)).toISOString()
       : null;
 
-  const portfolio = enrichPortfolioFromInvestments(rows, seriesIndex, {
-    totalInvested: sqlTotals.totalInvested,
-    totalTaxPaid: sqlTotals.totalTaxPaid,
-  });
-  const portfolioHistory = await buildPortfolioHistoryWithSnapshots(ids, rows, seriesIndex);
+  const portfolio = enrichPortfolioFromInvestments(rows, seriesIndex, day);
+  const portfolioHistory = buildPortfolioHistoryWithSnapshots(
+    ids,
+    rows,
+    seriesIndex,
+    snapshots,
+    day
+  );
 
   return {
     ...portfolio,
@@ -76,27 +86,76 @@ export async function getInvestmentsOverviewUseCase(
   };
 }
 
-export async function addInvestmentUseCase(data: InvestmentInsert) {
-  const depositData = {
+type InvestmentWrite = typeof investments.$inferInsert;
+
+export async function prepareInvestmentCreation(data: InvestmentInsert): Promise<InvestmentWrite> {
+  const createdAt = data.created_at ?? new Date();
+  return {
     ...data,
     amount: data.amount?.toString(),
     shares_acquired: data.shares_acquired?.toString(),
     currency_rate: (
-      await historicalPurchaseRate(
-        data.currency ?? 'EUR',
-        financialDateKey(data.created_at ?? new Date())
-      )
+      await historicalPurchaseRate(data.currency ?? 'EUR', financialDateKey(createdAt))
     ).toString(),
     tax_paid: data.tax_paid?.toString(),
     net_earn: data.net_earn?.toString(),
-    created_at: data.created_at ? new Date(data.created_at) : new Date(),
-  } as typeof investments.$inferInsert;
+    created_at: new Date(createdAt),
+  } as InvestmentWrite;
+}
 
-  return financialTransaction((tx) => InvestmentRepository.create(depositData, tx));
+export async function commitInvestmentCreation(data: InvestmentWrite) {
+  return financialTransaction((tx) => InvestmentRepository.create(data, tx));
+}
+
+export async function addInvestmentUseCase(data: InvestmentInsert) {
+  return commitInvestmentCreation(await prepareInvestmentCreation(data));
 }
 
 export async function deleteInvestmentUseCase(id: string, userId: string) {
   return financialTransaction((tx) => InvestmentRepository.delete(id, userId, tx));
+}
+
+export async function prepareInvestmentUpdate(
+  id: string,
+  userId: string,
+  data: Partial<InvestmentInsert>,
+  version?: string | null
+) {
+  const existing = await InvestmentRepository.findByIdAndUser(id, userId);
+  if (!existing) throw new Error('NOT_FOUND');
+  const expectedVersion = existing.updated_at?.toISOString() ?? null;
+  if (version !== undefined && version !== expectedVersion)
+    throw new Error('INVESTMENT_VERSION_CONFLICT');
+
+  const now = new Date();
+  const currency = data.currency ?? existing.currency;
+  const day = financialDateKey(data.created_at ?? existing.created_at ?? now);
+  const needsRate =
+    currency !== existing.currency || day !== financialDateKey(existing.created_at ?? now);
+  const updateData = {
+    ...data,
+    amount: data.amount?.toString(),
+    shares_acquired: data.shares_acquired?.toString(),
+    currency_rate: needsRate ? (await historicalPurchaseRate(currency, day)).toString() : undefined,
+    tax_paid: data.tax_paid?.toString(),
+    net_earn: data.net_earn?.toString(),
+    created_at: data.created_at ? new Date(data.created_at) : undefined,
+  } as Partial<InvestmentWrite>;
+  return { id, userId, updateData, expectedVersion };
+}
+
+export async function commitInvestmentUpdate(
+  prepared: Awaited<ReturnType<typeof prepareInvestmentUpdate>>
+) {
+  return financialTransaction((tx) =>
+    InvestmentRepository.update(
+      prepared.id,
+      prepared.updateData,
+      prepared.userId,
+      tx,
+      prepared.expectedVersion
+    )
+  );
 }
 
 export async function updateInvestmentUseCase(
@@ -104,30 +163,7 @@ export async function updateInvestmentUseCase(
   userId: string,
   data: Partial<InvestmentInsert>
 ) {
-  const existing = await InvestmentRepository.findByIdAndUser(id, userId);
-  if (!existing) throw new Error('Investment not found');
-
-  const updateData = {
-    ...data,
-    amount: data.amount?.toString(),
-    shares_acquired: data.shares_acquired?.toString(),
-    currency_rate:
-      (data.currency && data.currency !== existing.currency) ||
-      (data.created_at &&
-        financialDateKey(data.created_at) !== financialDateKey(existing.created_at ?? new Date()))
-        ? (
-            await historicalPurchaseRate(
-              data.currency ?? existing.currency,
-              financialDateKey(data.created_at ?? existing.created_at ?? new Date())
-            )
-          ).toString()
-        : existing.currency_rate,
-    tax_paid: data.tax_paid?.toString(),
-    net_earn: data.net_earn?.toString(),
-    created_at: data.created_at ? new Date(data.created_at) : undefined,
-  } as Partial<typeof investments.$inferInsert>;
-
-  return financialTransaction((tx) => InvestmentRepository.update(id, updateData, userId, tx));
+  return commitInvestmentUpdate(await prepareInvestmentUpdate(id, userId, data));
 }
 
 export async function getInvestmentByIdForUserUseCase(id: string, userId: string) {

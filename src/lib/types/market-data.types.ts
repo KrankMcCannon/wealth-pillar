@@ -26,6 +26,7 @@ export interface MarketDataCacheRow {
   symbol: string;
   data: TimeSeriesEntry[];
   last_updated?: string;
+  last_checked_at?: string | null;
 }
 
 /**

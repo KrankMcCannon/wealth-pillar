@@ -562,7 +562,10 @@
       "totalPortfolioValue": "Portfolio Value",
       "totalReturn": "Total Return",
       "today": "Today",
-      "assetAllocation": "Asset Allocation",
+      "allocationInvested": "Allocation by amount paid",
+      "allocationMarket": "Allocation by market value",
+      "allocationIncomplete": "Market value is incomplete. Showing amounts paid instead.",
+      "allocationMarketTotal": "Market value",
       "assetsLabel": "Assets",
       "allocationLabel": "Allocation",
       "currentValueLabel": "Current Value",
@@ -2313,12 +2316,15 @@
     "base": "Accounts are recorded in EUR. Free daily rates from Frankfurter.",
     "unavailable": "Exchange rate unavailable: amounts remain visible in EUR. Try again later.",
     "rate": "1 EUR = {rate} {currency} · rate dated {date} · Frankfurter",
-    "saveUnavailable": "The purchase-date exchange rate is unavailable. Your changes were not saved; try again later."
+    "saveUnavailable": "The purchase-date exchange rate is unavailable. Your changes were not saved; try again later.",
+    "investmentConflict": "This investment changed while you were editing it. Reopen it to see the latest values before trying again."
   },
   "FormStatus": {
     "pending": "The request is still awaiting confirmation. Your entries are preserved and another submission is blocked until the outcome arrives.",
     "recoveringTitle": "Checking operation",
     "recovering": "Checking the previous attempt before sending again.",
+    "restoredPending": "The outcome is still unknown. Check again or re-enter the same values to confirm the original request.",
+    "recoveryPayloadMismatch": "These values do not match the original request. Nothing was sent.",
     "checkStateBeforeRetry": "This attempt has no local recovery ID. Refresh and check the latest data before choosing to submit again.",
     "retryOperation": "Retry operation",
     "timeout": "The response timed out. Your entries have been kept. Check whether the save completed before trying again to avoid duplicates.",

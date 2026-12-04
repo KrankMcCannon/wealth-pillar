@@ -16,6 +16,11 @@ for (const file of [
   'messages/it.json',
   'app/globals.css',
   'db/change.sql',
+  'src/server/use-cases/investments/investment.use-cases.ts',
+  'src/server/repositories/market-data.repository.ts',
+  'src/lib/utils/pending-financial-operations.ts',
+  'src/lib/market-provider-request.ts',
+  'src/components/form/use-entity-form-submit.ts',
 ]) {
   test(`shared input runs all suites: ${file}`, () =>
     assert.equal(selectMode([{ status: 'M', file }]), 'full'));

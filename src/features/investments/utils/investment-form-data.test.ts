@@ -32,6 +32,7 @@ describe('investment-form-data', () => {
       shares: '4',
       currency: 'USD',
       created_at: '2026-01-15',
+      expectedVersion: '2026-01-15T10:00:00.000Z',
     });
   });
 

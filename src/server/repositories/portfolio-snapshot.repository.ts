@@ -15,9 +15,9 @@ export class PortfolioSnapshotRepository {
       );
   }
 
-  static async findByUserIds(userIds: string[]) {
+  static async findByUserIds(userIds: string[], executor?: DbExecutor) {
     if (userIds.length === 0) return [];
-    return await resolveDb()
+    return await resolveDb(executor)
       .select()
       .from(portfolioValueSnapshots)
       .where(inArray(portfolioValueSnapshots.user_id, userIds))

@@ -26,12 +26,14 @@ export function useFinancialCommand() {
       kind: string,
       payload: Args,
       execute: (operationId: string | undefined, args: Args) => Promise<ServiceResult<T>>
-    ) =>
-      scope
-        ? runPendingFinancialOperation(scope, kind, payload, (operationId) =>
-            execute(operationId, payload)
+    ) => {
+      const confirmed = structuredClone(payload);
+      return scope
+        ? runPendingFinancialOperation(scope, kind, confirmed, (operationId) =>
+            execute(operationId, confirmed)
           )
-        : execute(undefined, payload),
+        : execute(undefined, confirmed);
+    },
     [scope]
   );
   return useMemo(() => {

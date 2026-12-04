@@ -275,7 +275,9 @@ export function EntityFormModal<T extends FieldValues>({
                   {tStatus('verifyOutcome')}
                 </button>
               ) : null}
-              {!deleteOutcomeUncertain && recoveryState === 'verify' && onSubmit.verifyPending ? (
+              {!deleteOutcomeUncertain &&
+              (recoveryState === 'verify' || recoveryState === 'reenter') &&
+              onSubmit.verifyPending ? (
                 <button
                   type="button"
                   className="min-h-11 self-start underline"

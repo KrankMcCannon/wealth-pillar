@@ -76,15 +76,21 @@ describe('enrichPortfolioFromInvestments', () => {
     expect(result.summary.totalInitialValue).toBeNull();
   });
 
-  it('uses precomputed SQL totals when provided', () => {
-    const { summary } = enrichPortfolioFromInvestments([row()], seriesIndex, {
-      totalInvested: 5000,
-      totalTaxPaid: 50,
-    });
-
-    expect(summary.totalInvested).toBe(5000);
-    expect(summary.totalTaxPaid).toBe(50);
-    expect(summary.totalPaid).toBe(5050);
+  it('distinguishes capital paid from market exposure and refuses partial allocations', () => {
+    const lots = [
+      row({ amount: '5000', tax_paid: '0', shares_acquired: '1' }),
+      row({ id: 'b', symbol: 'BBB', amount: '5000', tax_paid: '0', shares_acquired: '1' }),
+    ];
+    const series = {
+      AAA: [{ date: '2024-01-02', close: 8000 }],
+      BBB: [{ date: '2024-01-02', close: 4000 }],
+    };
+    const result = enrichPortfolioFromInvestments(lots, series, '2024-01-02');
+    expect(result.investedAllocation.map((entry) => entry.value)).toEqual([5000, 5000]);
+    expect(result.marketValueAllocation?.map((entry) => entry.value)).toEqual([8000, 4000]);
+    expect(
+      enrichPortfolioFromInvestments(lots, { AAA: series.AAA }, '2024-01-02').marketValueAllocation
+    ).toBeNull();
   });
 });
 

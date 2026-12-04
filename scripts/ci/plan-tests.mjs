@@ -9,6 +9,9 @@ export function selectMode(changes, event = 'pull_request', validBase = true) {
     changes.some(
       ({ status, file }) =>
         status === 'D' ||
+        /^(src\/server\/(db\/|repositories\/(db-executor|investment|market-data|portfolio-snapshot)\.|use-cases\/(investments\/|market-data\/|shared\/financial-operation\.))|src\/lib\/(market-provider-request\.|currency\/frankfurter\.|server-action\/run-durable-action\.|utils\/pending-financial-operations\.)|src\/components\/form\/use-entity-form-submit\.|scripts\/(update-market-data-cache|persist-portfolio-snapshots)\.)/.test(
+          file
+        ) ||
         /^(package\.json|pnpm-lock\.yaml|\.nvmrc|.*config\.[^/]+|\.env[^/]*|\.github\/|scripts\/ci\/|src\/test\/|messages\/|public\/|.*\.(css|sql)$)/.test(
           file
         )

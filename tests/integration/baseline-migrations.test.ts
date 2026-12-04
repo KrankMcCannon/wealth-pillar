@@ -69,8 +69,8 @@ it('accepts verified indexes prepared after adoption and completes all migration
       // CREATE INDEX CONCURRENTLY cannot run inside this rollback-only fixture;
       // its resulting catalog is identical to CREATE INDEX.
       for (const index of indexes) await tx.unsafe(index.sql);
-      expect(await migrateDatabase(tx, 'migrate')).toEqual({ applied: 5, pending: 0 });
-      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 5, pending: 0 });
+      expect(await migrateDatabase(tx, 'migrate')).toEqual({ applied: 6, pending: 0 });
+      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 6, pending: 0 });
       throw rollback;
     })
   ).rejects.toBe(rollback);
@@ -158,6 +158,30 @@ it('stops category exclusivity migration when a closed-period snapshot has overl
       await expect(migrateDatabase(tx, 'migrate')).rejects.toThrow(
         'Historical budget category preflight failed'
       );
+      throw rollback;
+    })
+  ).rejects.toBe(rollback);
+});
+
+it('expands refresh state while old readers and writers continue to work', async () => {
+  await expect(
+    client.begin(async (tx) => {
+      await tx.unsafe(prerequisites);
+      await migrateDatabase(tx, 'migrate', 4);
+      await tx`insert into market_data_cache (symbol, data) values ('OLD', '[{"datetime":"2026-10-30","close":"10"}]')`;
+      const [before] =
+        await tx`select data, last_updated from market_data_cache where symbol='OLD'`;
+      expect(await migrateDatabase(tx)).toEqual({ applied: 6, pending: 0 });
+      const [after] = await tx`select data, last_updated from market_data_cache where symbol='OLD'`;
+      expect(after).toEqual(before);
+      await tx`insert into market_data_cache (symbol, data) values ('ROLLBACK_APP', '[]')`;
+      const [fresh] = await tx`select last_checked_at, refresh_lease_until, refresh_lease_id
+      from market_data_cache where symbol='ROLLBACK_APP'`;
+      expect(fresh).toEqual({
+        last_checked_at: null,
+        refresh_lease_until: null,
+        refresh_lease_id: null,
+      });
       throw rollback;
     })
   ).rejects.toBe(rollback);
