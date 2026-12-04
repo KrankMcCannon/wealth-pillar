@@ -62,7 +62,7 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
         type: z.enum(['payroll', 'cash', 'investments', 'savings']),
         liquidity: z.enum(['spendable', 'reserve']),
         user_ids: z.array(z.string()).min(1, t('validation.userRequired')),
-        isDefault: z.boolean().default(false),
+        isDefault: z.boolean(),
       }),
     [t]
   );
