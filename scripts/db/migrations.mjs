@@ -75,9 +75,13 @@ export async function migrateDatabase(
     throw new Error('Expected migrate, adopt or verify');
   const [version] = await executor`select current_setting('server_version_num')::int as version`;
   if (version.version < 170000) throw new Error('PostgreSQL 17 or newer is required');
-  await executor`select pg_advisory_xact_lock(hashtextextended('wealth-pillar:migrations', 0))`;
   await executor`set local lock_timeout = '5s'`;
   await executor`set local statement_timeout = '60s'`;
+  if (mode === 'verify') {
+    await executor`select pg_advisory_xact_lock_shared(hashtextextended('wealth-pillar:migrations', 0))`;
+  } else {
+    await executor`select pg_advisory_xact_lock(hashtextextended('wealth-pillar:migrations', 0))`;
+  }
   await assertLegacyJournal(executor);
   const files = migrationFiles().filter((file) => file.version <= targetVersion);
   const [journal] =

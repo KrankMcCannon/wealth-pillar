@@ -5,68 +5,36 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  merge_group:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  plan:
-    name: Select affected tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      unit: ${{ steps.selection.outputs.unit }}
-      has_unit: ${{ steps.selection.outputs.has_unit }}
-      integration: ${{ steps.selection.outputs.integration }}
-      has_integration: ${{ steps.selection.outputs.has_integration }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm run verify:sheetjs
-      - run: pnpm install --frozen-lockfile
-      - run: node --test scripts/ci/*.test.mjs
-      - run: python3 scripts/ai-harness/doctor.py
-      - run: python3 scripts/ai-harness/test_check.py
-      - id: selection
-        run: node scripts/ci/plan-tests.mjs
-        env:
-          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          CI_EVENT_NAME: ${{ github.event_name }}
-
   checks:
     name: Static checks
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm run verify:sheetjs
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/install
       - run: pnpm run audit:sheetjs
       - id: keys
         run: node scripts/ci/cache-keys.mjs
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         id: eslint_cache
         with:
           path: .eslintcache
           key: ${{ steps.keys.outputs.eslint_key }}
           restore-keys: ${{ steps.keys.outputs.eslint_prefix }}
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         id: types_cache
         with:
           path: tsconfig.tsbuildinfo
@@ -78,34 +46,33 @@ jobs:
           TYPES_HIT: ${{ steps.types_cache.outputs.cache-hit }}
       - run: pnpm exec eslint . --cache --cache-strategy content
       - run: pnpm typecheck
+      - run: node --test scripts/ci/*.test.mjs
+      - run: python3 scripts/ai-harness/doctor.py
+      - run: python3 scripts/ai-harness/test_check.py
       - run: node scripts/check-financial-dates.mjs
 
   unit:
-    needs: plan
-    if: ${{ needs.plan.outputs.has_unit == 'true' }}
     name: Unit (${{ matrix.project }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.unit) }}
+      matrix:
+        project: [node, dom]
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm run verify:sheetjs
-      - run: pnpm install --frozen-lockfile
-      - run: node scripts/ci/run-tests.mjs
+          persist-credentials: false
+      - uses: ./.github/actions/install
+      - name: Run complete Vitest project and validate execution report
+        run: |
+          mkdir -p ci-reports
+          pnpm exec vitest run --project "$TEST_PROJECT" --reporter=dot --reporter=json --outputFile=ci-reports/unit.json
+          node scripts/ci/test-evidence.mjs vitest ci-reports/unit.json
         env:
           TEST_PROJECT: ${{ matrix.project }}
-          TEST_FILES: ${{ toJSON(matrix.files) }}
 
   integration:
-    needs: plan
-    if: ${{ needs.plan.outputs.has_integration == 'true' }}
     name: Postgres.js 4 financial flows (PostgreSQL 17)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -123,17 +90,16 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm run verify:sheetjs
-      - run: pnpm install --frozen-lockfile
-      - run: node scripts/ci/run-tests.mjs
+          persist-credentials: false
+      - uses: ./.github/actions/install
+      - name: Run complete PostgreSQL suite and validate execution report
+        run: |
+          mkdir -p ci-reports
+          pnpm run test:integration --reporter=dot --reporter=json --outputFile=ci-reports/integration.json
+          node scripts/ci/test-evidence.mjs vitest ci-reports/integration.json
         env:
-          TEST_FILES: ${{ needs.plan.outputs.integration }}
           DATABASE_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_test
 
   build:
@@ -141,20 +107,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm run verify:sheetjs
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/install
       - id: keys
         run: node scripts/ci/cache-keys.mjs
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         id: next_cache
         with:
-          path: .next/cache
+          path: .next/cache/webpack
           key: ${{ steps.keys.outputs.next_key }}
           restore-keys: ${{ steps.keys.outputs.next_prefix }}
       - run: node scripts/ci/cache-summary.mjs
@@ -184,36 +146,88 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5
-    env:
-      DATABASE_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-      E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install
+      - name: Require dedicated Clerk development configuration
+        run: pnpm exec tsx -e "import { requireE2EEnvironment } from './tests/e2e-environment'; requireE2EEnvironment();"
+        env:
+          DATABASE_URL: postgres://pool_user:smoke-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
+          E2E_DATABASE_ADMIN_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+      - id: keys
+        run: node scripts/ci/cache-keys.mjs
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: smoke_cache
+        with:
+          path: .next/cache/webpack
+          key: clerk-smoke-${{ steps.keys.outputs.next_key }}
+          restore-keys: clerk-smoke-${{ steps.keys.outputs.next_prefix }}
+      - run: node scripts/ci/cache-summary.mjs
+        env:
+          NEXT_HIT: ${{ steps.smoke_cache.outputs.cache-hit }}
+      - name: Build smoke app and prepare Chromium in parallel
+        shell: bash
+        run: |
+          pnpm exec playwright install --with-deps --only-shell chromium &
+          chromium=$!
+          if pnpm build; then build=0; else build=$?; fi
+          if wait "$chromium"; then browser=0; else browser=$?; fi
+          printf 'Build exit: %s; Chromium install exit: %s\n' "$build" "$browser"
+          test "$build" -eq 0 && test "$browser" -eq 0
+        env:
+          DATABASE_URL: postgres://pool_user:smoke-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      - name: Run real Clerk smoke and validate execution report
+        run: |
+          mkdir -p ci-reports
+          pnpm run test:e2e:smoke
+          node scripts/ci/test-evidence.mjs smoke ci-reports/smoke.json
+        env:
+          DATABASE_URL: postgres://pool_user:smoke-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
+          E2E_DATABASE_ADMIN_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+
+  preview:
+    name: Netlify preview readiness (PR head)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm run verify:sheetjs
-      - run: pnpm install --frozen-lockfile
-      - name: Require isolated database and Clerk development credentials
-        run: pnpm exec tsx -e "import { requireE2EEnvironment } from './tests/e2e-environment'; requireE2EEnvironment();"
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:e2e:smoke
+      - run: node scripts/ci/preview-status.mjs
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
 
   quality:
     name: Quality
     if: ${{ always() }}
-    needs: [plan, checks, unit, integration, build, e2e]
+    needs: [checks, unit, integration, build, e2e, preview]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Require every validation to pass
         env:
           RESULTS: ${{ toJSON(needs) }}
-          HAS_UNIT: ${{ needs.plan.outputs.has_unit }}
-          HAS_INTEGRATION: ${{ needs.plan.outputs.has_integration }}
+          CI_EVENT_NAME: ${{ github.event_name }}
         run: node scripts/ci/quality.mjs

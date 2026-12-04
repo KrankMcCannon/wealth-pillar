@@ -83,3 +83,5 @@ scripts/ai-harness/__pycache__/
 !/.agents/skills/
 /.antigravity/
 /docs/ai-harness/migration-manifest.json
+
+/ci-reports/

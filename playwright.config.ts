@@ -113,6 +113,8 @@ export default defineConfig({
     wait: { stdout: /Ready in/ },
     env: {
       DATABASE_URL: process.env.DATABASE_URL || 'postgres://127.0.0.1/wealth_pillar_e2e',
+      // Admin credentials belong to Playwright setup/cleanup, not Next.
+      E2E_DATABASE_ADMIN_URL: '',
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || '',
       CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY || '',
     },

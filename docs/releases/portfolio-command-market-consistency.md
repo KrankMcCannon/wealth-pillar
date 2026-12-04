@@ -1,8 +1,9 @@
 # Portfolio, durable commands and market-data consistency
 
-Base: production commit `5065c8b`. This is an expand-only release; schema changes
-must precede the application and scheduled market job. Never use a production
-database with the local scripts below.
+Base: production commit `5065c8b`. Treat the application's expansion and any
+older unapplied migrations as separate release concerns. Do not start the new
+application/job before the required schema is verified. Never use a production
+database with the local test scripts below.
 
 ## Contracts
 
@@ -34,10 +35,13 @@ database with the local scripts below.
 
 ## Release and rollback
 
-1. Run the catalog/migration tests on isolated PostgreSQL 17. Apply
-   `0005_market_refresh_state` through the registered baseline runner and the
-   usual authorized preview/release procedure. Verify registration and
-   administrative context before running any migration.
+1. Verify context and journal, not just CI or the preview build. On isolated
+   PostgreSQL 17, rehearse all pending migrations in order. If `0004` is pending,
+   explicitly resolve any overlaps in historical budget snapshots before
+   attempting `0005`; choose the historical mapping with the data owner. Never
+   drop, deduplicate across budgets, or reassign records by guesswork. After
+   rehearsal, `pnpm db:verify:release` must exit successfully with zero pending
+   migrations. See [CI and deployment gates](../../.github/CI.md).
 2. Keep the three new columns nullable, including for previously stored quotes.
    Do not backfill the check timestamp with the price date. Verify the app and
    cron on preview with synthetic data. Confirm coverage, lease expirations,

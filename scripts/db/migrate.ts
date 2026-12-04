@@ -14,7 +14,17 @@ const client = createPostgresClient(url, {
   connection: { statement_timeout: 60_000, transaction_timeout: 0 },
 });
 try {
-  const result = await client.begin((tx) => migrateDatabase(tx, process.argv[2] ?? 'migrate'));
+  const mode = process.argv[2] ?? 'migrate';
+  const strict = process.argv.includes('--require-current');
+  if (strict && mode !== 'verify') throw new Error('--require-current requires verify mode');
+  const result = await client.begin(async (tx) => {
+    if (mode === 'verify') await tx`set transaction read only`;
+    return migrateDatabase(tx, mode);
+  });
+  if (strict && result.pending !== 0) {
+    process.stderr.write(`Release blocked: ${result.pending} pending migration(s).\n`);
+    process.exitCode = 1;
+  }
   process.stdout.write(JSON.stringify(result) + '\n');
 } finally {
   await client.end({ timeout: 5 });

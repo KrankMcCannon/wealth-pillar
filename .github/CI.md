@@ -1,80 +1,89 @@
-# CI and master protection
+# CI, preview and release gates
 
-The `CI` workflow runs on PRs to `master`, pushes to `master`, and manual runs.
-Feature-branch pushes do not duplicate PR runs. Static checks and build always run
-in parallel with test selection. Static checks also run the accounting-calendar regressions
-under UTC, Europe/Rome and America/Los_Angeles, including report links and year boundaries. Unit and integration runners start only when the
-planner selects files for them. A skipped integration job does not start PostgreSQL.
+`Quality` is the required GitHub Actions check on `master`. It waits for static
+checks, both complete Vitest projects, the complete isolated PostgreSQL 17
+suite, a production-mode build and authenticated Chromium smoke. PRs also
+require the Netlify preview status for their **exact head SHA**. An absent,
+failing, cancelled or skipped required job is a failure, not a green check.
+A manually dispatched run does not replace a PR run.
 
-## Selecting affected tests
+## What each green status proves
 
-`Select affected tests` uses the PR's base SHA or push's `before` SHA, with full Git
-history. It selects test **files** through Vitest's import graph (`list --changed`),
-including direct/transitive dependencies and changed tests themselves. It publishes
-selected files and the baseline in the run summary. The runner executes that exact
-list with normal per-file isolation and fails on an unexpected empty selection.
-The integration suite currently occupies one file, so any related change runs all
-of its cases; unrelated changes skip its database service entirely.
+| Check                     | Evidence                                                                                                   | Does not prove                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Unit / PostgreSQL         | Nonempty machine-readable reports, no skipped/failed cases, isolated DB                                    | Live Supabase catalog or data                                                                            |
+| Chromium smoke            | Real Clerk development session; application uses `pool_user`; disposable DB; minimum eight completed cases | The two IndexedDB cases mock network outcomes; this is not Netlify or end-to-end server receipt recovery |
+| Production build          | A deployable Next build with synthetic config                                                              | Reachability, database migration status or actual Clerk keys                                             |
+| Netlify preview readiness | Same-commit preview built after checking the approved preview DB and required runtime schema               | A signed-in check against the actual deployed preview, production migrations or data compatibility       |
 
-The checks job verifies the vendored SheetJS tarball before installation and queries
-OSV for the resolved `xlsx` version. OSV records findings for the npm-registry copy;
-the audit keeps service failures distinct from advisories and applies the official
-SheetJS fix releases to the separately sourced vendor tarball.
+The affected-file selector is no longer on the gating path. Import graphs
+cannot observe database, provider, configuration and runtime boundaries with
+enough confidence for an allow-to-skip decision. PRs run against the GitHub
+merge candidate; the Netlify result is explicitly checked against the PR head.
 
-- Changes to dependencies, shared configuration, workflow/planner, test setup,
-  locales/assets/CSS/SQL or deleted/renamed files run the full suite.
-- Missing/invalid baselines and manual runs run the full suite.
-- Documentation-only changes select no unit/integration files; lint, types and build
-  still run. A source change with no importing tests is visible as an empty selection.
-- Planner and Quality logic have independent Node tests, including a real Git/Vitest
-  dependency fixture and cache invalidation checks. They run in the planner job, alongside the portable AI harness validation and its
-  orchestration tests (Python 3.11+, standard library only).
+`Quality` waits up to five minutes for a PR preview. Re-run CI **after** fixing
+a bad/missing preview instead of overriding the check. The Netlify check is not
+expected on push, dispatch or merge queue (those are not per-PR Netlify builds).
+Before enabling a merge queue, verify its admission rules also enforce a green
+PR `Quality`; do not treat a group run as proof of deployment parity. Fork PRs
+without Clerk test secrets fail closed; move reviewed code to a trusted branch.
+Never use `pull_request_target` to execute fork code with secrets.
 
-No test results are cached. All selected tests execute on every run. Use
-`workflow_dispatch` to request a full audit whenever needed. Browser E2E require
-local Clerk development credentials and a dedicated fixture DB; see [tests](../tests/README.md).
+## Performance and caches
 
-## Incremental caches
+The two Vitest projects, PostgreSQL, static, build, preview wait and smoke jobs
+start independently. The smoke compiles its own build because Clerk's public key
+is baked into the client. On that runner, compilation overlaps Chromium setup
+and both outcomes must succeed. Chromium uses the headless shell; the tests stay
+serial because they share an app and one mutable fixture. Don't shard that suite
+until each shard owns its database and Clerk identity. Browser binaries, session
+files, fetch caches, logs containing auth, full builds and test results are not
+cached. pnpm's store and the ESLint, TypeScript and Webpack compiler caches use
+separate namespaces. The synthetic and Clerk builds have distinct Webpack keys.
+A cache miss never skips validation.
 
-pnpm's content-addressed store is cached by the pinned Node runtime and lockfile.
-ESLint, TypeScript and Next caches are separate. Keys include Node version, OS,
-architecture, lockfile/package hashes, tool configuration and relevant **file content**.
-A documentation-only commit reuses the same key rather than allocating a new cache.
-Restore prefixes stay inside the same runtime/dependency/configuration scope.
+Baseline: [PR #106 run 47296712497](https://github.com/KrankMcCannon/wealth-pillar/actions/runs/47296712497):
+Chromium smoke job 173 s (42 s Chromium setup, 84 s build + smoke); static
+64 s; build 80 s; DOM unit 83 s; PostgreSQL 60 s. These are one run's job
+durations, not p95. Compare GitHub job duration and step timings on cold and warm
+runs; report CI wall time separately from compute minutes and Netlify wait.
+Do not declare a speedup from one warm run or trade away coverage for it.
 
-Every cache-enabled job records exact hit, compatible prefix hit or miss and restored
-size in its summary, before running validation. Cache hits never bypass lint, type
-checking or build. Only `.eslintcache`, `tsconfig.tsbuildinfo` and `.next/cache` are
-stored; no production output or credentials are reused. PR caches are scoped by
-GitHub to the PR merge ref; master push runs populate caches reusable by later PRs.
-GitHub automatically evicts unused caches; no unsafe cross-branch restore is used.
+## Netlify and production jobs
 
-## Why Quality runs last
+- CI and Netlify builds use Node 24 via `.nvmrc`; deployed Next server-handler
+  metadata for preview and production reported `nodejs24.x`. Check the Functions
+  runtime again after deploy; the Netlify CLI/build Node is not that evidence.
+- In the Netlify project, declare independent `WP_PRODUCTION_SUPABASE_REF` and
+  `WP_PREVIEW_SUPABASE_REF` (non-secret, Builds scope). Set `DATABASE_URL` separately
+  for Production and Deploy Previews (Builds and Functions); never add an
+  all-context production fallback. Branch Deploys, if enabled, use the same
+  isolated target. Only `pool_user` DSNs for the approved Supabase project are
+  accepted; never put the admin DSN in Netlify. Restrict preview access and use
+  development Clerk keys, synthetic data and no production provider credentials.
+- The build checks endpoint identity before opening a connection, then checks
+  the required schema and SELECT privileges in a read-only transaction without
+  fetching rows. Next embeds only the expected project fingerprint, not
+  credentials. The server validates the actual runtime DSN against it before
+  opening its pool. A scope mismatch fails closed even when the build was green.
+- The market workflow only runs from the default branch and validates its
+  runtime endpoint and schema before writing. Set the GitHub Actions
+  `WP_PRODUCTION_SUPABASE_REF` repository variable to the same approved target.
+  Protect production secrets with a production GitHub environment and branch
+  rules when moving those secrets; the workflow's branch check is not a
+  replacement for repository-level access controls.
+- Prepare the isolated preview DB with the registered migrations and synthetic
+  data. Use `pnpm db:verify:release` with a protected direct admin connection
+  to confirm the full catalog, journal and zero pending migrations. Validate a
+  real signed-in preview flow with test credentials and verify the production
+  runtime binding separately. This is not permission to migrate production.
+- In production, require explicit release approval after reconciling historical
+  conflicts and rehearsing migrations on an authorized isolated environment.
+  Deploy schema first; promote application and scheduled market code only after
+  strict verification. Keep the existing app/schema untouched until then.
 
-`Quality` is the required aggregate check, not another validation workload. Its few
-seconds of work must run **after** the parallel jobs so it can verify their results.
-Running it independently would let a green status appear while tests still run/fail.
-It accepts a skipped test job only when a successful planner explicitly selected no
-files for it; missing outputs, failed/cancelled checks and unexpected skips fail it.
-This retains the single existing branch-protection check without weakening it.
-
-`master-protection.json` records the branch protection configuration: pull requests
-and the GitHub Actions `Quality` check are required, including for administrators.
-The branch must be up to date; force pushes and deletion are disabled. An additional
-reviewer is optional so the repository owner can merge their own verified PRs.
-
-For bootstrap, publish CI on a branch and obtain a passing `Quality` check before
-applying this configuration. Do not require a nonexistent check on `master` before
-the first verified PR is available.
-
-```sh
-gh api --method PUT repos/KrankMcCannon/wealth-pillar/branches/master/protection \
-  --input .github/master-protection.json
-```
-
-For future work, push a branch, open a PR, wait for `Quality`, and merge. Direct
-pushes to `master` are intentionally blocked after protection is enabled.
-
-Dependabot checks npm dependencies and GitHub Actions weekly. SheetJS remains at
-0.20.3 in `vendor/xlsx-0.20.3.tgz`. CI verifies the official tarball's SHA-512
-before every frozen install; pnpm records the local tarball integrity in the lockfile.
+References: [GitHub required checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks),
+[GitHub cache semantics](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching),
+[Playwright CI](https://playwright.dev/docs/ci), [Playwright headless shell](https://playwright.dev/docs/browsers),
+[Netlify deploy contexts](https://docs.netlify.com/deploy/deploy-types/deploy-previews/),
+[Netlify Functions runtime](https://docs.netlify.com/build/functions/configuration/).

@@ -6,7 +6,11 @@ import { requireE2EEnvironment } from './e2e-environment';
 
 export function fixtureDatabase() {
   requireE2EEnvironment();
-  return postgres(process.env.DATABASE_URL!, { prepare: false, max: 2, onnotice: () => {} });
+  return postgres(process.env.E2E_DATABASE_ADMIN_URL!, {
+    prepare: false,
+    max: 2,
+    onnotice: () => {},
+  });
 }
 export async function seedE2EDatabase(clerkId: string, email: string) {
   const db = fixtureDatabase();

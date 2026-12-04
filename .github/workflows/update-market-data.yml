@@ -15,26 +15,21 @@ concurrency:
 
 jobs:
   update-market-data:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          version: 10.30.3
+          persist-credentials: false
+      - uses: ./.github/actions/install
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm run verify:sheetjs && pnpm install --frozen-lockfile
+      - name: Validate approved production target and schema without writing
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          WP_PRODUCTION_SUPABASE_REF: ${{ vars.WP_PRODUCTION_SUPABASE_REF }}
+        run: pnpm exec tsx scripts/db/verify-deployment.ts market
 
       - name: Run update script
         id: market

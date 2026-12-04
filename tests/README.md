@@ -8,7 +8,10 @@ silent skips when required controls/data are absent.
 Create an empty local database named `wealth_pillar_e2e`. In an ignored `.env.e2e`
 file, configure these variables (keep the values out of Git):
 
-- `DATABASE_URL`: loopback connection to `wealth_pillar_e2e`.
+- `DATABASE_URL`: loopback connection to `wealth_pillar_e2e` with username
+  `pool_user` and a disposable password. Setup creates the login.
+- `E2E_DATABASE_ADMIN_URL`: `postgres` login for the same host, port and database.
+  Only Playwright fixtures use it; the Next process receives only the runtime URL.
 - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`: development publishable key (`pk_test_`).
 - `CLERK_SECRET_KEY`: development backend key (`sk_test_`).
 - `E2E_USER_EMAIL`: an existing, dedicated user in that same Clerk instance.
@@ -26,8 +29,8 @@ pnpm exec playwright test --project chromium --workers 1
 Setup refuses a nonempty database. It constructs the production-shaped schema using the active SQL migrations and seeds accounts, categories, a paginated
 ledger, recurring transactions and budget periods. Supabase auth helper functions are
 local stubs; these browser tests exercise application permissions, not Supabase RLS.
-The actual migration SQL, constraints, indexes and triggers are applied, so incompatible schema changes fail setup. Each run clears the local Next.js build
-cache before building so cached user records cannot refer to a previous fixture.
+The actual migration SQL, constraints, indexes and triggers are applied, so incompatible schema changes fail setup. Local runs clear the Next.js build cache. CI caches only Webpack compiler files
+and never reuses cached application data, session files or test results.
 
 Every browser receives an isolated context initialized from the setup session.
 Mutation tests edit/delete only their own UUID-tagged transaction. Changes are checked
@@ -44,7 +47,9 @@ E2E explicitly in the configured local environment.
 `pnpm run test:e2e:smoke` uses the existing real Clerk setup and local PostgreSQL
 fixtures, runs Chromium with one worker, then tears down the fixture. It covers
 persistent navigation, creating a transaction, editing/deleting a transaction,
-and the notification settings panel. Creation and edits are checked immediately
+the notification settings panel, and two browser-only IndexedDB recovery checks.
+The latter mock the network outcome and do not test server receipt resolution.
+Creation and edits are checked immediately
 and after reload. The full browser matrix remains a separate command.
 
 The CI `E2E smoke (Chromium)` job is required by `Quality`. A failed, cancelled,
