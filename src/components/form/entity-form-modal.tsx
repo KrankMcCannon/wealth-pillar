@@ -1,13 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import {
-  type DefaultValues,
-  type FieldValues,
-  type Resolver,
-  type UseFormReturn,
-  useForm,
-} from 'react-hook-form';
+import { type DefaultValues, type FieldValues, type UseFormReturn, useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { withDeadline, ActionTimeoutError } from '@/lib/utils/with-deadline';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -54,7 +48,7 @@ export interface EntityFormModalProps<T extends FieldValues> {
   onClose: () => void;
   title: string;
   description?: string;
-  schema: ZodType<T>;
+  schema: ZodType<T, T>;
   defaultValues: DefaultValues<T>;
   resetValues?: DefaultValues<T>;
   onSubmit: EntityFormSubmitHandler<T>;
@@ -116,7 +110,7 @@ export function EntityFormModal<T extends FieldValues>({
   const [canRetryDelete, setCanRetryDelete] = useState(false);
 
   const form = useForm<T>({
-    resolver: zodResolver(schema as never) as Resolver<T>,
+    resolver: zodResolver(schema),
     defaultValues,
   });
 
