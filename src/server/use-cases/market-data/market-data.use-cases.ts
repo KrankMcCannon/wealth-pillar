@@ -2,6 +2,7 @@ import { isCurrency } from '@/lib/currency/types';
 import { fetchExchangeRates } from '@/lib/currency/frankfurter';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import { twelveData } from '@/lib/twelve-data';
+import type { MarketRequestPolicy } from '@/lib/market-provider-request';
 import type { TimeSeriesEntry, MarketDataBatchResult } from '@/lib/types/market-data.types';
 import {
   validSeriesValues,
@@ -9,8 +10,9 @@ import {
   getLatestCloseFromSeries as getLatestClose,
 } from '@/lib/types/market-data.types';
 
+import { SCHEDULED_CHECK_INTERVAL_MS } from './refresh-policy';
+
 const BATCH_FETCH_CONCURRENCY = 3;
-const SCHEDULED_CHECK_INTERVAL_MS = 20 * 60 * 60 * 1000;
 
 export async function getMarketDataUseCase(symbol: string): Promise<TimeSeriesEntry[]> {
   const normalized = symbol.toUpperCase();
@@ -80,7 +82,13 @@ export async function getCachedQuotePricesUseCase(
 export async function refreshMarketSymbol(
   symbol: string,
   reason: 'cold' | 'scheduled',
-  options: { interval?: string; outputsize?: number; dryRun?: boolean; signal?: AbortSignal } = {}
+  options: {
+    interval?: string;
+    outputsize?: number;
+    dryRun?: boolean;
+    signal?: AbortSignal;
+    beforeTwelveDataRequest?: MarketRequestPolicy['beforeRequest'];
+  } = {}
 ): Promise<{ outcome: 'refreshed' | 'skipped' | 'failed'; data: TimeSeriesEntry[] }> {
   try {
     const token = options.dryRun
@@ -95,7 +103,10 @@ export async function refreshMarketSymbol(
             : [],
       };
 
-    const budget = reason === 'scheduled' ? 17_000 : 4_500;
+    const [base, quote] = symbol.split('/');
+    const isFx = isCurrency(base) && isCurrency(quote);
+    // Keep scheduled requests below the persisted 30-second lease, including pacing.
+    const budget = reason === 'scheduled' ? (isFx ? 17_000 : 28_000) : 4_500;
     const signal = AbortSignal.any([
       AbortSignal.timeout(budget),
       ...(options.signal ? [options.signal] : []),
@@ -106,9 +117,8 @@ export async function refreshMarketSymbol(
       budgetMs: budget,
       signal,
     };
-    const [base, quote] = symbol.split('/');
     let values: TimeSeriesEntry[];
-    if (isCurrency(base) && isCurrency(quote)) {
+    if (isFx) {
       const from = new Date();
       from.setUTCFullYear(from.getUTCFullYear() - 2);
       values = validSeriesValues(
@@ -123,16 +133,19 @@ export async function refreshMarketSymbol(
         ).map((row) => ({ datetime: row.date, close: row.rate }))
       );
     } else {
+      const stockPolicy = options.beforeTwelveDataRequest
+        ? { ...policy, beforeRequest: options.beforeTwelveDataRequest }
+        : policy;
       values = validSeriesValues(
         await twelveData.getTimeSeries(
           symbol,
           options.interval ?? '1day',
           options.outputsize ?? 730,
-          policy
+          stockPolicy
         )
       );
       if (!values.length) {
-        const quote = await twelveData.getQuote(symbol, policy);
+        const quote = await twelveData.getQuote(symbol, stockPolicy);
         if (quote?.close)
           values = validSeriesValues([{ datetime: quote.datetime, close: quote.close }]);
       }

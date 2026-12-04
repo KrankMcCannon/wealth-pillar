@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   buildPortfolioHistory,
+  buildPortfolioHistoryWithSnapshots,
   enrichPortfolioFromInvestments,
   type SeriesIndex,
 } from './investment.portfolio.logic';
@@ -76,6 +77,84 @@ describe('enrichPortfolioFromInvestments', () => {
     expect(result.summary.totalInitialValue).toBeNull();
   });
 
+  it('values only acquired lots as of the Rome accounting day and preserves future rows', () => {
+    const active = row({ amount: '30', tax_paid: '5' });
+    // 23:30 UTC is already the next accounting day in Rome.
+    const future = row({
+      id: 'future',
+      symbol: 'BBB',
+      amount: '500',
+      tax_paid: '20',
+      created_at: new Date('2024-06-01T23:30:00Z'),
+    });
+    const quotes = {
+      ...seriesIndex,
+      BBB: [{ date: '2024-06-01', close: 100 }],
+    };
+
+    const result = enrichPortfolioFromInvestments([active, future], quotes, '2024-06-01');
+    expect(result.summary).toMatchObject({
+      totalInvested: 30,
+      totalTaxPaid: 5,
+      totalPaid: 35,
+      totalCurrentValue: 40,
+      totalReturn: 5,
+    });
+    expect(result.investedAllocation).toEqual([{ symbol: 'AAA', value: 35 }]);
+    expect(result.marketValueAllocation).toEqual([{ symbol: 'AAA', value: 40 }]);
+    expect(result.investments[1]).toMatchObject({
+      id: 'future',
+      totalPaid: 520,
+      priceDate: null,
+      currentPrice: null,
+      currentValue: null,
+      initialValue: null,
+      totalGain: null,
+    });
+
+    const onPurchaseDay = enrichPortfolioFromInvestments([active, future], quotes, '2024-06-02');
+    expect(onPurchaseDay.summary.totalCurrentValue).toBe(240);
+    expect(onPurchaseDay.marketValueAllocation).toEqual([
+      { symbol: 'BBB', value: 200 },
+      { symbol: 'AAA', value: 40 },
+    ]);
+  });
+
+  it('uses market FX for current exposure rather than paid amount or historical FX', () => {
+    const lots = [
+      row({ amount: '5000', tax_paid: '20', shares_acquired: '1' }),
+      row({
+        id: 'usd',
+        symbol: 'BBB',
+        amount: '5000',
+        tax_paid: '70',
+        shares_acquired: '1',
+        currency: 'USD',
+        currency_rate: '0.5',
+      }),
+    ];
+    const quotes = {
+      AAA: [{ date: '2024-01-02', close: 8000 }],
+      BBB: [{ date: '2024-01-02', close: 5000 }],
+    };
+    const result = enrichPortfolioFromInvestments(
+      lots,
+      { ...quotes, 'USD/EUR': [{ date: '2024-01-02', close: 0.8 }] },
+      '2024-01-02'
+    );
+    expect(result.investedAllocation).toEqual([
+      { symbol: 'BBB', value: 5070 },
+      { symbol: 'AAA', value: 5020 },
+    ]);
+    expect(result.marketValueAllocation).toEqual([
+      { symbol: 'AAA', value: 8000 },
+      { symbol: 'BBB', value: 4000 },
+    ]);
+    expect(
+      enrichPortfolioFromInvestments(lots, quotes, '2024-01-02').marketValueAllocation
+    ).toBeNull();
+  });
+
   it('distinguishes capital paid from market exposure and refuses partial allocations', () => {
     const lots = [
       row({ amount: '5000', tax_paid: '0', shares_acquired: '1' }),
@@ -138,6 +217,13 @@ describe('buildPortfolioHistory', () => {
     });
     expect(history[0]).toEqual({ date: '2024-01-10', value: 60 });
     expect(buildPortfolioHistory([row()], {})).toEqual([]);
+  });
+
+  it('does not fabricate a zero-value history point before the first acquisition', () => {
+    const future = row({ created_at: new Date('2024-01-16T12:00:00Z') });
+    const quotes = { AAA: [{ date: '2024-01-01', close: 10 }] };
+    expect(buildPortfolioHistory([future], quotes)).toEqual([]);
+    expect(buildPortfolioHistoryWithSnapshots([future.user_id], [future], quotes, [])).toEqual([]);
   });
 
   it('returns empty history when there are no investments', () => {

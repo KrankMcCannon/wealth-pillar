@@ -2,6 +2,7 @@ import { db } from '../src/server/db/drizzle';
 import { investments, availableShares, marketDataCache } from '../src/server/db/schema';
 import { refreshMarketSymbol } from '../src/server/use-cases/market-data/market-data.use-cases';
 import { and, notInArray, sql } from 'drizzle-orm';
+import { createMarketRequestThrottle } from '../src/lib/market-provider-request';
 import { portfolioMarketSymbols } from '../src/server/use-cases/investments/currency-conversion';
 
 const DEFAULT_INTERVAL = '1day';
@@ -97,6 +98,9 @@ const main = async () => {
   let failureCount = 0;
   let processed = 0;
   const signal = AbortSignal.timeout(24 * 60_000);
+  // Basic includes 8 credits per minute. This spaces this job's own attempts;
+  // on-demand callers using the same API key have a separate request policy.
+  const beforeTwelveDataRequest = createMarketRequestThrottle(8_000);
   for (const symbol of symbols) {
     if (signal.aborted) break;
     const result = await refreshMarketSymbol(symbol, 'scheduled', {
@@ -104,6 +108,7 @@ const main = async () => {
       outputsize: options.outputsize,
       dryRun: options.dryRun,
       signal,
+      beforeTwelveDataRequest,
     });
     processed++;
     if (result.outcome === 'failed') {

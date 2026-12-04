@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import { twelveData } from '@/lib/twelve-data';
-import { getBatchMarketDataUseCase } from './market-data.use-cases';
+import { getBatchMarketDataUseCase, refreshMarketSymbol } from './market-data.use-cases';
 vi.mock('@/server/repositories/market-data.repository', () => ({
   MarketDataRepository: {
     findBySymbol: vi.fn(),
@@ -115,4 +115,20 @@ it('mixes fresh, stale and missing quotes without refetching fresh data', async 
       .mock.calls.map(([symbol]) => symbol)
       .sort()
   ).toEqual(['MISSING']);
+});
+
+it('passes the same scheduled attempt throttle to series and quote fallback', async () => {
+  const beforeTwelveDataRequest = vi.fn(async () => {});
+  vi.mocked(twelveData.getTimeSeries).mockResolvedValue([]);
+  vi.mocked(twelveData.getQuote).mockResolvedValue({
+    close: '12',
+    datetime: '2026-10-30',
+  } as Awaited<ReturnType<typeof twelveData.getQuote>>);
+  expect(await refreshMarketSymbol('AAA', 'scheduled', { beforeTwelveDataRequest })).toMatchObject({
+    outcome: 'refreshed',
+    data: [{ close: '12', datetime: '2026-10-30' }],
+  });
+  const seriesPolicy = vi.mocked(twelveData.getTimeSeries).mock.calls[0]?.[3];
+  expect(seriesPolicy).toMatchObject({ beforeRequest: beforeTwelveDataRequest, retries: 2 });
+  expect(twelveData.getQuote).toHaveBeenCalledExactlyOnceWith('AAA', seriesPolicy);
 });

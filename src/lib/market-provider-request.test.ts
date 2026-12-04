@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { fetchMarketJson } from './market-provider-request';
+import { createMarketRequestThrottle, fetchMarketJson } from './market-provider-request';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -52,4 +52,49 @@ it('ends a hanging response body on the same per-attempt timer as the headers', 
   } finally {
     clearTimeout(alive);
   }
+});
+
+it('shares the scheduled request cadence across a failed attempt, retry and the next endpoint', async () => {
+  vi.useFakeTimers({ now: 0 });
+  const calledAt: number[] = [];
+  const request = vi.fn(() => {
+    calledAt.push(Date.now());
+    return Promise.resolve(
+      calledAt.length === 1 ? new Response('', { status: 503 }) : Response.json({ ok: true })
+    );
+  });
+  vi.stubGlobal('fetch', request);
+  const policy = {
+    beforeRequest: createMarketRequestThrottle(8_000),
+    retryDelayMs: 0,
+    retries: 2,
+    budgetMs: 28_000,
+  };
+  const timeSeries = fetchMarketJson('https://example.test/series', 0, policy);
+  await vi.advanceTimersByTimeAsync(7_999);
+  expect(calledAt).toEqual([0]);
+  await vi.advanceTimersByTimeAsync(1);
+  await timeSeries;
+  const quote = fetchMarketJson('https://example.test/quote', 0, policy);
+  await vi.advanceTimersByTimeAsync(8_000);
+  await quote;
+  expect(calledAt).toEqual([0, 8_000, 16_000]);
+});
+
+it('never sends a request after its signal is aborted while waiting for a slot', async () => {
+  vi.useFakeTimers({ now: 0 });
+  const request = vi.fn(() => Promise.resolve(Response.json({})));
+  vi.stubGlobal('fetch', request);
+  const controller = new AbortController();
+  const beforeRequest = createMarketRequestThrottle(8_000);
+  await fetchMarketJson('https://example.test/one', 0, { beforeRequest });
+  const pending = fetchMarketJson('https://example.test/two', 0, {
+    beforeRequest,
+    signal: controller.signal,
+  });
+  const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  controller.abort();
+  await rejected;
+  await vi.advanceTimersByTimeAsync(8_000);
+  expect(request).toHaveBeenCalledTimes(1);
 });

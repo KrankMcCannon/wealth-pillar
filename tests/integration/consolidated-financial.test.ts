@@ -1,4 +1,7 @@
-import { updateInvestmentAction } from '@/features/investments/actions/investment-actions';
+import {
+  createInvestmentAction,
+  updateInvestmentAction,
+} from '@/features/investments/actions/investment-actions';
 import { InvestmentRepository } from '@/server/repositories/investment.repository';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import {
@@ -275,6 +278,70 @@ it('persists one effect for concurrent submissions and replays the authoritative
   });
   expect((await createTransactionAction({ ...input(), amount: 1 }, operation)).error).toBeTruthy();
 });
+
+const createInvestmentIntent = (operationId: string) =>
+  createInvestmentAction(
+    {
+      name: 'Synthetic lot',
+      symbol: 'AAA',
+      currency: 'EUR',
+      amount: 100,
+      shares_acquired: 2,
+      created_at: '2026-11-01',
+    },
+    operationId
+  );
+
+// Both the plain and prepared durable-action paths must deduplicate by intent,
+// never by payload. A retry of either intent must return its original receipt.
+it.each([
+  {
+    resource: 'transaction',
+    kind: 'createTransactionAction',
+    submit: (operationId: string) => createTransactionAction(input(), operationId),
+    effects: async () => ({
+      ids: (await client`select id from transactions`).map((row) => row.id),
+      balancesMatch: (await AccountsRepository.findById(account))?.balance === '-0.02',
+    }),
+  },
+  {
+    resource: 'investment',
+    kind: 'createInvestmentAction',
+    submit: createInvestmentIntent,
+    effects: async () => ({
+      ids: (await client`select id from investments`).map((row) => row.id),
+      balancesMatch: (await AccountsRepository.findById(account))?.balance === '0.00',
+    }),
+  },
+])(
+  'preserves distinct $resource intents with identical payloads',
+  async ({ kind, submit, effects }) => {
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    const [first, second, firstRetry, secondRetry] = await Promise.all([
+      submit(firstId),
+      submit(secondId),
+      submit(firstId),
+      submit(secondId),
+    ]);
+    expect(first).toMatchObject({ error: null, data: { id: expect.any(String) } });
+    expect(second).toMatchObject({ error: null, data: { id: expect.any(String) } });
+    expect(first.data?.id).not.toBe(second.data?.id);
+    expect(firstRetry).toEqual(first);
+    expect(secondRetry).toEqual(second);
+    const persisted = await effects();
+    expect(persisted.ids.sort()).toEqual([first.data?.id, second.data?.id].sort());
+    expect(persisted.balancesMatch).toBe(true);
+    expect(await readFinancialOperation(actor, kind, firstId)).toEqual({
+      status: 'committed',
+      result: first,
+    });
+    expect(await readFinancialOperation(actor, kind, secondId)).toEqual({
+      status: 'committed',
+      result: second,
+    });
+  }
+);
 
 it('does not disclose a stored receipt after account visibility is revoked', async () => {
   const operationId = randomUUID();

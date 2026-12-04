@@ -4,6 +4,7 @@ export type MarketRequestPolicy = {
   retryDelayMs?: number;
   budgetMs?: number;
   signal?: AbortSignal;
+  beforeRequest?: (signal: AbortSignal) => Promise<void>;
 };
 
 export class MarketHttpError extends Error {
@@ -24,6 +25,34 @@ function retryAfter(value: string | null, now: number) {
 const transient = (error: unknown) =>
   !(error instanceof MarketHttpError) || error.status === 429 || error.status >= 500;
 
+function waitForMarketRequest(ms: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
+/** Space actual provider attempts, including retries, across one scheduled run. */
+export function createMarketRequestThrottle(spacingMs: number) {
+  let nextRequestAt = 0;
+  return async (signal: AbortSignal) => {
+    let delay: number;
+    while ((delay = nextRequestAt - Date.now()) > 0) {
+      await waitForMarketRequest(delay, signal);
+    }
+    signal.throwIfAborted();
+    nextRequestAt = Date.now() + spacingMs;
+  };
+}
+
 export async function fetchMarketJson(
   url: string,
   revalidate: number,
@@ -38,6 +67,8 @@ export async function fetchMarketJson(
   for (let attempt = 0; ; attempt++) {
     overall.throwIfAborted();
     try {
+      await policy.beforeRequest?.(overall);
+      overall.throwIfAborted();
       const response = await fetch(url, {
         next: { revalidate },
         signal: AbortSignal.any([overall, AbortSignal.timeout(timeout)]),
@@ -66,19 +97,7 @@ export async function fetchMarketJson(
       );
       if (Date.now() - started + wait >= (policy.budgetMs ?? (retries + 1) * timeout + 2000))
         throw error;
-      if (wait) {
-        await new Promise<void>((resolve, reject) => {
-          const abort = () => {
-            clearTimeout(timer);
-            reject(overall.reason);
-          };
-          const timer = setTimeout(() => {
-            overall.removeEventListener('abort', abort);
-            resolve();
-          }, wait);
-          overall.addEventListener('abort', abort, { once: true });
-        });
-      }
+      if (wait) await waitForMarketRequest(wait, overall);
     }
   }
 }

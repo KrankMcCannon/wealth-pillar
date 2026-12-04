@@ -53,23 +53,25 @@ export function enrichPortfolioFromInvestments(
 
   const enrichedInvestments: EnrichedInvestment[] = rows.map((inv) => {
     const symbolKey = inv.symbol.toUpperCase();
+    const creationDateKey = inv.created_at ? financialDateKey(inv.created_at) : day;
+    const acquired = creationDateKey <= day;
     const rateSymbol = conversionSymbol(inv.currency);
     const currencyRate =
       inv.currency === 'EUR'
         ? '1'
-        : rateSymbol
+        : acquired && rateSymbol
           ? getExactCloseForDate(seriesIndex[rateSymbol], day)
           : null;
     const shares = financialDecimal(inv.shares_acquired);
 
-    const symbolData = seriesIndex[symbolKey];
+    // Keep scheduled lots visible/editable but don't count them before acquisition.
+    const symbolData = acquired ? seriesIndex[symbolKey] : undefined;
     const livePrice = getExactCloseForDate(symbolData, day);
     const currentValue =
       livePrice == null || currencyRate == null
         ? null
         : financialDecimal(livePrice).times(currencyRate).times(shares);
 
-    const creationDateKey = inv.created_at ? financialDateKey(inv.created_at) : day;
     const initialPrice = getExactCloseForDate(symbolData, creationDateKey);
     const historicalRate = financialDecimal(inv.currency === 'EUR' ? '1' : inv.currency_rate);
     const initialValue =
@@ -82,16 +84,18 @@ export function enrichPortfolioFromInvestments(
     const totalPaid = investmentAmount.plus(taxPaid);
     const totalGain = currentValue == null ? null : currentValue.minus(totalPaid);
 
-    totalInvested = totalInvested.plus(investmentAmount);
-    totalTaxPaid = totalTaxPaid.plus(taxPaid);
-    add(invested, symbolKey, totalPaid);
-    if (currentValue == null) currentComplete = false;
-    else {
-      totalCurrentValue = totalCurrentValue.plus(currentValue);
-      add(market, symbolKey, currentValue);
+    if (acquired) {
+      totalInvested = totalInvested.plus(investmentAmount);
+      totalTaxPaid = totalTaxPaid.plus(taxPaid);
+      add(invested, symbolKey, totalPaid);
+      if (currentValue == null) currentComplete = false;
+      else {
+        totalCurrentValue = totalCurrentValue.plus(currentValue);
+        add(market, symbolKey, currentValue);
+      }
+      if (initialValue == null) initialComplete = false;
+      else totalInitialValue = totalInitialValue.plus(initialValue);
     }
-    if (initialValue == null) initialComplete = false;
-    else totalInitialValue = totalInitialValue.plus(initialValue);
 
     return {
       ...inv,
@@ -159,7 +163,8 @@ export function buildPortfolioHistoryExact(
     currency: row.currency,
     rateSymbol: conversionSymbol(row.currency),
   }));
-  const earliest = lots.reduce((min, lot) => (lot.start < min ? lot.start : min), today);
+  const earliest = lots.reduce((min, lot) => (lot.start < min ? lot.start : min), lots[0]!.start);
+  if (earliest > today) return [];
   const current = new Date(`${earliest}T00:00:00Z`);
   const states = new Map<string, { cursor: number; price: string | null }>();
   for (const lot of lots) {
@@ -283,10 +288,15 @@ export function buildPortfolioHistoryWithSnapshots(
   for (const userId of new Set(userIds)) {
     const lots = lotsByUser.get(userId) ?? [];
     if (!lots.length) continue;
-    const start = lots.reduce((first, lot) => {
-      const day = lot.created_at ? financialDateKey(lot.created_at) : today;
-      return day < first ? day : first;
-    }, today);
+    const firstLotDate = lots[0]!.created_at;
+    const start = lots.reduce(
+      (first, lot) => {
+        const day = lot.created_at ? financialDateKey(lot.created_at) : today;
+        return day < first ? day : first;
+      },
+      firstLotDate ? financialDateKey(firstLotDate) : today
+    );
+    if (start > today) continue;
     starts.set(userId, start);
     const points = new Map<string, string>();
     for (const point of snapshotsByUser.get(userId) ?? []) {
