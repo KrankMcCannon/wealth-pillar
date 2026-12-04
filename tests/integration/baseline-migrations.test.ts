@@ -187,3 +187,98 @@ it('expands refresh state while old readers and writers continue to work', async
     })
   ).rejects.toBe(rollback);
 });
+
+it('rehearses an explicit one-owner mapping without removing another owner’s historical assignment', async () => {
+  await expect(
+    client.begin(async (tx) => {
+      await tx.unsafe(prerequisites);
+      await migrateDatabase(tx, 'migrate', 3);
+
+      const group = '00000000-0000-4000-8000-000000000101';
+      const owner = '00000000-0000-4000-8000-000000000102';
+      const other = '00000000-0000-4000-8000-000000000103';
+      const preferred = '00000000-0000-4000-8000-000000000104';
+      const redundant = '00000000-0000-4000-8000-000000000105';
+      const otherBudget = '00000000-0000-4000-8000-000000000106';
+      const overlappingCategory = 'synthetic_shared';
+      const remainingCategory = 'synthetic_preserved';
+      const original = [
+        { id: preferred, categories: [overlappingCategory], amount: 100 },
+        { id: redundant, categories: [overlappingCategory, remainingCategory], amount: 150 },
+      ];
+      const unaffected = [{ id: otherBudget, categories: [overlappingCategory], amount: 50 }];
+      const duplicateOwnersSpending = { [overlappingCategory]: 12, [remainingCategory]: 4 };
+      const otherSpending = { [overlappingCategory]: 7 };
+
+      await tx`insert into groups(id,name,user_ids) values(${group},'Synthetic',ARRAY[]::uuid[])`;
+      await tx`insert into users(id,group_id,role,name,email,clerk_id) values
+        (${owner},${group},'admin','Fixture A','fixture-a@example.test','fixture-a'),
+        (${other},${group},'member','Fixture B','fixture-b@example.test','fixture-b')`;
+      await tx`insert into categories(key,label,icon,color,group_id) values
+        (${overlappingCategory},'Shared','Circle','#000000',${group}),
+        (${remainingCategory},'Preserved','Circle','#000000',${group})`;
+      await tx`insert into budgets(id,description,amount,categories,user_id,group_id) values
+        (${preferred},'Primary',100,${tx.json([overlappingCategory])},${owner},${group}),
+        (${redundant},'Secondary',150,${tx.json([remainingCategory])},${owner},${group}),
+        (${otherBudget},'Independent',50,${tx.json([overlappingCategory])},${other},${group})`;
+      const target = await tx<{ id: string }[]>`insert into budget_periods
+        (user_id,group_id,start_date,end_date,is_active,budgets_snapshot,category_spending)
+        select ${owner},${group},d::date,d::date+27,false,${tx.json(original)},${tx.json(duplicateOwnersSpending)}
+        from generate_series(timestamp '2025-01-01',timestamp '2025-10-01',interval '1 month') d
+        returning id`;
+      const [independent] = await tx<{ id: string }[]>`insert into budget_periods
+        (user_id,group_id,start_date,end_date,is_active,budgets_snapshot,category_spending) values
+        (${other},${group},'2025-01-01','2025-01-28',false,${tx.json(unaffected)},${tx.json(otherSpending)})
+        returning id`;
+
+      await expect(tx.savepoint((sp) => migrateDatabase(sp))).rejects.toThrow(
+        '10 period/category overlaps need an explicit mapping'
+      );
+      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 4, pending: 2 });
+
+      // Scope the rehearsal by stable owner/budget/period identifiers, never by display name.
+      const ids = target.map(({ id }) => id);
+      const reconcile = () => tx`update public.budget_periods p
+        set budgets_snapshot = (
+          select jsonb_agg(case when item->>'id'=${redundant}
+            then jsonb_set(item,'{categories}',(item->'categories') - ${overlappingCategory}::text)
+            else item end order by position)
+          from jsonb_array_elements(p.budgets_snapshot) with ordinality as snapshot(item,position)
+        )
+        where p.user_id=${owner} and p.id=any(${ids}::uuid[])
+        and exists (select 1 from jsonb_array_elements(p.budgets_snapshot) i(item)
+          where item->>'id'=${redundant} and (item->'categories') ? ${overlappingCategory})
+        and exists (select 1 from jsonb_array_elements(p.budgets_snapshot) i(item)
+          where item->>'id'=${preferred} and (item->'categories') ? ${overlappingCategory})
+        returning p.id`;
+      expect(new Set((await reconcile()).map(({ id }) => id))).toEqual(new Set(ids));
+      expect(await reconcile()).toHaveLength(0);
+
+      expect(await migrateDatabase(tx, 'migrate')).toEqual({ applied: 6, pending: 0 });
+      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 6, pending: 0 });
+      const assignments = await tx`select period_id,budget_id from public.budget_period_categories
+        where category_key=${overlappingCategory}`;
+      expect(assignments).toHaveLength(11);
+      expect(assignments.filter((row) => row.budget_id === preferred)).toHaveLength(10);
+      expect(assignments).toContainEqual({ period_id: independent!.id, budget_id: otherBudget });
+      const archives = await tx`select user_id,budgets_snapshot,category_spending
+        from public.budget_periods where id=any(${[...ids, independent!.id]}::uuid[])`;
+      for (const archive of archives) {
+        expect(archive.budgets_snapshot).toEqual(
+          archive.user_id === owner
+            ? [original[0], { ...original[1], categories: [remainingCategory] }]
+            : unaffected
+        );
+        expect(archive.category_spending).toEqual(
+          archive.user_id === owner ? duplicateOwnersSpending : otherSpending
+        );
+      }
+      const current = await tx`select user_id,budget_id from public.budget_categories
+        where category_key=${overlappingCategory}`;
+      expect(current).toHaveLength(2);
+      expect(current).toContainEqual({ user_id: owner, budget_id: preferred });
+      expect(current).toContainEqual({ user_id: other, budget_id: otherBudget });
+      throw rollback;
+    })
+  ).rejects.toBe(rollback);
+});
