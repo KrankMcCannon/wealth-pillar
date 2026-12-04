@@ -5,8 +5,8 @@ import {
   requireRuntimeTarget,
 } from '../../src/server/db/deployment-target';
 
-const market = process.argv[2] === 'market';
-try {
+async function main() {
+  const market = process.argv[2] === 'market';
   const marketRef = process.env.WP_PRODUCTION_SUPABASE_REF ?? '';
   if (market && !/^[a-z0-9]{20}$/.test(marketRef))
     throw new Error('Configure WP_PRODUCTION_SUPABASE_REF for the market job');
@@ -34,9 +34,11 @@ try {
     await client.end({ timeout: 5 });
   }
   process.stdout.write('Approved database target and runtime schema verified (read-only).\n');
-} catch (error) {
+}
+
+void main().catch((error: unknown) => {
   process.stderr.write(
     (error instanceof Error ? error.message : 'Deployment verification failed') + '\n'
   );
   process.exitCode = 1;
-}
+});

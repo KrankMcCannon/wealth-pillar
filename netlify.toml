@@ -1,5 +1,5 @@
 [build]
-  command = "pnpm exec tsx scripts/db/verify-deployment.ts && pnpm run build"
+  command = "node --import tsx scripts/db/verify-deployment.ts && pnpm run build"
   publish = ".next"
 
 [[plugins]]

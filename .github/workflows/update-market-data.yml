@@ -29,7 +29,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           WP_PRODUCTION_SUPABASE_REF: ${{ vars.WP_PRODUCTION_SUPABASE_REF }}
-        run: pnpm exec tsx scripts/db/verify-deployment.ts market
+        run: node --import tsx scripts/db/verify-deployment.ts market
 
       - name: Run update script
         id: market
