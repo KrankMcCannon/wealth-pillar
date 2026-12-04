@@ -299,23 +299,19 @@ it.each([
     resource: 'transaction',
     kind: 'createTransactionAction',
     submit: (operationId: string) => createTransactionAction(input(), operationId),
-    effects: async () => ({
-      ids: (await client`select id from transactions`).map((row) => row.id),
-      balancesMatch: (await AccountsRepository.findById(account))?.balance === '-0.02',
-    }),
+    persistedIds: async () => (await client`select id from transactions`).map((row) => row.id),
+    expectedBalance: '-0.02',
   },
   {
     resource: 'investment',
     kind: 'createInvestmentAction',
     submit: createInvestmentIntent,
-    effects: async () => ({
-      ids: (await client`select id from investments`).map((row) => row.id),
-      balancesMatch: (await AccountsRepository.findById(account))?.balance === '0.00',
-    }),
+    persistedIds: async () => (await client`select id from investments`).map((row) => row.id),
+    expectedBalance: '0.00',
   },
 ])(
   'preserves distinct $resource intents with identical payloads',
-  async ({ kind, submit, effects }) => {
+  async ({ kind, submit, persistedIds, expectedBalance }) => {
     const firstId = randomUUID();
     const secondId = randomUUID();
     const [first, second, firstRetry, secondRetry] = await Promise.all([
@@ -329,9 +325,10 @@ it.each([
     expect(first.data?.id).not.toBe(second.data?.id);
     expect(firstRetry).toEqual(first);
     expect(secondRetry).toEqual(second);
-    const persisted = await effects();
-    expect(persisted.ids.sort()).toEqual([first.data?.id, second.data?.id].sort());
-    expect(persisted.balancesMatch).toBe(true);
+    expect((await persistedIds()).sort()).toEqual([first.data?.id, second.data?.id].sort());
+    const [persistedAccount] =
+      await client`select balance::text as balance from accounts where id=${account}`;
+    expect(persistedAccount?.balance).toBe(expectedBalance);
     expect(await readFinancialOperation(actor, kind, firstId)).toEqual({
       status: 'committed',
       result: first,
