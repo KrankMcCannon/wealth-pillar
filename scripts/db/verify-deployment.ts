@@ -36,7 +36,7 @@ async function main() {
   process.stdout.write('Approved database target and runtime schema verified (read-only).\n');
 }
 
-void main().catch((error: unknown) => {
+main().catch((error: unknown) => {
   process.stderr.write(
     (error instanceof Error ? error.message : 'Deployment verification failed') + '\n'
   );

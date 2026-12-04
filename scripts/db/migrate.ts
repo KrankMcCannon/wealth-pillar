@@ -32,7 +32,7 @@ async function main() {
   }
 }
 
-void main().catch((error: unknown) => {
+main().catch((error: unknown) => {
   process.stderr.write(
     (error instanceof Error ? error.message : 'Database migration failed') + '\n'
   );
