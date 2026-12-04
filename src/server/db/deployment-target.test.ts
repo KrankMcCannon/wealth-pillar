@@ -7,35 +7,29 @@ import {
 } from './deployment-target';
 
 const prod = 'abcdefghijklmnopqrst';
-const preview = 'zyxwvutsrqponmlkjihg';
+const other = 'zyxwvutsrqponmlkjihg';
 const direct = (ref: string) => `postgres://pool_user:fake@db.${ref}.supabase.co:5432/postgres`;
-const env = {
-  WP_PRODUCTION_SUPABASE_REF: prod,
-  WP_PREVIEW_SUPABASE_REF: preview,
-  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_fake',
-  CLERK_SECRET_KEY: 'sk_test_fake',
-};
+const env = { WP_PRODUCTION_SUPABASE_REF: prod };
 
 describe('Netlify deployment database contract', () => {
-  it('distinguishes production from preview irrespective of direct or pooler routing', () => {
-    const expected = expectedDeploymentFingerprint({ ...env, CONTEXT: 'deploy-preview' });
-    const pooled = `postgres://pool_user.${preview}:fake@eu-west-1.pooler.supabase.com:6543/postgres`;
+  it('pins production without requiring a second Supabase project', () => {
+    const expected = expectedDeploymentFingerprint({ ...env, CONTEXT: 'production' });
+    const pooled = `postgres://pool_user.${prod}:fake@eu-west-1.pooler.supabase.com:6543/postgres`;
     expect(requireRuntimeTarget(pooled, expected)).toBe(pooled);
-    expect(() => requireRuntimeTarget(direct(prod), expected)).toThrow('does not match');
-    expect(requireRuntimeTarget(direct(prod), projectFingerprint(prod))).toBe(direct(prod));
-    expect(expectedDeploymentFingerprint({ ...env, CONTEXT: 'production' })).toBe(
-      projectFingerprint(prod)
+    expect(requireRuntimeTarget(direct(prod), expected)).toBe(direct(prod));
+    expect(() => requireRuntimeTarget(direct(other), expected)).toThrow('does not match');
+    expect(expected).toBe(projectFingerprint(prod));
+    expect(() => expectedDeploymentFingerprint({ CONTEXT: 'production' })).toThrow(
+      'Configure WP_PRODUCTION_SUPABASE_REF'
     );
   });
 
-  it('fails closed without independent refs, development Clerk, and a valid context', () => {
-    const e = { ...env, CONTEXT: 'deploy-preview' };
-    expect(() => expectedDeploymentFingerprint({ ...e, WP_PREVIEW_SUPABASE_REF: prod })).toThrow();
-    expect(() => expectedDeploymentFingerprint({ ...e, WP_PREVIEW_SUPABASE_REF: '' })).toThrow();
-    expect(() =>
-      expectedDeploymentFingerprint({ ...e, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_live_fake' })
-    ).toThrow();
-    expect(() => expectedDeploymentFingerprint({ ...e, CONTEXT: 'dev' })).toThrow();
+  it('fails closed outside the production Netlify context even when a project is configured', () => {
+    for (const context of ['deploy-preview', 'branch-deploy', 'dev', undefined]) {
+      expect(() => expectedDeploymentFingerprint({ ...env, CONTEXT: context })).toThrow(
+        'Public Netlify previews are disabled'
+      );
+    }
   });
 
   it('rejects spoofed endpoints, overrides, and privileged roles without logging a secret', () => {

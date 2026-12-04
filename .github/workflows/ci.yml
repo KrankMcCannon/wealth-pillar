@@ -83,7 +83,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: wealth_pillar_test
-        ports: ['5432:5432']
+        ports: ['127.0.0.1:5432:5432']
         options: >-
           --health-cmd pg_isready
           --health-interval 5s
@@ -129,8 +129,8 @@ jobs:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
           CLERK_SECRET_KEY: sk_test_ci_build_not_a_real_key
 
-  e2e:
-    name: E2E smoke (Chromium)
+  preview:
+    name: Isolated application preview (Chromium, PostgreSQL 17)
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     services:
@@ -140,7 +140,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: wealth_pillar_e2e
-        ports: ['5432:5432']
+        ports: ['127.0.0.1:5432:5432']
         options: >-
           --health-cmd pg_isready
           --health-interval 5s
@@ -195,31 +195,10 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
 
-  preview:
-    name: Netlify preview readiness (PR head)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 7
-    permissions:
-      contents: read
-      statuses: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version-file: .nvmrc
-      - run: node scripts/ci/preview-status.mjs
-        env:
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ github.token }}
-
   quality:
     name: Quality
     if: ${{ always() }}
-    needs: [checks, unit, integration, build, e2e, preview]
+    needs: [checks, unit, integration, build, preview]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -229,5 +208,4 @@ jobs:
       - name: Require every validation to pass
         env:
           RESULTS: ${{ toJSON(needs) }}
-          CI_EVENT_NAME: ${{ github.event_name }}
         run: node scripts/ci/quality.mjs

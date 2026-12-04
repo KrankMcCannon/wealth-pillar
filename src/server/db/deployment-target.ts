@@ -34,20 +34,18 @@ export function requireRuntimeTarget(url: string | undefined, fingerprint: strin
   return url;
 }
 
+export function approvedProductionFingerprint(ref: string | undefined) {
+  if (!projectRef.test(ref ?? '')) {
+    throw new Error('Configure WP_PRODUCTION_SUPABASE_REF for the approved production database');
+  }
+  return projectFingerprint(ref!);
+}
+
 export function expectedDeploymentFingerprint(env: Readonly<Record<string, string | undefined>>) {
-  const production = env.WP_PRODUCTION_SUPABASE_REF ?? '';
-  const preview = env.WP_PREVIEW_SUPABASE_REF ?? '';
-  if (!projectRef.test(production) || !projectRef.test(preview) || production === preview)
+  if (env.CONTEXT !== 'production') {
     throw new Error(
-      'Configure distinct approved production and preview Supabase project references'
+      'Public Netlify previews are disabled; use the isolated GitHub Actions preview'
     );
-  if (env.CONTEXT === 'production') return projectFingerprint(production);
-  if (!['deploy-preview', 'branch-deploy'].includes(env.CONTEXT ?? ''))
-    throw new Error('Unexpected Netlify deployment context');
-  if (
-    !env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_') ||
-    !env.CLERK_SECRET_KEY?.startsWith('sk_test_')
-  )
-    throw new Error('Preview requires Clerk development keys, not production keys');
-  return projectFingerprint(preview);
+  }
+  return approvedProductionFingerprint(env.WP_PRODUCTION_SUPABASE_REF);
 }

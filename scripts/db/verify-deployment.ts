@@ -1,17 +1,14 @@
 import { createPostgresClient } from '../../src/server/db/postgres-client';
 import {
   expectedDeploymentFingerprint,
-  projectFingerprint,
+  approvedProductionFingerprint,
   requireRuntimeTarget,
 } from '../../src/server/db/deployment-target';
 
 async function main() {
   const market = process.argv[2] === 'market';
-  const marketRef = process.env.WP_PRODUCTION_SUPABASE_REF ?? '';
-  if (market && !/^[a-z0-9]{20}$/.test(marketRef))
-    throw new Error('Configure WP_PRODUCTION_SUPABASE_REF for the market job');
   const fingerprint = market
-    ? projectFingerprint(marketRef)
+    ? approvedProductionFingerprint(process.env.WP_PRODUCTION_SUPABASE_REF)
     : expectedDeploymentFingerprint(process.env);
   const url = requireRuntimeTarget(process.env.DATABASE_URL, fingerprint);
   const client = createPostgresClient(url, { max: 1 });

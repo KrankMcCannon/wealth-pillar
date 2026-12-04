@@ -11,7 +11,6 @@ test('deployment CLI rejects a production DSN in preview, before opening a conne
         ...process.env,
         CONTEXT: 'deploy-preview',
         WP_PRODUCTION_SUPABASE_REF: 'abcdefghijklmnopqrst',
-        WP_PREVIEW_SUPABASE_REF: 'zyxwvutsrqponmlkjihg',
         DATABASE_URL: 'postgres://pool_user:fake@db.abcdefghijklmnopqrst.supabase.co/postgres',
         NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_fake',
         CLERK_SECRET_KEY: 'sk_test_fake',
@@ -21,6 +20,6 @@ test('deployment CLI rejects a production DSN in preview, before opening a conne
     }
   );
   assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stderr, /DATABASE_URL does not match the approved database/);
+  assert.match(result.stderr, /Public Netlify previews are disabled/);
   assert.doesNotMatch(result.stderr, /pool_user:fake/);
 });

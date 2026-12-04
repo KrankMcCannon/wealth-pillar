@@ -26,7 +26,7 @@ pnpm exec playwright install chromium
 pnpm exec playwright test --project chromium --workers 1
 ```
 
-Setup refuses a nonempty database. It constructs the production-shaped schema using the active SQL migrations and seeds accounts, categories, a paginated
+Setup refuses a nonempty database. It commits a synthetic budget history and market quote at baseline `0003`, upgrades and verifies them using the application database role, then seeds accounts, categories, a paginated
 ledger, recurring transactions and budget periods. Supabase auth helper functions are
 local stubs; these browser tests exercise application permissions, not Supabase RLS.
 The actual migration SQL, constraints, indexes and triggers are applied, so incompatible schema changes fail setup. Local runs clear the Next.js build cache. CI caches only Webpack compiler files
@@ -52,7 +52,7 @@ The latter mock the network outcome and do not test server receipt resolution.
 Creation and edits are checked immediately
 and after reload. The full browser matrix remains a separate command.
 
-The CI `E2E smoke (Chromium)` job is required by `Quality`. A failed, cancelled,
+The CI `Isolated application preview` job is required by `Quality`. It is only accessible inside the GitHub runner and replaces the public Netlify Deploy Preview. A failed, cancelled,
 missing or skipped smoke job fails that gate. Configure repository secrets
 `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `E2E_USER_EMAIL` using a
 Clerk development instance and a dedicated existing test user. No production

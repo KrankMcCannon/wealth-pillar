@@ -25,7 +25,8 @@ export async function seedE2EDatabase(clerkId: string, email: string) {
     // Playwright's CommonJS transform cannot load import.meta from the native
     // migration modules. Run the same migrator in a native Node ESM process.
     const run = promisify(execFile);
-    await run(process.execPath, ['tests/e2e-migrate.mjs']);
+    const migration = await run(process.execPath, ['tests/e2e-migrate.mjs']);
+    process.stdout.write(migration.stdout);
     // Verify the committed fixture from a new read-only admin transaction, just
     // as release operators do. Same-transaction tests can hide session drift.
     await run(

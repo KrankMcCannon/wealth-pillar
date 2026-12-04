@@ -43,8 +43,8 @@ database with the local test scripts below.
    rehearsal, `pnpm db:verify:release` must exit successfully with zero pending
    migrations. See [CI and deployment gates](../../.github/CI.md).
 2. Keep the three new columns nullable, including for previously stored quotes.
-   Do not backfill the check timestamp with the price date. Verify the app and
-   cron on preview with synthetic data. Confirm coverage, lease expirations,
+   Do not backfill the check timestamp with the price date. Verify the app using the isolated GitHub preview and rehearse the cron
+   against synthetic data before production. Confirm coverage, lease expirations,
    calls per symbol, rate limits and command/DB latency.
 3. Promote the application and job separately from the schema only after the
    release gates and human approval. For application rollback, retain the
