@@ -15,7 +15,7 @@ async function available<T>(result: Promise<T>): Promise<T | null> {
 }
 
 export default async function HomePage({ params }: Props) {
-  // The tab prefetch warms the loading shell without doing financial reads.
+  // Do not start financial reads during a speculative route prefetch.
   await navigation();
   const { currentUser } = await requireUserAuth(params);
   const groupId = await requireGroupId(currentUser);

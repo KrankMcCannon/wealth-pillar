@@ -11,5 +11,3 @@ export {
   RecentActivitySectionSkeleton,
   HomePageSectionsSkeleton,
 } from './components';
-
-// Hooks

@@ -27,14 +27,12 @@ export function BottomNavigation() {
       {NAV_ITEMS.map((item) => {
         const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
         const label = t(item.labelKey);
-        // Warm only the Home return shell. A speculative Transactions shell
-        // made the measured transition from Home slower with this route tree.
-        const warmShell = pathname !== '/home' && item.href === '/home';
+
         return (
           <Link
             key={item.href}
             href={item.href}
-            prefetch={warmShell ? 'auto' : false}
+            prefetch={false}
             className={shell.bottomNavItem}
             aria-current={isCurrent ? 'page' : undefined}
             title={label}

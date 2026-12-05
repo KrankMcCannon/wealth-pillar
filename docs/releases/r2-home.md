@@ -27,9 +27,10 @@ registrare e gli ultimi movimenti. Su tablet budget e ricorrenze sono affiancati
 - Il saldo non dipende dal calcolo dei budget né dalla lettura delle
   ricorrenze o dei movimenti. Ogni sezione ha un fallback e distingue
   indisponibilità da zero o assenza di dati. Non si caricano categorie o
-  grafici per la Home. La barra prepara solo l’involucro della Home per
-  il ritorno; le letture partono alla navigazione. Non pre-carica
-  Transazioni: il confronto iniziale aveva mostrato transizioni più lente. Il bootstrap della sessione legge in parallelo preferenze,
+  grafici per la Home. La barra rimane montata e segnala subito il passaggio
+  alla nuova pagina. Le letture della Home partono alla navigazione. Non
+  anticipiamo il prefetch nella barra: il confronto locale non ha mostrato
+  un beneficio stabile e alcune transizioni peggioravano. Il bootstrap della sessione legge in parallelo preferenze,
   lingua e, solo per gli admin, le persone del gruppo.
 
 ## Validazione
@@ -47,5 +48,23 @@ registrare e gli ultimi movimenti. Su tablet budget e ricorrenze sono affiancati
   I dati di laboratorio non certificano la latenza Netlify né i Web Vitals
   sul campo. Il calcolo completo dei budget può ancora essere costoso
   sui periodi lunghi: resta fuori dal percorso critico del saldo.
+
+### Confronto di laboratorio
+
+Mediane in millisecondi, cinque osservazioni per scenario, macOS ARM,
+Chromium Pixel 5, rete locale, build di produzione con fixture sintetica.
+
+| Scenario                           |  R1 | R2 con prefetch della Home soltanto | R2 finale senza prefetch nella barra |
+| ---------------------------------- | --: | ----------------------------------: | -----------------------------------: |
+| Home, contesto browser nuovo       | 260 |                                 261 |                                  277 |
+| Home → Transazioni, click idratato | 112 |                                 179 |                                  129 |
+| Home → Budget, click idratato      | 160 |                                 246 |                                  162 |
+
+La prova non mostra un miglioramento generale dei tempi sulla fixture piccola.
+La variazione tra singoli tentativi è ampia; non ne facciamo una soglia di CI.
+La scelta finale evita richieste speculative e porta Transazioni e Budget più
+vicini alla baseline rispetto al prefetch. Il guadagno dimostrato è
+l’indipendenza del saldo dal lavoro dei budget: la regressione mantiene
+saldo e azione utilizzabili anche con il registro in attesa o in errore.
 
 Rilascio senza migrazioni, costi, nuovi segreti o flag di produzione.
