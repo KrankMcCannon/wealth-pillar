@@ -100,3 +100,7 @@ testo al 200% in un viewport compatibile, con percorsi in italiano e inglese.
 L'audit non sostituisce una sessione manuale con VoiceOver/TalkBack, un controllo
 su dispositivi fisici o una prova di ogni combinazione ruolo × tema × lingua ×
 stato: nessuna dichiarazione di conformità WCAG complessiva.
+
+La scelta dei metodi di accesso e la lingua dei testi interni al widget seguono
+la configurazione di Clerk; lo smoke non presuppone che sia abilitato un campo
+email e non esegue un login OAuth o una registrazione esterna.

@@ -23,9 +23,9 @@ export function AuthPageWrapper({
             Wealth Pillar
           </p>
           {title ? (
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-foreground">
+            <p className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-foreground">
               {title}
-            </h1>
+            </p>
           ) : null}
           {subtitle ? (
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{subtitle}</p>

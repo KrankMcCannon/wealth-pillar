@@ -161,7 +161,12 @@ test('keeps sign-in and sign-up accessible before authentication', async ({ brow
         'href',
         '#content-start'
       );
-      await expect(page.getByRole('main').locator('input:visible').first()).toBeVisible();
+      // Clerk test instances can be OAuth-only or offer identifier/password fields.
+      const main = page.getByRole('main');
+      const field = main.getByRole('textbox');
+      const oauth = main.getByRole('button', { name: /(?:Apple|GitHub|Google|Microsoft)/i });
+      await expect(field.or(oauth).first()).toBeVisible();
+      await expect(main.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expectReflow(page, 320);
     }
   } finally {
