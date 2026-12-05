@@ -566,7 +566,7 @@
       "budgetsTitle": "Budget del periodo",
       "budgetsEmpty": "Nessun budget per questo periodo.",
       "addBudget": "Aggiungi budget",
-      "viewTransactions": "Vedi transazioni",
+      "viewTransactions": "Vedi movimenti",
       "recalculate": "Ricalcola totali",
       "recalculating": "Ricalcolo…",
       "editDates": "Modifica date",
@@ -785,12 +785,12 @@
   },
   "TransactionsContent": {
     "loadingView": "Caricamento della vista…",
-    "headerTitle": "Transazioni",
+    "headerTitle": "Movimenti",
     "tabs": {
       "transactions": "Registrati",
       "recurrent": "Ricorrenti"
     },
-    "tabsAria": "Transazioni e serie ricorrenti",
+    "tabsAria": "Movimenti registrati e serie ricorrenti",
     "Ledger": {
       "contextAria": "Vista dei movimenti",
       "accountContext": "Movimenti del conto: {name}",
@@ -1470,7 +1470,7 @@
     "upcomingEmpty": "Nessuna ricorrenza da registrare nei prossimi 7 giorni.",
     "recentActivityTitle": "Movimenti registrati",
     "recentActivitySubtitle": "{count, plural, one {# transazione} other {# transazioni}}",
-    "recentActivityViewAll": "Vedi transazioni",
+    "recentActivityViewAll": "Vedi movimenti",
     "recentActivityEmpty": "Nessuna transazione recente.",
     "addMovementContext": "Registri il movimento per {name}.",
     "addMovement": "Aggiungi movimento",

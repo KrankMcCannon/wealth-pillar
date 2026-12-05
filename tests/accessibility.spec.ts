@@ -113,6 +113,16 @@ test('audits dashboard surfaces at phone, enlarged text and tablet widths', asyn
       const response = await page.goto(`/${language}${route}`);
       expect(response?.ok()).toBe(true);
       await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toBeVisible();
+      if (route === '/transactions') {
+        await expect(
+          page.getByRole('banner').getByRole('heading', { name: 'Activity' })
+        ).toBeVisible();
+        await expect(
+          page
+            .getByRole('navigation', { name: 'Primary navigation' })
+            .getByRole('link', { name: 'Activity' })
+        ).toHaveAttribute('aria-current', 'page');
+      }
       const main = page.getByRole('main');
       await expect(main).toHaveCount(1);
       await expect(main).toBeVisible();

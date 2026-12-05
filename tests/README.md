@@ -112,6 +112,6 @@ do not create fake financial activity in the user's live household:
 | iPhone or iPad, slow/offline test network | An interrupted edit or save, empty result and reload | Unconfirmed is not displayed as saved; recovery does not offer a blind second submission. Pause/resume status is distinguishable from a recorded transaction. |
 
 Record device, iOS/iPadOS version, locale, scenario and outcome. Keep physical
-device results separate from automated WebKit/axe results. The global 404 is
-readable and has a main landmark, but fallback language for unmatched English
-URLs is a separate follow-up; a fallback must retain real HTTP 404 semantics.
+device results separate from automated WebKit/axe results. The global 404
+regression checks an unmatched URL in both languages: HTTP 404, a main
+landmark, and recovery to the Home page in the same language.

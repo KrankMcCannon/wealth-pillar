@@ -566,7 +566,7 @@
       "budgetsTitle": "Period budgets",
       "budgetsEmpty": "No budgets for this period.",
       "addBudget": "Add budget",
-      "viewTransactions": "View transactions",
+      "viewTransactions": "View activity",
       "recalculate": "Recalculate totals",
       "recalculating": "Recalculating…",
       "editDates": "Edit dates",
@@ -785,12 +785,12 @@
   },
   "TransactionsContent": {
     "loadingView": "Loading view…",
-    "headerTitle": "Transactions",
+    "headerTitle": "Activity",
     "tabs": {
       "transactions": "Recorded",
       "recurrent": "Recurring"
     },
-    "tabsAria": "Transactions and recurring series",
+    "tabsAria": "Recorded activity and recurring series",
     "Ledger": {
       "contextAria": "Transaction view",
       "accountContext": "Transactions for account: {name}",
@@ -1470,7 +1470,7 @@
     "upcomingEmpty": "No recurring items to record in the next 7 days.",
     "recentActivityTitle": "Posted activity",
     "recentActivitySubtitle": "{count, plural, one {# transaction} other {# transactions}}",
-    "recentActivityViewAll": "View transactions",
+    "recentActivityViewAll": "View activity",
     "recentActivityEmpty": "No recent transactions.",
     "addMovementContext": "You’re recording this transaction for {name}.",
     "addMovement": "Add transaction",
