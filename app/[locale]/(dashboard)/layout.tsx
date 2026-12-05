@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
+import { VercelDashboardAnalytics } from '@/components/layout/vercel-dashboard-analytics';
+import { isVercelAnalyticsEnabled } from '@/lib/analytics/vercel-page-view';
 
 /**
  * Dashboard layout — persistent shell (header + bottom nav) shared across all tab routes.
@@ -11,5 +13,14 @@ export default function DashboardLayout({
   children: ReactNode;
   params: Promise<{ locale: string }>;
 }>) {
-  return <DashboardShell>{children}</DashboardShell>;
+  return (
+    <DashboardShell>
+      {children}
+      {isVercelAnalyticsEnabled(process.env) ? (
+        <Suspense fallback={null}>
+          <VercelDashboardAnalytics />
+        </Suspense>
+      ) : null}
+    </DashboardShell>
+  );
 }

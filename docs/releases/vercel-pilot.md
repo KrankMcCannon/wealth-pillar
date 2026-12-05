@@ -39,3 +39,16 @@ or read-only browsing for the real household; do not make test transactions
 against live data. Use the existing P0 log on each provider for SQL timing and
 request identity. Keep both services until authentication, cache behavior,
 webhook handoff, migration gating, and repeatable speed gains are verified.
+
+## Web Analytics
+
+The official Next.js Analytics adapter runs only on Vercel Production and only
+inside the dashboard layout. It reports page views for fixed dashboard roots;
+auth and callback routes, detail paths, custom events, query strings and
+fragments are excluded. The before-send filter honors Do Not Track and Global
+Privacy Control signals. Vercel responses only send the origin in HTTP referrers.
+Never add financial data, scope IDs or search terms as event properties.
+
+Analytics measures traffic, not the database or app latency. After publication,
+visit a dashboard root on the Vercel app and verify a page view in the Vercel
+Analytics dashboard; keep the P0 instrumentation for server timings.
