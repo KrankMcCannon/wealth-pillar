@@ -90,10 +90,10 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
     'true'
   );
   await expect(page.getByRole('heading', { name: 'Dove spendi di più' })).toBeVisible();
-  const changes = page.getByRole('region', { name: 'Cosa è cambiato' });
+  const changes = page.getByRole('region', { name: 'Come sono cambiate le spese' });
   await expect(changes).toBeVisible();
   await expect(page.getByText(/Confronto a pari giorni/)).toBeVisible();
-  for (const width of [390, 820]) {
+  for (const width of [320, 390, 820]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
@@ -112,11 +112,52 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
     'aria-pressed',
     'true'
   );
-  const driver = changes.getByRole('link', { name: /E2E Food: Ora/ });
+  const driver = changes.getByRole('link', { name: /^Movimenti di E2E Food,/ });
   // When the previous month is shorter, today's rows may deliberately be
   // outside the matched range. A fixed custom day always includes the seed.
   const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
   await page.goto(`/it/reports?preset=custom&customStart=${day}&customEnd=${day}`);
+  await expect(changes.getByText(/in più di spesa/).first()).toBeVisible();
+  await expect(changes).not.toContainText(/\+\s*\d/);
+  const minimumContrast = await changes.evaluate((panel) => {
+    const root = document.documentElement;
+    const original = root.className;
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    const rgba = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data;
+    };
+    const luminance = (pixels: Uint8ClampedArray) => {
+      const linear = (channel: number) => {
+        const c = channel / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return (
+        0.2126 * linear(pixels[0]!) + 0.7152 * linear(pixels[1]!) + 0.0722 * linear(pixels[2]!)
+      );
+    };
+    let minimum = Infinity;
+    try {
+      for (const dark of [false, true]) {
+        root.classList.toggle('dark', dark);
+        root.classList.toggle('light', !dark);
+        const bg = luminance(rgba(getComputedStyle(panel).backgroundColor));
+        for (const node of panel.querySelectorAll('h2, h3, h4, p, dt, dd, a')) {
+          const fg = luminance(rgba(getComputedStyle(node).color));
+          minimum = Math.min(minimum, (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05));
+        }
+      }
+      return minimum;
+    } finally {
+      root.className = original;
+    }
+  });
+  expect(minimumContrast).toBeGreaterThanOrEqual(4.5);
+  const target = await driver.boundingBox();
+  expect(target?.height).toBeGreaterThanOrEqual(44);
   await driver.click();
   await expect(page).toHaveURL(/\/reports\/contributions\?/);
   const drilldown = new URL(page.url());

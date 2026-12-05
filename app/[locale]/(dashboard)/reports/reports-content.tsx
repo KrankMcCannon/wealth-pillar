@@ -253,6 +253,10 @@ export default function ReportsContent({
             {data.comparison && data.comparisonWindow && data.comparisonCurrentWindow ? (
               <ReportSpendingChanges
                 comparison={data.comparison}
+                periods={{
+                  current: formatRange(data.comparisonCurrentWindow),
+                  previous: formatRange(data.comparisonWindow),
+                }}
                 href={(driver, side) =>
                   withReturnTo(
                     buildReportsCategoryTransactionsHref({

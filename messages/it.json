@@ -437,14 +437,29 @@
   },
   "Reports": {
     "Changes": {
-      "netDelta": "Variazione del netto: {delta}",
-      "otherDelta": "Altre variazioni e rettifiche: {delta}",
-      "title": "Cosa è cambiato",
-      "expenseComparison": "Spese: {current} contro {previous}",
-      "expenseDelta": "Differenza: {delta}",
-      "previous": "Prima {amount}",
-      "current": "Ora {amount}",
-      "unchanged": "Nessuna variazione di spesa per categoria."
+      "title": "Come sono cambiate le spese",
+      "period": {
+        "current": "Periodo selezionato",
+        "previous": "Periodo precedente"
+      },
+      "spending": {
+        "up": "{amount} in più di spesa",
+        "down": "{amount} in meno di spesa",
+        "same": "Spesa invariata"
+      },
+      "net": {
+        "up": "Saldo entrate e uscite in aumento di {amount}",
+        "down": "Saldo entrate e uscite in calo di {amount}",
+        "same": "Saldo entrate e uscite invariato"
+      },
+      "driverTitle": "Categorie con le variazioni maggiori",
+      "detailLink": "Movimenti di {category}, {range}: {amount}",
+      "unchanged": "Nessuna variazione di spesa per categoria.",
+      "other": {
+        "up": "Altre categorie e rettifiche: {amount} in più di spesa",
+        "down": "Altre categorie e rettifiche: {amount} in meno di spesa",
+        "same": "Nessun’altra variazione"
+      }
     },
     "TimeFilter": {
       "ariaLabel": "Periodo del rapporto",

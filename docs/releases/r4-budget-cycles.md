@@ -38,3 +38,11 @@ Verifica: rinomina, storia assente o incoerente, categorie cambiate,
 movimenti tardivi, sovrapposizioni e isolamento. La preview Chromium prova
 busta → consuntivo in sola lettura → busta. Nessuna migrazione o ricostruzione
 dei dati in produzione.
+
+## Leggibilità del confronto in Rapporti
+
+La scheda «Come sono cambiate le spese» usa direzioni scritte, date esplicite
+per i due periodi e importi neutrali. I link ai movimenti sono riconoscibili
+per sottolineatura, icona e nome accessibile, non per il verde. I dati e le
+finestre di confronto non sono cambiati. R5 estende il criterio all’intera app:
+[vai alla matrice di revisione](./r5-accessibility-rollout.md).

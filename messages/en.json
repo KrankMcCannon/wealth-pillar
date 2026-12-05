@@ -437,14 +437,29 @@
   },
   "Reports": {
     "Changes": {
-      "netDelta": "Net change: {delta}",
-      "otherDelta": "Other changes and adjustments: {delta}",
-      "title": "What changed",
-      "expenseComparison": "Spending: {current} versus {previous}",
-      "expenseDelta": "Difference: {delta}",
-      "previous": "Before {amount}",
-      "current": "Now {amount}",
-      "unchanged": "No spending changes by category."
+      "title": "How spending changed",
+      "period": {
+        "current": "Selected period",
+        "previous": "Previous period"
+      },
+      "spending": {
+        "up": "{amount} more spent",
+        "down": "{amount} less spent",
+        "same": "Spending unchanged"
+      },
+      "net": {
+        "up": "Net cash flow rose by {amount}",
+        "down": "Net cash flow fell by {amount}",
+        "same": "Net cash flow unchanged"
+      },
+      "driverTitle": "Categories with the largest changes",
+      "detailLink": "{category} transactions, {range}: {amount}",
+      "unchanged": "No spending changes by category.",
+      "other": {
+        "up": "Other categories and adjustments: {amount} more spent",
+        "down": "Other categories and adjustments: {amount} less spent",
+        "same": "No other changes"
+      }
     },
     "TimeFilter": {
       "ariaLabel": "Report period",
