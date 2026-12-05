@@ -30,6 +30,7 @@
     "db:pull": "drizzle-kit pull",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --import tsx scripts/db/migrate.ts",
+    "db:release": "node --import tsx scripts/db/release.ts",
     "db:adopt": "node --import tsx scripts/db/migrate.ts adopt",
     "db:benchmark": "vitest run --config vitest.database-benchmark.config.ts",
     "db:check-ca": "tsx scripts/check-supabase-ca.ts",

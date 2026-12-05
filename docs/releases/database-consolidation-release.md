@@ -81,6 +81,8 @@ connections and hosted server-side latency.
 
 ## Existing database, after explicit authorization
 
+For routine releases of the adopted database use the [database migration command](database-migrations.md). The following adoption and index procedure is retained for baseline bootstrap and recovery.
+
 Set `DATABASE_ADMIN_URL` through a protected administrative environment; do not
 place it on the command line. Confirm the intended database using a separately
 reviewed identity check before each command. The administrative connection is

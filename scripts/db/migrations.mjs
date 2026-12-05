@@ -65,11 +65,18 @@ async function assertLegacyJournal(executor) {
     throw new Error('Unknown historical migration; adoption refused');
 }
 
-/** Administrative executor only. The caller owns the outer transaction. */
+/**
+ * Administrative executor only. The caller owns the outer transaction.
+ * @param {import('postgres').TransactionSql} executor
+ * @param {string} [mode]
+ * @param {number} [targetVersion]
+ * @param {(file: ReturnType<typeof migrationFiles>[number]) => Promise<void | (() => Promise<void> | void)>} [beforeMigration]
+ */
 export async function migrateDatabase(
   executor,
   mode = 'migrate',
-  targetVersion = Number.MAX_SAFE_INTEGER
+  targetVersion = Number.MAX_SAFE_INTEGER,
+  beforeMigration
 ) {
   if (!['migrate', 'adopt', 'verify'].includes(mode))
     throw new Error('Expected migrate, adopt or verify');
@@ -129,7 +136,9 @@ export async function migrateDatabase(
   if (mode === 'adopt' || mode === 'verify')
     return { applied: applied.length, pending: files.length - applied.length };
   for (const file of files.slice(applied.length)) {
+    const verify = await beforeMigration?.(file);
     await executor.unsafe(file.sql);
+    if (verify) await verify();
     assertMigrationCatalog(
       file.catalog,
       await readCatalog(executor),
