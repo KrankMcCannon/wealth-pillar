@@ -83,6 +83,13 @@ describe('buildTransactionRepositoryOptions', () => {
     expect(opts.offset).toBeUndefined();
   });
 
+  it('passes null for a group reserve query instead of silently omitting the predicate', () => {
+    const filters = resolveTransactionsFilters({ reserve: true }, admin);
+    expect(buildTransactionRepositoryOptions(filters, { reserveViewerId: null })).toMatchObject({
+      reserveViewerId: null,
+    });
+  });
+
   it('passes reserve attribution to the repository instead of filtering a page in memory', () => {
     const filters = resolveTransactionsFilters({ user: 'member-1', reserve: true }, admin);
     expect(

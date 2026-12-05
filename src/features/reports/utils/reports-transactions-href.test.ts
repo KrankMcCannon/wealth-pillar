@@ -52,7 +52,8 @@ describe('buildReportsCategoryTransactionsHref', () => {
       const url = parseHref(href);
       expect(url.searchParams.get('startDate')).toBe(window.start);
       expect(url.searchParams.get('endDate')).toBe(window.end);
-      expect(url.searchParams.get('user')).toBe('member-9');
+      expect(url.searchParams.get('member')).toBe('member-9');
+      expect(url.searchParams.get('user')).toBeNull();
     }
   });
 
@@ -71,11 +72,11 @@ describe('buildReportsCategoryTransactionsHref', () => {
       });
       const url = parseHref(href);
 
-      expect(url.pathname).toBe('/transactions');
-      expect(url.searchParams.get('dateRange')).toBe('custom');
+      expect(url.pathname).toBe('/reports/contributions');
+      expect(url.searchParams.get('dateRange')).toBeNull();
       expect(url.searchParams.get('startDate')).toBe(financialDateKey(window.start));
       expect(url.searchParams.get('endDate')).toBe(financialDateKey(window.end));
-      expect(url.searchParams.get('type')).toBe('expense');
+      expect(url.searchParams.get('type')).toBeNull();
       expect(url.searchParams.get('category')).toBe(categoryKey);
       expect(url.searchParams.get('categories')).toBeNull();
       expect(url.searchParams.get('user')).toBeNull();
@@ -97,14 +98,14 @@ describe('buildReportsCategoryTransactionsHref', () => {
     });
     const url = parseHref(href);
 
-    expect(url.searchParams.get('dateRange')).toBe('custom');
+    expect(url.searchParams.get('dateRange')).toBeNull();
     expect(url.searchParams.get('startDate')).toBe(financialDateKey(window.start));
     expect(url.searchParams.get('endDate')).toBe(financialDateKey(window.end));
     expect(url.searchParams.get('user')).toBeNull();
     expect(url.searchParams.get('member')).toBeNull();
   });
 
-  it('passes member scope as user, never member', () => {
+  it('passes member scope to the dedicated contribution view', () => {
     const href = buildReportsCategoryTransactionsHref({
       preset: 'monthly',
       customRange: null,
@@ -114,25 +115,22 @@ describe('buildReportsCategoryTransactionsHref', () => {
     });
     const url = parseHref(href);
 
-    expect(url.searchParams.get('user')).toBe('member-9');
-    expect(url.searchParams.get('member')).toBeNull();
+    expect(url.searchParams.get('member')).toBe('member-9');
+    expect(url.searchParams.get('user')).toBeNull();
     expect(url.searchParams.get('category')).toBe(categoryKey);
   });
 
-  it('serializes the category key, not a UUID id', () => {
+  it('prefers the canonical category identity when both are supplied', () => {
     const href = buildReportsCategoryTransactionsHref({
       preset: 'yearly',
       customRange: null,
       scope: 'all',
       categoryKey,
+      categoryId: categoryUuid,
       now,
     });
 
-    expect(href).toContain(`category=${categoryKey}`);
-    expect(href).not.toContain(categoryUuid);
-    expect(new URL(href, 'http://local.test').searchParams.get('category')).not.toMatch(
-      /^[0-9a-f-]{36}$/i
-    );
+    expect(parseHref(href).searchParams.get('category')).toBe(categoryUuid);
   });
 });
 
@@ -173,7 +171,7 @@ describe('buildPeriodTransactionsHref', () => {
 });
 
 describe('buildReportsReserveTransactionsHref', () => {
-  it('opens the ledger on transfers in the report window', () => {
+  it('opens signed reserve contributions in the report window', () => {
     const window = getCurrentReportingWindow('yearly', null, now);
     const href = buildReportsReserveTransactionsHref({
       preset: 'yearly',
@@ -183,13 +181,13 @@ describe('buildReportsReserveTransactionsHref', () => {
     });
     const url = parseHref(href);
 
-    expect(url.pathname).toBe('/transactions');
-    expect(url.searchParams.get('type')).toBe('transfer');
-    expect(url.searchParams.get('dateRange')).toBe('custom');
+    expect(url.pathname).toBe('/reports/reserve-contributions');
+    expect(url.searchParams.get('type')).toBeNull();
+    expect(url.searchParams.get('dateRange')).toBeNull();
     expect(url.searchParams.get('startDate')).toBe(financialDateKey(window.start));
     expect(url.searchParams.get('endDate')).toBe(financialDateKey(window.end));
-    expect(url.searchParams.get('user')).toBe('member-9');
-    expect(url.searchParams.get('member')).toBeNull();
+    expect(url.searchParams.get('user')).toBeNull();
+    expect(url.searchParams.get('member')).toBe('member-9');
   });
 });
 

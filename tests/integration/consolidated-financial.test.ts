@@ -41,6 +41,8 @@ import { transactionInvolvesUser } from '@/server/ledger';
 import { RecentActivityRepository } from '@/server/repositories/recent-activity.repository';
 import { TransactionsRepository } from '@/server/repositories/transactions.repository';
 import { resolveAccountLiquidity } from '@/lib/utils/account-classification';
+import { getReserveContributions } from '@/server/use-cases/pages/reserve-contributions-page.use-case';
+import { fetchTransactionsWindow } from '@/server/use-cases/pages/transactions-page.use-case';
 import { getDashboardPageData } from '@/server/use-cases/pages/dashboard.use-case';
 import {
   getAccountDetailPageData,
@@ -230,6 +232,7 @@ const input = () => ({
 });
 
 beforeAll(async () => {
+  vi.stubEnv('CLERK_SECRET_KEY', 'sk_test_synthetic_reserve_cursor_fixture');
   vi.stubEnv('DB_DURABLE_OPERATIONS', 'true');
   vi.stubEnv('DB_RELATIONAL_READS', 'true');
   await client.begin(async (tx) => {
@@ -563,6 +566,48 @@ it('returns bounded activity and keyset pages across null and microsecond timest
   } while (pages < 10);
   expect(ids.size).toBe(130);
   expect(pages).toBe(3);
+});
+
+it('reconciles signed reserve contributions without disclosing raw member entries', async () => {
+  const memberId = randomUUID();
+  const memberAccount = randomUUID();
+  await client`insert into users(id,group_id,role,name,email,clerk_id)
+    values(${memberId},${group},'member','Reserve member','reserve@example.test',${memberId})`;
+  await client`insert into accounts(id,name,type,group_id,user_ids,balance,liquidity)
+    values(${memberAccount},'Private account','payroll',${group},ARRAY[${memberId}]::uuid[],0,'spendable')`;
+  await client`insert into transactions(description,amount,type,category,date,account_id,to_account_id,user_id,group_id,created_at)
+    values ('Private note incoming',12,'transfer','synthetic_food','2026-11-18',${memberAccount},${destination},${memberId},${group},'2026-11-18T12:00:00.001001Z'),
+           ('Private note withdrawal',5,'transfer','synthetic_food','2026-11-18',${destination},${memberAccount},${actorId},${group},'2026-11-18T12:00:00.001003Z'),
+           ('Not reserve',11,'transfer','synthetic_food','2026-11-18',${memberAccount},${account},${memberId},${group},null)`;
+  await client`insert into transactions(description,amount,type,category,date,account_id,to_account_id,user_id,group_id,created_at)
+    select 'Private note series',0.01,'transfer','synthetic_food','2026-11-18',
+           ${memberAccount},${destination},${memberId},${group},'2026-11-18T12:00:00Z'::timestamptz+n*interval '1 microsecond'
+    from generate_series(1,31) n`;
+  const window = { startDate: '2026-11-01', endDate: '2026-11-30' };
+  const full = await getReserveContributions(actor, window);
+  expect(full?.total).toEqual({ deposits: 12.31, withdrawals: 5, net: 7.31, count: 33 });
+  expect(full?.rows).toHaveLength(30);
+  const last = await getReserveContributions(actor, { ...window, cursor: full!.next! });
+  expect(last?.total).toEqual(full?.total);
+  expect(last?.rows).toHaveLength(3);
+  expect(last?.next).toBeNull();
+
+  const member = { ...actor, id: actorId, role: 'member' as const };
+  const own = await getReserveContributions(member, window);
+  expect(own?.total).toEqual({ deposits: 12.31, withdrawals: 0, net: 12.31, count: 32 });
+  expect(own?.rows[0]).toEqual({ date: '2026-11-18', value: 12 });
+  expect(own?.rows[1]).toEqual({ date: '2026-11-18', value: 0.01 });
+  expect(JSON.stringify(own)).not.toContain('Private note');
+  expect(JSON.stringify(own)).not.toContain(memberAccount);
+  expect(await getReserveContributions(member, { ...window, member: memberId })).toBeNull();
+  expect(await getReserveContributions(actor, { ...window, member: otherId })).toBeNull();
+  expect(await getReserveContributions(actor, { ...window, startDate: '2026-11-31' })).toBeNull();
+  const legacy = await fetchTransactionsWindow(
+    group,
+    { ...window, dateRange: 'custom', reserve: true },
+    member
+  );
+  expect(legacy.transactions).toEqual([]);
 });
 
 it('keeps dashboard, accounts and account activity consistent after create, edit and delete', async () => {

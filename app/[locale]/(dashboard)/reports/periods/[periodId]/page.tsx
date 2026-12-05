@@ -27,9 +27,13 @@ async function PeriodDetailPageData({
   const pageDataPromise = getReportPeriodDetailPageData(
     groupId,
     routeParams.periodId,
-    currentUser
+    currentUser,
+    {
+      category: typeof sp.category === 'string' ? sp.category : undefined,
+      cursor: typeof sp.cursor === 'string' ? sp.cursor : undefined,
+    }
   ).catch(async (err) => {
-    if (err instanceof Error && err.message === 'NOT_FOUND') {
+    if (err instanceof Error && (err.message === 'NOT_FOUND' || 'digest' in err)) {
       throw err;
     }
     const t = await getTranslations('Errors');

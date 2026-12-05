@@ -14,7 +14,7 @@ import { pathWithoutReturnTo, withReturnTo } from '@/lib/navigation/return-to';
 import { stitchHome, stitchReports, stitchSurface } from '@/styles/home-design-foundation';
 import { useFormatCurrency } from '@/features/reports/hooks/use-format-currency';
 import { formatPeriodLabel } from '@/features/reports/utils/format-period-label';
-import { TopExpensesRanking } from '@/features/reports/components/top-expenses-ranking';
+import { BudgetContributionRows } from '@/features/budgets/components/budget-contribution-rows';
 import {
   buildPeriodTransactionsHref,
   buildReportsSearchQuery,
@@ -105,6 +105,12 @@ export default function PeriodDetailContent({
   const backHref = backQuery ? `/reports?${backQuery}` : '/reports';
   const here = pathWithoutReturnTo(`/reports/periods/${pageData.periodId}`, backQuery);
 
+  const contributionHref = (category: string, cursor?: string | null) => {
+    const params = new URLSearchParams(backQuery);
+    params.set('category', category);
+    if (cursor) params.set('cursor', cursor);
+    return `/reports/periods/${pageData.periodId}?${params}#budget-contributions`;
+  };
   const transactionsHref = withReturnTo(
     buildPeriodTransactionsHref({
       startDate: pageData.startDate,
@@ -203,13 +209,23 @@ export default function PeriodDetailContent({
                 </dd>
               </div>
               <div>
-                <dt className="text-sm text-muted-foreground">{t('spendLabel')}</dt>
+                <dt className="text-sm text-muted-foreground">
+                  {t(pageData.summary.isOpen ? 'spendLabel' : 'liveSpending')}
+                </dt>
                 <dd className="font-semibold tabular-nums">
                   {formatMoney(pageData.summary.spendableSpent)}
                 </dd>
               </div>
+              {pageData.hasSavedSnapshot ? (
+                <div>
+                  <dt className="text-sm text-muted-foreground">{t('savedSpending')}</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {formatMoney(pageData.storedAmounts.spendableSpent)}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
-            {pageData.summary.isOpen ? null : pageData.snapshotMatchesLive ? (
+            {!pageData.hasSavedSnapshot ? null : pageData.snapshotMatchesLive ? (
               <p id="period-snapshot-status" className="sr-only" role="status">
                 {t('snapshotUpToDate')}
               </p>
@@ -247,21 +263,46 @@ export default function PeriodDetailContent({
             )}
           </section>
 
-          <TopExpensesRanking
-            items={pageData.categoryRows}
-            periodExpenses={pageData.summary.spendableSpent}
-            hrefForCategory={(categoryKey) =>
-              withReturnTo(
-                buildPeriodTransactionsHref({
-                  startDate: pageData.startDate,
-                  endDate: pageData.endDate,
-                  userId: pageData.userId,
-                  categoryKey,
-                }),
-                here
-              )
-            }
-          />
+          <section className={stitchHome.scanSection} aria-labelledby="period-live-categories">
+            <h2 className={stitchHome.scanSectionTitle} id="period-live-categories">
+              {t('liveCategories')}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t('liveCategoryNote')}</p>
+            <ul className={stitchHome.plainList}>
+              {pageData.categoryRows.map((row) => (
+                <li key={row.id}>
+                  <Link
+                    href={contributionHref(row.key)}
+                    className={stitchHome.plainRow}
+                    aria-current={pageData.selectedCategory === row.key ? 'true' : undefined}
+                  >
+                    <span className={stitchHome.plainRowTitle}>{row.name}</span>
+                    <span className="font-semibold tabular-nums">{formatMoney(row.total)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {pageData.selectedCategory && pageData.liveContributions ? (
+            <BudgetContributionRows
+              rows={pageData.liveContributions.rows}
+              total={pageData.liveAmounts.categorySpending[pageData.selectedCategory] ?? 0}
+              formatMoney={formatMoney}
+              labelFor={(key) => pageData.categoryRows.find((row) => row.key === key)?.name ?? key}
+              isFloored={false}
+              nextHref={
+                pageData.liveContributions.nextCursor
+                  ? contributionHref(
+                      pageData.selectedCategory,
+                      pageData.liveContributions.nextCursor
+                    )
+                  : null
+              }
+              previousHref={
+                pageData.isContinuation ? contributionHref(pageData.selectedCategory) : null
+              }
+            />
+          ) : null}
 
           {!pageData.summary.isOpen ? (
             <section className={stitchHome.scanSection} aria-labelledby="period-budgets-heading">

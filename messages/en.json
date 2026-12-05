@@ -535,7 +535,11 @@
         "deleteErrorTitle": "Could not delete period",
         "deleteErrorDescription": "The period was not changed."
       },
-      "allocatedLabel": "Allocated"
+      "allocatedLabel": "Allocated",
+      "liveCategories": "Recalculated categories",
+      "savedSpending": "Spending saved at close",
+      "liveSpending": "Recalculated spending",
+      "liveCategoryNote": "The categories and movements below use the current ledger. They do not reconstruct individual rows from the saved snapshot."
     }
   },
   "InvestmentsPage": {
@@ -1711,6 +1715,21 @@
         "emptyTitle": "No transactions",
         "emptyDescription": "No transactions found for this budget in the period",
         "viewAll": "View all"
+      },
+      "contributions": {
+        "heading": "Budget contributions",
+        "net": "Net: {amount}",
+        "floor": "Budget spending stays at zero when credits exceed expenses. Net contributions may be negative.",
+        "previous": "First page",
+        "next": "More contributions",
+        "expenses": "Debits",
+        "credits": "Credits",
+        "empty": "No contributions on this page.",
+        "signedExpense": "Expense",
+        "signedCredit": "Credit or refund",
+        "split": "Personal transfer",
+        "savings": "Reserve movement",
+        "allCategories": "All categories"
       }
     },
     "Chart": {
@@ -2333,5 +2352,34 @@
     "retry": "Reload data",
     "verifyOutcome": "Verify outcome",
     "loadError": "Loading failed. Try again or close the form."
+  },
+  "ReportContributions": {
+    "title": "Category breakdown",
+    "back": "Back to reports",
+    "total": "Total contributions",
+    "groupScope": "Whole group",
+    "personalScope": "Personal view",
+    "groupBasis": "External group expenses. Refunds and internal transfers do not reduce this gross total.",
+    "personalBasis": "Personal outflows, including transfers attributed to this report. Refunds are inflows, not reductions of this gross total.",
+    "expense": "Expense",
+    "splitTransfer": "Personal transfer",
+    "empty": "No contributions on this part of the list.",
+    "next": "More contributions",
+    "first": "First page",
+    "adjustment": "Adjustment",
+    "totalUnavailable": "Total unavailable for this window. Choose a shorter window in Reports.",
+    "liveView": "Total recalculated from current activity."
+  },
+  "ReserveContributions": {
+    "title": "Reserve movements",
+    "basis": "Deposits and withdrawals between spendable and reserve accounts. They are not external income or expenses.",
+    "net": "Net reserve flow",
+    "deposit": "Deposit",
+    "withdrawal": "Withdrawal",
+    "unavailable": "The complete total is unavailable for this window. The movements below are paginated.",
+    "empty": "No movements on this page.",
+    "pages": "Contribution pages",
+    "first": "First page",
+    "next": "More contributions"
   }
 }

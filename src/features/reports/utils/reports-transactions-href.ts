@@ -72,6 +72,7 @@ export function buildReportsCategoryTransactionsHref(input: {
   customRange: { start: string; end: string } | null;
   scope: ReportsScope;
   categoryKey: string;
+  categoryId?: string;
   now?: Date;
   window?: ReportsDateRange;
 }): string {
@@ -82,23 +83,16 @@ export function buildReportsCategoryTransactionsHref(input: {
     start: financialDateKey(resolved!.start),
     end: financialDateKey(resolved!.end),
   };
-  const qs = buildTransactionsQueryString(
-    {
-      ...defaultFiltersState,
-      searchQuery: '',
-      type: 'expense',
-      dateRange: 'custom',
-      categoryKey: input.categoryKey,
-      accountId: 'all',
-      startDate: window.start,
-      endDate: window.end,
-    },
-    input.scope === 'all' ? undefined : input.scope
-  );
-  return `/transactions?${qs}`;
+  const params = new URLSearchParams({
+    startDate: window.start,
+    endDate: window.end,
+    category: input.categoryId ?? input.categoryKey,
+  });
+  if (input.scope !== 'all') params.set('member', input.scope);
+  return `/reports/contributions?${params.toString()}`;
 }
 
-/** Ledger for the report window, transfers only (server `type=transfer`). */
+/** Signed reserve contributions for the effective report window. */
 export function buildReportsReserveTransactionsHref(input: {
   preset: ReportsTimePreset;
   customRange: { start: string; end: string } | null;
@@ -113,12 +107,7 @@ export function buildReportsReserveTransactionsHref(input: {
     start: financialDateKey(resolved!.start),
     end: financialDateKey(resolved!.end),
   };
-  const params = new URLSearchParams();
-  params.set('type', 'transfer');
-  params.set('reserve', '1');
-  params.set('dateRange', 'custom');
-  params.set('startDate', window.start);
-  params.set('endDate', window.end);
-  if (input.scope !== 'all') params.set('user', input.scope);
-  return `/transactions?${params.toString()}`;
+  const params = new URLSearchParams({ startDate: window.start, endDate: window.end });
+  if (input.scope !== 'all') params.set('member', input.scope);
+  return `/reports/reserve-contributions?${params.toString()}`;
 }
