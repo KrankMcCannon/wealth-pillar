@@ -1,5 +1,5 @@
 import { navigation } from 'next/cache';
-import { unstable_rethrow } from 'next/navigation';
+import { unstable_rethrow as rethrowNextError } from 'next/navigation';
 import { requireGroupId, requireUserAuth } from '@/lib/auth/page-auth';
 import { getDashboardSections } from '@/server/use-cases/pages/dashboard.use-case';
 import HomeContent from './home-content';
@@ -9,7 +9,7 @@ type Props = Readonly<{ params: Promise<{ locale: string }> }>;
 async function available<T>(result: Promise<T>): Promise<T | null> {
   // The DB operation already records failures. Do not send backend errors to the browser.
   return result.catch((error: unknown) => {
-    unstable_rethrow(error);
+    rethrowNextError(error);
     return null;
   });
 }
