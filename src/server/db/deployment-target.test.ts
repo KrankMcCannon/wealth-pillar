@@ -49,3 +49,26 @@ describe('Netlify deployment database contract', () => {
     }
   });
 });
+
+describe('Vercel deployment database contract', () => {
+  const vercel = {
+    ...env,
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    VERCEL_GIT_COMMIT_REF: 'master',
+    WP_VERCEL_PRODUCTION_ENABLED: 'true',
+  };
+  it('pins the same approved target only for opted-in master production', () => {
+    const expected = expectedDeploymentFingerprint(vercel);
+    expect(requireRuntimeTarget(direct(prod), expected)).toBe(direct(prod));
+    expect(() => requireRuntimeTarget(direct(other), expected)).toThrow('does not match');
+    for (const change of [
+      { VERCEL_ENV: 'preview', CONTEXT: 'production' },
+      { WP_VERCEL_PRODUCTION_ENABLED: undefined },
+      { VERCEL_GIT_COMMIT_REF: 'wrong' },
+      { NETLIFY: 'true' },
+    ]) {
+      expect(() => expectedDeploymentFingerprint({ ...vercel, ...change })).toThrow('Vercel');
+    }
+  });
+});
