@@ -11,8 +11,12 @@ import { CategoryPicker } from '../category-picker';
 import { ModalSelectorTrigger } from './modal-selector-trigger';
 import type { ModalSelectOption } from './modal-select-field';
 
-export interface ModalMultiSelectFieldProps<T extends FieldValues, V extends string = string> {
-  control: Control<T>;
+export interface ModalMultiSelectFieldProps<
+  T extends FieldValues,
+  V extends string = string,
+  TOutput extends FieldValues = T,
+> {
+  control: Control<T, unknown, TOutput>;
   name: FieldPath<T>;
   label: string;
   options: ModalSelectOption<V>[];
@@ -23,7 +27,11 @@ export interface ModalMultiSelectFieldProps<T extends FieldValues, V extends str
   searchPlaceholder?: string;
 }
 
-export function ModalMultiSelectField<T extends FieldValues, V extends string = string>({
+export function ModalMultiSelectField<
+  T extends FieldValues,
+  V extends string = string,
+  TOutput extends FieldValues = T,
+>({
   control,
   name,
   label,
@@ -33,7 +41,7 @@ export function ModalMultiSelectField<T extends FieldValues, V extends string = 
   currentUserId,
   disabled,
   searchPlaceholder,
-}: Readonly<ModalMultiSelectFieldProps<T, V>>) {
+}: Readonly<ModalMultiSelectFieldProps<T, V, TOutput>>) {
   const {
     field,
     fieldState: { error },

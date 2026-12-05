@@ -6,8 +6,8 @@ import { CategorySelect } from '@/components/form/category-select';
 import type { CategoryPickerStep } from '@/components/form/category-picker';
 import { ModalFieldError } from './modal-field-error';
 
-export interface ModalCategoryFieldProps<T extends FieldValues> {
-  control: Control<T>;
+export interface ModalCategoryFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
+  control: Control<T, unknown, TOutput>;
   name: FieldPath<T>;
   categories: Category[];
   label?: string;
@@ -16,7 +16,7 @@ export interface ModalCategoryFieldProps<T extends FieldValues> {
   pickerStep?: CategoryPickerStep | undefined;
 }
 
-export function ModalCategoryField<T extends FieldValues>({
+export function ModalCategoryField<T extends FieldValues, TOutput extends FieldValues = T>({
   control,
   name,
   categories,
@@ -24,7 +24,7 @@ export function ModalCategoryField<T extends FieldValues>({
   placeholder,
   disabled,
   pickerStep,
-}: Readonly<ModalCategoryFieldProps<T>>) {
+}: Readonly<ModalCategoryFieldProps<T, TOutput>>) {
   const {
     field,
     fieldState: { error },

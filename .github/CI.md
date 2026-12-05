@@ -17,15 +17,28 @@ database, backup, credentials or provider settings are used; the disposable
 service and synthetic fixtures do not survive the runner. No auth material,
 financial fixtures or browser reports are published as artifacts.
 
-| Check             | Evidence                                                                                                                                                  | Does not prove                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Unit / PostgreSQL | Nonempty reports, no skipped/failed cases, isolated DB                                                                                                    | Live Supabase catalog or data                                                                       |
-| Isolated preview  | Committed upgrade, strict journal/catalog verification, production-mode Next server with `pool_user`, real Clerk development, eight or more browser cases | Netlify edge/runtime parity or a public preview URL. The two IndexedDB cases mock network outcomes. |
-| Production build  | Deployable Next build with synthetic config                                                                                                               | Reachability, database migration status or actual Clerk keys                                        |
+| Check             | Evidence                                                                                                                                                 | Does not prove                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Unit / PostgreSQL | Nonempty reports, no skipped/failed cases, isolated DB                                                                                                   | Live Supabase catalog or data                                                                       |
+| Isolated preview  | Committed upgrade, strict journal/catalog verification, production-mode Next server with `pool_user`, real Clerk development, nine or more browser cases | Netlify edge/runtime parity or a public preview URL. The two IndexedDB cases mock network outcomes. |
+| Production build  | Deployable Next build with synthetic config                                                                                                              | Reachability, database migration status or actual Clerk keys                                        |
 
-PRs run on GitHub's merge candidate. The affected-file selector is no longer
-on the gating path: import graphs cannot observe database, provider,
-configuration and runtime boundaries with enough confidence to skip tests.
+PRs run on GitHub's merge candidate. The same gate applies to code and
+dependency updates, including Dependabot majors. The static job runs
+`pnpm audit --audit-level high` on the entire lockfile (including test tooling).
+Registry failures block the gate; the separately sourced SheetJS archive retains
+its independent checksum and advisory checks. The account browser case confirms
+the actual stored classification and default-account selection after reopening.
+
+The desired classic protection is versioned in `.github/master-protection.json`.
+To verify the live gate, the GitHub branch API exposes the required check name,
+its GitHub App ID, and the enforcement level. Confirm `Quality` comes from
+GitHub Actions (app 15368). Inspect the full protection endpoint with repository
+administration access for strict/up-to-date enforcement and override settings.
+
+The affected-file selector is no longer on the gating path: import graphs cannot
+observe database, provider, configuration and runtime boundaries with enough
+confidence to skip tests.
 Fork PRs without Clerk development secrets fail closed; move reviewed code
 to a trusted branch. Never use `pull_request_target` to execute fork code
 with secrets.

@@ -6,8 +6,8 @@ import { ModalFieldError } from './modal-field-error';
 
 export type ModalRadioOption = ChoiceRadioOption;
 
-export interface ModalRadioFieldProps<T extends FieldValues> {
-  control: Control<T>;
+export interface ModalRadioFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
+  control: Control<T, unknown, TOutput>;
   name: FieldPath<T>;
   label: string;
   options: readonly ModalRadioOption[];
@@ -16,7 +16,7 @@ export interface ModalRadioFieldProps<T extends FieldValues> {
   onValueChange?: ((value: string) => void) | undefined;
 }
 
-export function ModalRadioField<T extends FieldValues>({
+export function ModalRadioField<T extends FieldValues, TOutput extends FieldValues = T>({
   control,
   name,
   label,
@@ -24,7 +24,7 @@ export function ModalRadioField<T extends FieldValues>({
   disabled,
   variant = 'rows',
   onValueChange,
-}: Readonly<ModalRadioFieldProps<T>>) {
+}: Readonly<ModalRadioFieldProps<T, TOutput>>) {
   const {
     field,
     fieldState: { error },

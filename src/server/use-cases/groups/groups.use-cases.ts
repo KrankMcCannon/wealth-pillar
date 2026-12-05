@@ -39,17 +39,10 @@ export async function getGroupByIdUseCase(groupId: string): Promise<Group> {
 export async function getGroupUsersUseCase(groupId: string) {
   if (!groupId?.trim()) throw new Error('Group ID is required');
 
-  const getCachedUsers = cached(
-    async () => {
-      // Internal users repository call
-      return await UsersRepository.findByGroupId(groupId);
-    },
-    groupCacheKeys.users(groupId),
-    cacheOptions.groupUsers(groupId)
-  );
-
-  const users = await getCachedUsers();
-  return serialize(users || []);
+  // Membership is revocable. Only the authenticated render/request may deduplicate
+  // this list; a cross-request data cache can serve former members' profiles.
+  const users = await UsersRepository.findByGroupId(groupId);
+  return serialize(users);
 }
 
 export async function createGroupUseCase(input: CreateGroupInput): Promise<Group> {

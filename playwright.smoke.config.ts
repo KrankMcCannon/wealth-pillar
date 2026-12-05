@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import config from './playwright.config';
+import { smokeCases } from './scripts/ci/smoke-cases.mjs';
 
 // Reuse real Clerk setup, disposable PostgreSQL, build and cleanup from the full suite.
 export default defineConfig({
@@ -22,13 +23,10 @@ export default defineConfig({
     {
       ...config.projects!.find((project) => project.name === 'chromium')!,
       name: 'smoke',
-      testMatch: [
-        'dashboard-navigation.spec.ts',
-        'transactions.spec.ts',
-        'modals.spec.ts',
-        'pending-operations.spec.ts',
-      ],
-      grep: /keeps bottom navigation mounted|creates a transaction and keeps it|updates its own transaction|opens notification import|retains the same pending operation|blocks a different command/,
+      testMatch: [...new Set(smokeCases.map(([file]) => file))],
+      grep: new RegExp(
+        `(?:${smokeCases.map(([, title]) => title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`
+      ),
     },
   ],
 });

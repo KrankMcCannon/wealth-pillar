@@ -5,7 +5,6 @@ import { useFinancialCommand } from '@/hooks/use-financial-command';
 import { useRouter } from '@/i18n/routing';
 
 import { useCallback, useMemo } from 'react';
-import { z } from 'zod';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Account, AccountLiquidity } from '@/lib/types';
 import { resolveAccountLiquidity } from '@/lib/utils/account-classification';
@@ -20,7 +19,12 @@ import {
 } from '@/components/form';
 import { useAccounts, useReferenceDataStore } from '@/stores/reference-data-store';
 import { toast } from '@/hooks/use-toast';
-import { AccountFormFields, type AccountFormData } from './account-form-fields';
+import { AccountFormFields } from './account-form-fields';
+import {
+  createAccountFormSchema,
+  type AccountFormData,
+  type AccountFormInput,
+} from './account-form-schema';
 
 interface AccountFormModalProps {
   isOpen: boolean;
@@ -56,14 +60,7 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
   const title = isEditMode ? t('title.edit') : t('title.create');
 
   const accountSchema = useMemo(
-    () =>
-      z.object({
-        name: z.string().min(1, t('validation.nameRequired')).trim(),
-        type: z.enum(['payroll', 'cash', 'investments', 'savings']),
-        liquidity: z.enum(['spendable', 'reserve']),
-        user_ids: z.array(z.string()).min(1, t('validation.userRequired')),
-        isDefault: z.boolean().default(false),
-      }),
+    () => createAccountFormSchema(t('validation.nameRequired'), t('validation.userRequired')),
     [t]
   );
 
@@ -109,11 +106,11 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
 
   const buildPayload = useCallback(
     (data: AccountFormData): AccountPayload => ({
-      name: data.name.trim(),
+      name: data.name,
       type: data.type,
       liquidity: data.liquidity,
       user_ids: data.user_ids,
-      isDefault: data.isDefault || false,
+      isDefault: data.isDefault,
     }),
     []
   );
@@ -208,7 +205,8 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
     AccountFormData,
     AccountPayload,
     Account,
-    string | { originalAccount: Account; id: string }
+    string | { originalAccount: Account; id: string },
+    AccountFormInput
   >({
     refreshAfterUncertain: () => router.refresh(),
     submissionKey: 'account',
@@ -311,13 +309,15 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
   }, [editId, financialCommand, locale, removeAccount, t]);
 
   return (
-    <EntityFormModal<AccountFormData>
+    <EntityFormModal<AccountFormInput, AccountFormData>
       isOpen={isOpen}
       onClose={onClose}
       title={title}
       schema={accountSchema}
       defaultValues={createDefaults}
       resetValues={resetValues ?? createDefaults}
+      loadFailed={isEditMode && !resetValues}
+      onRetryLoad={() => router.refresh()}
       {...(isEditMode && editId
         ? {
             deletion: {

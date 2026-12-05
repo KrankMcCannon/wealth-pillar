@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
-import type { User, AccountLiquidity, AccountType } from '@/lib/types';
+import type { User } from '@/lib/types';
 import { defaultLiquidityForType } from '@/lib/utils/account-classification';
 import {
   ModalCheckboxField,
@@ -13,16 +12,10 @@ import {
   formModalStyles as s,
 } from '@/components/form';
 
-export type AccountFormData = {
-  name: string;
-  type: AccountType;
-  liquidity: AccountLiquidity;
-  user_ids: string[];
-  isDefault: boolean;
-};
+import type { AccountFormData, AccountFormInput } from './account-form-schema';
 
 interface AccountFormFieldsProps {
-  form: UseFormReturn<AccountFormData>;
+  form: UseFormReturn<AccountFormInput, unknown, AccountFormData>;
   groupUsers: User[];
   currentUserId: string;
   shouldDisableUserField: boolean;
@@ -38,16 +31,7 @@ export function AccountFormFields({
 }: AccountFormFieldsProps) {
   const t = useTranslations('Accounts.FormModal');
   const { control, setValue, watch } = form;
-
-  const watchedType = watch('type');
-
-  const prevTypeRef = useRef(watchedType);
-  useEffect(() => {
-    if (prevTypeRef.current !== watchedType) {
-      setValue('liquidity', defaultLiquidityForType(watchedType));
-      prevTypeRef.current = watchedType;
-    }
-  }, [watchedType, setValue]);
+  const accountType = watch('type');
 
   const accountTypes = [
     {
@@ -88,6 +72,12 @@ export function AccountFormFields({
         name="type"
         label={t('fields.type.label')}
         options={accountTypes}
+        onValueChange={(value) => {
+          const selected = accountTypes.find((option) => option.value === value)?.value;
+          if (selected && selected !== accountType) {
+            setValue('liquidity', defaultLiquidityForType(selected), { shouldDirty: true });
+          }
+        }}
         variant="cards"
         disabled={isSubmitting}
       />

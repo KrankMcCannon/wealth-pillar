@@ -55,14 +55,14 @@ function restoredCommand<R>(scope: string, operation: PendingFinancialSlot): Pen
   };
 }
 
-export type EntityFormSubmitHandler<T extends FieldValues> = ((
+export type EntityFormSubmitHandler<T extends FieldValues, TInput extends FieldValues = T> = ((
   values: T,
-  form: UseFormReturn<T>,
+  form: UseFormReturn<TInput, unknown, T>,
   signal?: AbortSignal
 ) => Promise<void>) & {
   recoveryState?: EntityFormRecoveryState;
-  verifyPending?: (form: UseFormReturn<T>) => Promise<void>;
-  retryPending?: (form: UseFormReturn<T>) => Promise<void>;
+  verifyPending?: (form: UseFormReturn<TInput, unknown, T>) => Promise<void>;
+  retryPending?: (form: UseFormReturn<TInput, unknown, T>) => Promise<void>;
 };
 
 export interface UseEntityFormSubmitOptions<T extends FieldValues, Payload, Result, Handle = void> {
@@ -94,7 +94,13 @@ export interface UseEntityFormSubmitOptions<T extends FieldValues, Payload, Resu
   closeBeforeSubmit?: boolean;
 }
 
-export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Handle = void>({
+export function useEntityFormSubmit<
+  T extends FieldValues,
+  Payload,
+  Result,
+  Handle = void,
+  TInput extends FieldValues = T,
+>({
   isEditMode,
   submissionKey,
   editId,
@@ -156,7 +162,7 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
     (
       pending: PendingCommand<Result>,
       result: EntityFormActionResult<Result>,
-      form: UseFormReturn<T>
+      form: UseFormReturn<TInput, unknown, T>
     ) => {
       if (pendingCommand.current !== pending || pending.verified) return;
       pending.verified = true;
@@ -192,7 +198,7 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
   const replay = useCallback(
     async (
       pending: PendingCommand<Result>,
-      form: UseFormReturn<T>,
+      form: UseFormReturn<TInput, unknown, T>,
       payload: unknown,
       send: NonNullable<PendingCommand<Result>['send']>
     ) => {
@@ -231,7 +237,7 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
   );
 
   const submit = useCallback(
-    async (values: T, form: UseFormReturn<T>) => {
+    async (values: T, form: UseFormReturn<TInput, unknown, T>) => {
       if (recoveryState === 'reenter') {
         const pending = pendingCommand.current;
         if (!pending?.restored || pending.scope !== durableScope) return;
@@ -454,7 +460,7 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
   );
 
   const verifyPending = useCallback(
-    async (form: UseFormReturn<T>) => {
+    async (form: UseFormReturn<TInput, unknown, T>) => {
       const pending = pendingCommand.current;
       if (!pending || pending.scope !== durableScope) {
         setRecoveryState('identity_missing');
@@ -496,14 +502,14 @@ export function useEntityFormSubmit<T extends FieldValues, Payload, Result, Hand
     [durableScope, refreshAfterUncertain, refreshAfterSuccess, resolvePending, tStatus]
   );
   const retryPending = useCallback(
-    async (form: UseFormReturn<T>) => {
+    async (form: UseFormReturn<TInput, unknown, T>) => {
       const pending = pendingCommand.current;
       if (pending?.send) await replay(pending, form, pending.payload, pending.send);
     },
     [replay]
   );
   const submitPublic = useCallback(
-    async (values: T, form: UseFormReturn<T>) => submit(values, form),
+    async (values: T, form: UseFormReturn<TInput, unknown, T>) => submit(values, form),
     [submit]
   );
   return useMemo(() => {

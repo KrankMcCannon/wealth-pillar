@@ -1,3 +1,4 @@
+import { getGroupUsersUseCase } from '@/server/use-cases/groups/groups.use-cases';
 import {
   createInvestmentAction,
   updateInvestmentAction,
@@ -435,10 +436,14 @@ it('keeps the legacy group membership usable across concurrent joins, moves and 
     );
     let [legacy] = await client`select user_ids from groups where id=${group}`;
     expect(new Set(legacy?.user_ids)).toEqual(new Set([actorId, ...ids]));
+    expect(new Set((await getGroupUsersUseCase(group)).map((user) => user.id))).toEqual(
+      new Set([actorId, ...ids])
+    );
     await client`update users set group_id=${foreignGroup} where id=${ids[0]}`;
     await client`delete from users where id=${ids[1]}`;
     [legacy] = await client`select user_ids from groups where id=${group}`;
     expect(legacy?.user_ids).toEqual([actorId]);
+    expect((await getGroupUsersUseCase(group)).map((user) => user.id)).toEqual([actorId]);
     const [other] = await client`select user_ids from groups where id=${foreignGroup}`;
     expect(new Set(other?.user_ids)).toEqual(new Set([otherId, ids[0]]));
   } finally {

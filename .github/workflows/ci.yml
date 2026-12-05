@@ -26,6 +26,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/install
       - run: pnpm run audit:sheetjs
+      - name: Audit production and development dependencies
+        run: pnpm audit --audit-level high
       - id: keys
         run: node scripts/ci/cache-keys.mjs
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
