@@ -40,6 +40,7 @@ export const TransactionRow = memo(function TransactionRow({
         })
       : '';
   const meta = [
+    t(`movementType.${transaction.type}`),
     getCategoryLabel(transaction.category),
     direction || accountNames?.[transaction.account_id],
   ]
@@ -56,7 +57,9 @@ export const TransactionRow = memo(function TransactionRow({
         t('actions.editAria', {
           description: transaction.description,
           amount: amountLabel,
-        }) + (direction ? ' · ' + direction : '')
+        }) +
+        ' · ' +
+        meta
       }
     >
       <span className="inline-flex items-baseline gap-0.5">

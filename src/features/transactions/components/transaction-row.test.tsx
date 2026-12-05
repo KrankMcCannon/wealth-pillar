@@ -3,6 +3,12 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { TransactionRow } from './transaction-row';
 import type { Transaction } from '@/lib';
 
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ prefetch: _prefetch, ...props }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
+    <a {...props} />
+  ),
+}));
+
 vi.mock('next-intl', () => ({
   useLocale: () => 'it',
   useTranslations: () => (key: string, values?: Record<string, unknown>) => {
@@ -41,7 +47,8 @@ describe('TransactionRow', () => {
     const row = screen.getByTestId('transaction-row-tx-1');
     expect(row.tagName).toBe('BUTTON');
     expect(screen.getByText('Lunch')).toBeInTheDocument();
-    expect(screen.getByText('Food')).toBeInTheDocument();
+    expect(row).toHaveTextContent('movementType.expense · Food');
+    expect(row).toHaveAccessibleName(/movementType.expense/);
     fireEvent.click(row);
     expect(onEdit).toHaveBeenCalledWith(transaction);
   });

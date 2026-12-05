@@ -41,6 +41,11 @@
     }
   },
   "Common": {
+    "chartData": "Chart data",
+    "chartDate": "Date",
+    "chartYear": "Year",
+    "chartClose": "Closing value",
+    "chartUnavailable": "Data unavailable",
     "confirm": "Confirm",
     "cancel": "Cancel",
     "closeDialog": "Close dialog",
@@ -478,6 +483,9 @@
       "quickRanges": "More periods"
     },
     "Hero": {
+      "netIncrease": "Net cash flow up {percent}",
+      "netDecrease": "Net cash flow down {percent}",
+      "netUnchanged": "Net cash flow unchanged",
       "srHeading": "Period summary",
       "netFlow": "Income minus expenses",
       "incomeThisPeriod": "Income",
@@ -490,6 +498,9 @@
       "vsPreviousRange": "vs previous range"
     },
     "Reserve": {
+      "netDeposited": "{amount} net moved into reserves",
+      "netWithdrawn": "{amount} net taken from reserves",
+      "netUnchanged": "Reserves unchanged",
       "title": "Reserve",
       "savingsMeta": "Deposits {deposits} · withdrawals {withdrawals}",
       "empty": "No transfers in or out of reserve in this range.",
@@ -592,6 +603,9 @@
     "watchlist": "Watchlist",
     "emptyWatchlist": "No assets in watchlist.",
     "PersonalTab": {
+      "unchangedReturn": "Unchanged",
+      "gainReturn": "Gain of {amount} ({percent})",
+      "lossReturn": "Loss of {amount} ({percent})",
       "totalPortfolioValue": "Portfolio Value",
       "totalReturn": "Total Return",
       "today": "Today",
@@ -965,6 +979,11 @@
       "retry": "Try loading again"
     },
     "Table": {
+      "movementType": {
+        "income": "Income",
+        "expense": "Expense",
+        "transfer": "Transfer"
+      },
       "columns": {
         "date": "Date",
         "description": "Description",
@@ -1426,8 +1445,9 @@
     "ariaNav": "Primary navigation",
     "skipToContent": "Skip to content",
     "home": "Home",
-    "transactions": "Transactions",
+    "transactions": "Activity",
     "budgets": "Budgets",
+    "accounts": "Accounts",
     "investments": "Investments",
     "reports": "Reports",
     "add": "Add",
@@ -1482,10 +1502,13 @@
         "recalculateErrorTitle": "Could not recalculate",
         "recalculateErrorDescription": "Failed to recalculate account"
       },
+      "investmentLink": "Go to investments",
       "balanceCompositionLabel": "How the balance is made up",
       "balanceCompositionDescription": "Spendable is the sum of spendable accounts. Reserves are the sum of accounts classified as reserve. The total includes both, including negative balances."
     },
     "List": {
+      "dailyHeading": "Everyday accounts",
+      "reserveHeading": "Savings and reserves",
       "header": "All Accounts",
       "empty": {
         "title": "No accounts found",
@@ -1493,9 +1516,9 @@
       }
     },
     "Card": {
-      "ariaOpenAccount": "Open account {name}, balance {balance}",
+      "ariaOpenAccount": "Open account {name}, {purpose}, balance {balance}",
       "ariaRecalculate": "Recalculate balance for {name}",
-      "debt": "DEBT",
+      "debt": "Negative balance",
       "delete": "Delete",
       "accountTypes": {
         "payroll": "Checking Account",

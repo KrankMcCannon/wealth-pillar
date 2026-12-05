@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { ReportsHero } from './reports-hero';
 
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: () => (key: string) => key,
 }));
 
@@ -25,7 +26,8 @@ describe('ReportsHero', () => {
     expect(screen.getByRole('heading', { name: 'netFlow' })).toBeTruthy();
     expect(screen.getByText('€100')).toBeTruthy();
     expect(screen.getByText('€40')).toBeTruthy();
-    expect(screen.getByText('+€60')).toBeTruthy();
+    expect(screen.getByText('€60')).not.toHaveClass('text-income');
+    expect(screen.getByText('netIncrease vs last month')).toBeInTheDocument();
     expect(screen.getByRole('meter')).toBeTruthy();
     expect(screen.queryByText('movedToSavings')).toBeNull();
     expect(screen.queryByText('title')).toBeNull();

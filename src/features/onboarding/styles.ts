@@ -26,9 +26,9 @@ export const onboardingStyles = {
   label: 'text-sm font-medium text-foreground',
   primaryLabel: 'text-sm font-medium text-foreground',
   input:
-    'h-11 border border-border/35 bg-input/30 text-foreground placeholder:text-muted-foreground outline-none focus-visible:border-border/35 focus-visible:ring-0',
+    'h-11 border border-control bg-input text-foreground placeholder:text-muted-foreground outline-none focus-visible:border-ring focus-visible:ring-0',
   select:
-    'h-11 border border-border/35 bg-input/30 outline-none focus-visible:border-border/35 focus-visible:ring-0',
+    'h-11 border border-control bg-input outline-none focus-visible:border-ring focus-visible:ring-0',
   selectContent: 'border border-border/35 bg-popover',
   alert:
     'mx-4 mb-3 flex shrink-0 items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive',
@@ -43,7 +43,7 @@ export const onboardingStyles = {
     infoText: 'mt-1 text-xs text-muted-foreground',
     defaultToggle:
       'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-    defaultActive: 'bg-warning/15 text-warning',
+    defaultActive: 'bg-accent text-foreground',
     defaultInactive: 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
     defaultIcon: 'size-4',
     defaultIconFilled: 'fill-current',

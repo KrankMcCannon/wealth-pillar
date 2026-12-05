@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, HelpCircle } from 'lucide-react';
 import type { OnboardingPayload } from '@/features/onboarding/types';
 import { useOnboardingSubmission } from '@/features/auth/hooks/use-onboarding-submission';
@@ -52,6 +52,13 @@ export function OnboardingWizard() {
     removeAccount,
   } = wizard;
 
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(currentStep);
+  useEffect(() => {
+    if (previousStep.current !== currentStep) stepHeading.current?.focus();
+    previousStep.current = currentStep;
+  }, [currentStep]);
+
   const StepIcon = steps[currentStep]?.icon ?? HelpCircle;
 
   const renderCurrentStep = () => {
@@ -90,16 +97,18 @@ export function OnboardingWizard() {
       <header className={onboardingStyles.header.container}>
         <div className={onboardingStyles.header.content}>
           <div className={onboardingStyles.header.icon}>
-            <StepIcon className={onboardingStyles.steps.icon} />
+            <StepIcon aria-hidden className={onboardingStyles.steps.icon} />
           </div>
           <div className="min-w-0 flex-1">
             <p className={onboardingStyles.header.meta}>
               {t('header.stepOf', { current: currentStep + 1, total: steps.length })}
             </p>
-            <h2 className={onboardingStyles.header.title}>{steps[currentStep]?.title}</h2>
+            <h1 ref={stepHeading} tabIndex={-1} className={onboardingStyles.header.title}>
+              {steps[currentStep]?.title}
+            </h1>
           </div>
         </div>
-        <div className={onboardingStyles.header.progressTrack}>
+        <div className={onboardingStyles.header.progressTrack} aria-hidden>
           <div
             className={onboardingStyles.header.progressIndicator}
             style={getOnboardingProgressStyle(currentStep, steps.length)}
@@ -111,7 +120,7 @@ export function OnboardingWizard() {
 
       {localError && (
         <div className={onboardingStyles.alert} role="alert">
-          <AlertCircle className={onboardingStyles.footer.buttonIcon} />
+          <AlertCircle aria-hidden className={onboardingStyles.footer.buttonIcon} />
           <span>{localError}</span>
         </div>
       )}

@@ -1,14 +1,12 @@
-import { act, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, User } from '@/lib/types';
 import { useAccountsContent } from './use-accounts-content';
 
 const mocks = vi.hoisted(() => ({
-  push: vi.fn(),
   openModal: vi.fn(),
   user: 'u2',
 }));
-vi.mock('@/i18n/routing', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/hooks', () => ({
   useUserFilter: () => ({ selectedUserId: mocks.user, setSelectedGroupFilter: vi.fn() }),
   usePermissions: ({ currentUser }: { currentUser: User }) => ({
@@ -41,8 +39,7 @@ describe('useAccountsContent navigation', () => {
 
   it('opens the account detail while preserving the selected person', () => {
     const { result } = renderHook(() => useAccountsContent({ currentUser, accounts: [account] }));
-    act(() => result.current.handleOpenAccount(account));
-    expect(mocks.push).toHaveBeenCalledWith('/accounts/a1?user=u2');
+    expect(result.current.accountHref(account)).toBe('/accounts/a1?user=u2');
     expect(mocks.openModal).not.toHaveBeenCalled();
   });
 
@@ -50,7 +47,6 @@ describe('useAccountsContent navigation', () => {
     const { result } = renderHook(() =>
       useAccountsContent({ currentUser: { ...currentUser, role: 'member' }, accounts: [account] })
     );
-    act(() => result.current.handleOpenAccount(account));
-    expect(mocks.push).toHaveBeenCalledWith('/accounts/a1?user=u1');
+    expect(result.current.accountHref(account)).toBe('/accounts/a1?user=u1');
   });
 });

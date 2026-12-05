@@ -5,8 +5,6 @@ import { TrendingDown, TrendingUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { stitchInvestments } from '@/styles/home-design-foundation';
 
-import { cn } from '@/lib/utils';
-
 interface WealthHeaderProps {
   totalValue: number | null;
   trendAmount?: number | null;
@@ -39,14 +37,21 @@ export function WealthHeader({
   const t = useTranslations('Investments.PersonalTab');
 
   const hasReturn = totalValue != null && trendAmount != null && trendPercentage != null;
-  const isPositive = (trendAmount ?? 0) >= 0;
+  const isPositive = (trendAmount ?? 0) > 0;
+  const isFlat = trendAmount === 0;
   const TrendIcon = isPositive ? TrendingUp : TrendingDown;
 
   const totalFormatted =
     totalValue == null ? t('valuationUnavailable') : formatCurrencyLocale(totalValue, locale);
   const returnFormatted = formatCurrencyLocale(Math.abs(trendAmount ?? 0), locale);
-  const percentLabel = `${Math.abs(trendPercentage ?? 0).toFixed(2)}%`;
-  const returnWithPercent = `${isPositive ? '+' : '-'}${returnFormatted} (${percentLabel})`;
+  const percentLabel = new Intl.NumberFormat(locale, {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  }).format(Math.abs(trendPercentage ?? 0) / 100);
+  const returnWithPercent = t(
+    isFlat ? 'unchangedReturn' : isPositive ? 'gainReturn' : 'lossReturn',
+    { amount: returnFormatted, percent: percentLabel }
+  );
   const freshness = formatMarketFreshness(marketDataUpdatedAt, locale);
 
   return (
@@ -68,20 +73,11 @@ export function WealthHeader({
         <div className={stitchInvestments.heroReturnColumn}>
           <span className={stitchInvestments.heroEyebrow}>{t('totalReturn')}</span>
           <div className={stitchInvestments.heroReturnValueRow}>
-            {hasReturn ? (
-              <TrendIcon
-                className={cn('size-3.5 shrink-0', isPositive ? 'text-income' : 'text-expense')}
-                aria-hidden
-              />
+            {hasReturn && !isFlat ? (
+              <TrendIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             ) : null}
             <span
-              className={
-                !hasReturn
-                  ? 'text-muted-foreground'
-                  : isPositive
-                    ? stitchInvestments.heroReturnValue
-                    : stitchInvestments.heroReturnValueNegative
-              }
+              className={!hasReturn ? 'text-muted-foreground' : stitchInvestments.heroReturnValue}
             >
               {hasReturn ? returnWithPercent : t('valuationUnavailable')}
             </span>

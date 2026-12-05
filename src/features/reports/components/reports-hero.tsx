@@ -1,8 +1,6 @@
 'use client';
 
-import { TrendingDown, TrendingUp } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { cn } from '@/lib/utils';
+import { useLocale, useTranslations } from 'next-intl';
 import { stitchHome, stitchReports } from '@/styles/home-design-foundation';
 import { useFormatCurrency } from '@/features/reports/hooks/use-format-currency';
 import { SplitBar } from './split-bar';
@@ -28,9 +26,9 @@ export function ReportsHero({
 }: ReportsHeroProps) {
   const t = useTranslations('Reports.Hero');
   const { format: formatMoney } = useFormatCurrency();
-  const positive = netFlow >= 0;
+  const locale = useLocale();
   const pct = comparisonPercent ?? null;
-  const trendUp = pct !== null && pct >= 0;
+
   const flowTotal = income + expenses;
   const incomeShare = flowTotal > 0 ? (income / flowTotal) * 100 : 0;
 
@@ -40,15 +38,7 @@ export function ReportsHero({
         <h2 id="reports-hero-heading" className={stitchHome.scanSectionTitle}>
           {t('netFlow')}
         </h2>
-        <p
-          className={cn(
-            stitchReports.heroNetAmount,
-            positive ? stitchHome.amountIncome : stitchHome.amountExpense
-          )}
-        >
-          {positive ? '+' : ''}
-          {formatMoney(netFlow)}
-        </p>
+        <p className={stitchReports.heroNetAmount}>{formatMoney(netFlow)}</p>
         {flowTotal > 0 ? (
           <SplitBar
             leftPercent={incomeShare}
@@ -73,21 +63,14 @@ export function ReportsHero({
           </span>
         </p>
         {!omitComparison && pct !== null ? (
-          <p
-            className={cn(
-              stitchReports.trendRow,
-              trendUp ? stitchReports.trendPositive : stitchReports.trendNegative
-            )}
-          >
-            {trendUp ? (
-              <TrendingUp className="h-4 w-4 shrink-0" aria-hidden />
-            ) : (
-              <TrendingDown className="h-4 w-4 shrink-0" aria-hidden />
-            )}
-            <span>
-              {trendUp ? '+' : ''}
-              {pct.toFixed(0)}% {comparisonLabel ?? ''}
-            </span>
+          <p className={stitchReports.trendRow}>
+            {t(pct === 0 ? 'netUnchanged' : pct > 0 ? 'netIncrease' : 'netDecrease', {
+              percent: new Intl.NumberFormat(locale, {
+                style: 'percent',
+                maximumFractionDigits: 2,
+              }).format(Math.abs(pct) / 100),
+            })}{' '}
+            {comparisonLabel}
           </p>
         ) : null}
         {!omitComparison && pct === null ? (

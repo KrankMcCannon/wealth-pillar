@@ -1,5 +1,5 @@
 /**
- * AccountsList — Home-density rows grouped by account type.
+ * AccountsList — Home-density rows grouped by how the money is used.
  */
 
 'use client';
@@ -14,7 +14,7 @@ import {
   stitchSurface,
   stitchTransactions,
 } from '@/styles/home-design-foundation';
-import { groupAccountsByType } from '../utils/group-accounts-by-type';
+import { isSpendableAccount } from '@/lib/utils/account-classification';
 
 function AccountCardSkeletonRow() {
   return (
@@ -31,7 +31,7 @@ function AccountCardSkeletonRow() {
 interface AccountsListProps {
   accounts: Account[];
   accountBalances: Record<string, number>;
-  onAccountClick?: (account: Account) => void;
+  accountHref: (account: Account) => string;
   onAddAccount?: () => void;
   isLoading?: boolean;
 }
@@ -39,13 +39,12 @@ interface AccountsListProps {
 export const AccountsList = ({
   accounts,
   accountBalances,
-  onAccountClick,
+  accountHref,
   onAddAccount,
   isLoading = false,
 }: Readonly<AccountsListProps>) => {
   const t = useTranslations('Accounts.List');
   const tContent = useTranslations('Accounts.Content');
-  const tCard = useTranslations('Accounts.Card');
   const isInitialLoading = isLoading && (!accounts || accounts.length === 0);
 
   if (isInitialLoading) {
@@ -75,16 +74,27 @@ export const AccountsList = ({
     );
   }
 
-  const groups = groupAccountsByType(accounts);
+  const groups = [
+    { heading: 'dailyHeading', accounts: accounts.filter(isSpendableAccount) },
+    {
+      heading: 'reserveHeading',
+      accounts: accounts.filter((account) => !isSpendableAccount(account)),
+    },
+  ] as const;
 
   return (
     <div className="flex flex-col gap-4">
       {groups.map((group) => {
-        const headingId = `accounts-type-${group.type}`;
+        if (!group.accounts.length) return null;
+        const headingId = `accounts-${group.heading}`;
         return (
-          <section key={group.type} className="flex flex-col gap-1.5" aria-labelledby={headingId}>
+          <section
+            key={group.heading}
+            className="flex flex-col gap-1.5"
+            aria-labelledby={headingId}
+          >
             <h2 id={headingId} className={stitchTransactions.dayHeaderTitle}>
-              {tCard(`accountTypes.${group.type}`)}
+              {t(group.heading)}
             </h2>
             <ul className={stitchHome.plainList}>
               {group.accounts.map((account) => {
@@ -95,7 +105,7 @@ export const AccountsList = ({
                     <AccountCard
                       account={account}
                       accountBalance={accountBalance}
-                      onClick={onAccountClick ? () => onAccountClick(account) : undefined}
+                      href={accountHref(account)}
                     />
                   </li>
                 );

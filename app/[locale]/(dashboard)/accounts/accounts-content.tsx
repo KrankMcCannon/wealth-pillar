@@ -1,12 +1,14 @@
 'use client';
 
 /**
- * Accounts — Statement layout: spendable hero, rows grouped by account type.
+ * Accounts — Statement layout: spendable hero, rows grouped by purpose.
  */
 
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout';
+import { Link } from '@/i18n/routing';
+import { ChevronRight } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { parseHomeReturnTo } from '@/lib/navigation/return-to';
 import { usePageHeader } from '@/hooks/use-page-header';
@@ -30,7 +32,9 @@ export default function AccountsContent({
   groupUsers,
   pageData,
 }: AccountsContentProps) {
-  const accounts = useReferenceDataStore((state) => state.accounts);
+  const accounts = useReferenceDataStore((state) =>
+    state.accountsSource === pageData.accounts ? state.accounts : pageData.accounts
+  );
   const refreshAccounts = useReferenceDataStore((state) => state.refreshAccounts);
 
   useEffect(() => {
@@ -43,7 +47,7 @@ export default function AccountsContent({
     accountStats,
     sortedAccounts,
     filteredBalances,
-    handleOpenAccount,
+    accountHref,
     handleUserFilterChange,
     openModal,
   } = useAccountsContent({
@@ -57,7 +61,7 @@ export default function AccountsContent({
   const homeReturnTo = parseHomeReturnTo(useSearchParams());
   usePageHeader({
     title: t('headerTitle'),
-    backHref: homeReturnTo ?? '/home',
+    ...(homeReturnTo ? { backHref: homeReturnTo } : {}),
   });
 
   const negative = accountStats.spendableBalance < 0;
@@ -124,9 +128,15 @@ export default function AccountsContent({
       <AccountsList
         accounts={sortedAccounts}
         accountBalances={filteredBalances}
-        onAccountClick={handleOpenAccount}
+        accountHref={accountHref}
         onAddAccount={onAddAccount}
       />
+      <div>
+        <Link href="/investments" prefetch={false} className={stitchHome.viewAllLink}>
+          {t('investmentLink')}
+          <ChevronRight className="ms-1 size-4" aria-hidden />
+        </Link>
+      </div>
     </HomeDashboardMain>
   );
 }

@@ -17,6 +17,7 @@ interface AccountCardProps {
   accountBalance: number;
   /** Tap / invio sulla riga: apre il conto. */
   onClick?: (() => void) | undefined;
+  href?: string | undefined;
   className?: string | undefined;
   /**
    * `dashboard`: saldi positivi in tinta primary (home slider) così il verde non compete col totale.
@@ -40,6 +41,7 @@ export const AccountCard = memo(function AccountCard({
   account,
   accountBalance,
   onClick,
+  href,
   className,
   balancePresentation = 'default',
 }: Readonly<AccountCardProps>) {
@@ -56,10 +58,7 @@ export const AccountCard = memo(function AccountCard({
   };
   const liquidity = resolveAccountLiquidity(account);
   const liquidityLabel = t(`liquidity.${liquidity}`);
-  const subtitle =
-    balancePresentation === 'dashboard'
-      ? accountSubtitle(account, liquidityLabel, accountTypeLabels)
-      : liquidityLabel;
+  const subtitle = accountSubtitle(account, liquidityLabel, accountTypeLabels);
   const meta = isNegative ? `${subtitle} · ${t('debt')}` : subtitle;
 
   if (balancePresentation === 'dashboard') {
@@ -77,8 +76,12 @@ export const AccountCard = memo(function AccountCard({
         rightLayout="row"
         onClick={onClick}
         interactiveAriaLabel={
-          onClick !== undefined
-            ? t('ariaOpenAccount', { name: account.name, balance: primaryValue })
+          onClick !== undefined || href !== undefined
+            ? t('ariaOpenAccount', {
+                name: account.name,
+                purpose: subtitle,
+                balance: formatCurrency(accountBalance),
+              })
             : undefined
         }
         compact
@@ -90,12 +93,17 @@ export const AccountCard = memo(function AccountCard({
 
   return (
     <PlainListRow
+      href={href}
       title={account.name}
       meta={meta}
       onClick={onClick}
       ariaLabel={
-        onClick !== undefined
-          ? t('ariaOpenAccount', { name: account.name, balance: primaryValue })
+        onClick !== undefined || href !== undefined
+          ? t('ariaOpenAccount', {
+              name: account.name,
+              purpose: subtitle,
+              balance: formatCurrency(accountBalance),
+            })
           : undefined
       }
       testId={`account-card-${account.id}`}

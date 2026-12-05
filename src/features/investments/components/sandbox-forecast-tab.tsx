@@ -1,4 +1,5 @@
 'use client';
+import { ChartDataTable } from '@/components/ui/chart-data-table';
 import { useCurrency } from '@/providers/currency-provider';
 
 import { useState, useMemo, useCallback, useId } from 'react';
@@ -67,6 +68,7 @@ export function SandboxForecastTab() {
   const { format: formatMoney, toBase, toDisplay, currency } = useCurrency();
   const t = useTranslations('Investments.SandboxTab');
   const locale = useLocale();
+  const common = useTranslations('Common');
   const titleId = useId();
   const chartSummaryId = useId();
   const [amount, setAmount] = useState<number>(1000);
@@ -120,9 +122,9 @@ export function SandboxForecastTab() {
       className={stitchInvestments.chartCard}
     >
       <div className={stitchInvestments.chartCardHeader}>
-        <p id={titleId} className={stitchInvestments.chartCardTitle}>
+        <h2 id={titleId} className={stitchInvestments.chartCardTitle}>
           {t('title')}
-        </p>
+        </h2>
         <p className={stitchInvestments.chartCardDescription}>{t('description')}</p>
       </div>
       <div>
@@ -200,6 +202,7 @@ export function SandboxForecastTab() {
                   initialDimension={rechartsSandboxInitialDimension}
                 >
                   <AreaChart
+                    accessibilityLayer={false}
                     data={forecastData}
                     margin={{ top: 20, right: 10, left: 0, bottom: 0 }}
                   >
@@ -266,6 +269,14 @@ export function SandboxForecastTab() {
                   </AreaChart>
                 </ResponsiveContainer>
               </InvestmentChartContainer>
+              <ChartDataTable
+                caption={t('title')}
+                columns={[common('chartYear'), t('valueSeriesLabel')]}
+                rows={forecastData}
+                rowKey={(row) => row.year}
+                label={(row) => row.year}
+                value={(row) => formatMoney(row.amount, locale)}
+              />
             </>
           )}
         </div>

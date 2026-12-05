@@ -30,6 +30,7 @@ interface ReferenceDataState {
   ) => void;
   // Data
   accounts: Account[];
+  accountsSource: Account[] | null;
   categories: Category[];
   usedCategoryKeys: string[];
   budgets: Budget[];
@@ -69,6 +70,7 @@ interface ReferenceDataState {
 const initialState = {
   balanceState: emptyBalanceState(),
   accounts: [],
+  accountsSource: null,
   categories: [],
   usedCategoryKeys: [] as string[],
   budgets: [],
@@ -92,6 +94,7 @@ export const useReferenceDataStore = create<ReferenceDataState>()(
             return {
               balanceState,
               accounts: displayBalances(data.accounts, balanceState),
+              accountsSource: data.accounts,
               categories: data.categories,
               usedCategoryKeys: data.usedCategoryKeys ?? [],
               isInitialized: true,
@@ -152,7 +155,11 @@ export const useReferenceDataStore = create<ReferenceDataState>()(
         set(
           (state) => {
             const balanceState = seedBalances(state.balanceState, accounts);
-            return { balanceState, accounts: displayBalances(accounts, balanceState) };
+            return {
+              balanceState,
+              accounts: displayBalances(accounts, balanceState),
+              accountsSource: accounts,
+            };
           },
           false,
           'reference-data/refreshAccounts'

@@ -173,16 +173,8 @@ export function RecurringLedger(props: RecurringLedgerProps) {
           >
             {t('monthlyNet')}
           </p>
-          <p
-            className={cn(
-              'mt-1 font-display text-[32px] font-semibold tabular-nums leading-none tracking-[-0.03em]',
-              view.monthlyTotals.netMonthly >= 0
-                ? stitchHome.amountIncome
-                : stitchHome.amountExpense
-            )}
-          >
-            {view.monthlyTotals.netMonthly >= 0 ? '+' : '−'}
-            {money(Math.abs(view.monthlyTotals.netMonthly))}
+          <p className="mt-1 font-display text-[32px] font-semibold tabular-nums leading-none tracking-[-0.03em] text-foreground">
+            {money(view.monthlyTotals.netMonthly)}
           </p>
         </section>
       </StickyTotal>

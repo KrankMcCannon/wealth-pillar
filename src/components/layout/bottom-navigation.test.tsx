@@ -55,7 +55,10 @@ describe('BottomNavigation', () => {
     pendingRef.current = false;
     render(<BottomNavigation />);
 
-    expect(screen.getByRole('link', { name: 'budgets' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'budgets' })).toHaveAttribute(
+      'aria-current',
+      'location'
+    );
     expect(screen.getByRole('link', { name: 'home' })).not.toHaveAttribute('aria-current');
   });
 

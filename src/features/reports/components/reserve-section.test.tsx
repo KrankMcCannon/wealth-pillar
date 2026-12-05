@@ -35,7 +35,7 @@ describe('ReserveSection', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'title' })).toBeTruthy();
-    expect(screen.getByLabelText('+€60')).toBeTruthy();
+    expect(screen.getByText('netDeposited')).toHaveClass('text-foreground');
     expect(screen.getByText('€100 · €40')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'viewMovesAria 2' })).toHaveAttribute(
       'href',

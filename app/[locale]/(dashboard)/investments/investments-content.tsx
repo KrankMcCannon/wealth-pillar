@@ -75,6 +75,7 @@ export default function InvestmentsContent({
 
   usePageHeader({
     title: t('headerTitle'),
+    backHref: '/accounts',
   });
 
   return (

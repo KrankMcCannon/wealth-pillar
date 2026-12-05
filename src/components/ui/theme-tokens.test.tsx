@@ -13,7 +13,7 @@ describe('theme semantic tokens', () => {
     expect(input.className).toContain('bg-input');
     expect(input.className.replace(/selection:[^\s]+/g, '')).not.toMatch(/\btext-primary\b/);
     expect(input.className).not.toMatch(/\bdark:/);
-    expect(input.className).toContain('border-input');
+    expect(input.className).toContain('border-control');
   });
 
   it('renders Card title and description with semantic tokens', () => {
