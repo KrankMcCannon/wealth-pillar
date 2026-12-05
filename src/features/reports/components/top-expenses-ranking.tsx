@@ -123,17 +123,17 @@ export function TopExpensesRanking({
   const folded = roundMoney(foldedItems.reduce((sum, row) => sum + row.total, 0));
   const leftover = roundMoney(periodExpenses - items.reduce((sum, row) => sum + row.total, 0));
   const remainingTotal = roundMoney(folded + leftover);
-  const showEmpty = items.length === 0 || periodExpenses <= 0;
+  const showEmpty = periodExpenses <= 0;
   const showRemaining = !showEmpty && remainingTotal > 0;
   const remainingCount = expanded ? 0 : items.length - RANKING_VISIBLE;
   const remainingLabel =
-    remainingCount > 0
+    remainingCount > 0 && leftover <= 0
       ? t('remainingCategories', { count: remainingCount })
       : t('remainingSpending');
 
   if (showEmpty) {
     return (
-      <section aria-labelledby="reports-top-expenses-heading" className={stitchHome.scanSection}>
+      <section aria-labelledby="reports-top-expenses-heading" className={stitchHome.briefingPanel}>
         <h3 id="reports-top-expenses-heading" className={stitchHome.scanSectionTitle}>
           {t('title')}
         </h3>
@@ -143,7 +143,7 @@ export function TopExpensesRanking({
   }
 
   return (
-    <section aria-labelledby="reports-top-expenses-heading" className={stitchHome.scanSection}>
+    <section aria-labelledby="reports-top-expenses-heading" className={stitchHome.briefingPanel}>
       <h3 id="reports-top-expenses-heading" className={stitchHome.scanSectionTitle}>
         {t('title')}
       </h3>
@@ -164,7 +164,12 @@ export function TopExpensesRanking({
           );
           if (href) {
             return (
-              <Link key={row.id} href={href} className={stitchReports.rankingRowLink}>
+              <Link
+                key={row.id}
+                href={href}
+                prefetch={false}
+                className={stitchReports.rankingRowLink}
+              >
                 {body}
               </Link>
             );

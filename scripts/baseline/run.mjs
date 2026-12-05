@@ -24,6 +24,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const print = (line) => process.stdout.write(line + '\n');
 const { values } = parseArgs({
   options: {
+    'reports-only': { type: 'boolean' },
     rows: { type: 'string', default: '10000,100000,1000000' },
     samples: { type: 'string', default: '20' },
     concurrency: { type: 'string', default: '1,8' },
@@ -34,7 +35,7 @@ const { values } = parseArgs({
 });
 if (values.help) {
   print(
-    'Usage: node scripts/baseline/run.mjs --output <new.json> [--rows 10000,100000,1000000] [--samples 20] [--concurrency 1,8] [--pg-bin /path/to/bin]'
+    'Usage: node scripts/baseline/run.mjs --output <new.json> [--rows 10000,100000,1000000] [--samples 20] [--concurrency 1,8] [--pg-bin /path/to/bin] [--reports-only]'
   );
   process.exit(0);
 }
@@ -212,12 +213,17 @@ try {
   process.chdir(root);
   registerCjs({ tsconfig: join(root, 'tsconfig.json') });
   register({ tsconfig: join(root, 'tsconfig.json') });
-  const [{ TransactionsRepository }, { AccountsRepository }, { BudgetPeriodsRepository }] =
-    await Promise.all([
-      import('../../src/server/repositories/transactions.repository.ts'),
-      import('../../src/server/repositories/accounts.repository.ts'),
-      import('../../src/server/repositories/budget-periods.repository.ts'),
-    ]);
+  const [
+    { TransactionsRepository },
+    { AccountsRepository },
+    { BudgetPeriodsRepository },
+    { ReportContributionsRepository },
+  ] = await Promise.all([
+    import('../../src/server/repositories/transactions.repository.ts'),
+    import('../../src/server/repositories/accounts.repository.ts'),
+    import('../../src/server/repositories/budget-periods.repository.ts'),
+    import('../../src/server/repositories/report-contributions.repository.ts'),
+  ]);
   admin = client('postgres', 1);
   const [instance] = await admin.unsafe(
     "select current_database() as database, inet_server_addr()::text as address, current_setting('data_directory') as directory, current_setting('server_version_num') as version"
@@ -335,6 +341,18 @@ try {
       endDate: new Date('2026-11-18T12:00:00Z'),
     };
     const annual = { startDate: new Date('2024-11-19T12:00:00Z'), endDate: recent.endDate };
+    const monthlyWindows = [
+      { start: '2026-11-01', end: '2026-11-18' },
+      { start: '2026-10-01', end: '2026-10-18' },
+    ];
+    const annualWindows = [
+      { start: '2025-11-19', end: '2026-11-18' },
+      { start: '2024-11-19', end: '2025-11-18' },
+    ];
+    const memberScope = {
+      memberId: member,
+      exclusiveAccountIds: [account, syntheticUuid('account:0:8')],
+    };
     const workload = {
       ledger_household_first: (x) => TransactionsRepository.getByGroup(group, { limit: 30 }, x),
       ledger_member_first: (x) =>
@@ -348,6 +366,24 @@ try {
       report_month_union_aggregate: (x) =>
         TransactionsRepository.aggregateByGroup(group, recent, x),
       report_year_union_aggregate: (x) => TransactionsRepository.aggregateByGroup(group, annual, x),
+      r1_month_daily_union: (x) =>
+        ReportContributionsRepository.overviewQuery(
+          { groupId: group, start: '2026-10-01', end: '2026-11-18' },
+          x
+        ),
+      r1_year_daily_union: (x) =>
+        ReportContributionsRepository.overviewQuery(
+          { groupId: group, start: '2024-11-19', end: '2026-11-18' },
+          x
+        ),
+      r3_month_group: (x) =>
+        ReportContributionsRepository.overviewWindowsQuery(group, monthlyWindows, undefined, x),
+      r3_month_member: (x) =>
+        ReportContributionsRepository.overviewWindowsQuery(group, monthlyWindows, memberScope, x),
+      r3_year_group: (x) =>
+        ReportContributionsRepository.overviewWindowsQuery(group, annualWindows, undefined, x),
+      r3_year_member: (x) =>
+        ReportContributionsRepository.overviewWindowsQuery(group, annualWindows, memberScope, x),
       home_accounts_by_group: (x) => AccountsRepository.findByGroup(group, x),
       budget_active_member: (x) => BudgetPeriodsRepository.findActiveByUser(member, x),
       budget_history_member: (x) => BudgetPeriodsRepository.findByUser(member, x),
@@ -355,12 +391,13 @@ try {
     const results = [];
     for (const [name, run] of Object.entries(workload)) {
       if (interrupt) throw new Error('Benchmark interrupted');
+      if (values['reports-only'] && !/^(?:r1_|r3_)/.test(name)) continue;
       const queries = [];
       const recordingDb = drizzle(app, {
         logger: { logQuery: (query, params) => queries.push({ query, params }) },
       });
       const recorded = await run(recordingDb);
-      if (queries.length !== 1 || !/^select\s+/i.test(queries[0].query)) {
+      if (queries.length !== 1 || !/^\(*select\s+/i.test(queries[0].query)) {
         throw new Error('Expected one read-only repository statement: ' + name);
       }
       if (name.startsWith('ledger_') && recorded.data.length !== 30) {

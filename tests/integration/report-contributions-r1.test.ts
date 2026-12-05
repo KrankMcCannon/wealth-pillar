@@ -9,12 +9,19 @@ import {
   getReportContributionsPage,
   parseReportContributionRequest,
 } from '@/server/use-cases/pages/report-contributions-page.use-case';
+import { getReportsPageDataUseCase } from '@/server/use-cases/pages/reports-page.use-case';
 import { computeCategoryStats } from '@/server/use-cases/reports/report.logic';
 import { getReportsTransactionsUseCase } from '@/server/use-cases/reports/reports.use-cases';
 import { financialDateTime } from '@/lib/utils/financial-date';
 import { moneyToMinorUnits } from '@/lib/utils/exact-money';
 import type { User } from '@/lib/types';
 import { migrateDatabase } from '../../scripts/db/migrations.mjs';
+
+vi.mock('next/cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/cache')>()),
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+}));
 
 const client = createPostgresClient(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 const group = randomUUID();
@@ -157,5 +164,100 @@ it('rejects invalid dates, reversed spans and malformed cursors as missing views
     { ...request, member: 'not-an-identifier' },
   ]) {
     expect(parseReportContributionRequest(invalid)).toBeNull();
+  }
+});
+
+it('reconciles the scoped R3 projections and both independent windows with R1 detail', async () => {
+  for (const [actor, rankedCents, expenseCents, income] of [
+    [viewer(admin, 'admin'), 350, 357, 5.3],
+    [viewer(member, 'member'), 482, 482, 5.3],
+    [viewer(otherMember, 'member'), 0, 0, 1.25],
+  ] as const) {
+    const result = await getReportsPageDataUseCase(group, [admin, member, otherMember], actor, {
+      preset: 'custom',
+      customStart: request.startDate,
+      customEnd: request.endDate,
+      ...(actor.id === member ? { memberUserId: otherMember } : {}),
+    });
+    expect(result.section.expenses).toBe(expenseCents / 100);
+    expect(result.section.income).toBe(income);
+    expect(result.comparison?.expenseDelta).toBe(expenseCents / 100);
+    expect(result.comparison?.previousExpenses).toBe(0);
+    expect(result.comparison?.otherExpenseDelta).toBe((expenseCents - rankedCents) / 100);
+    if (rankedCents) {
+      const row = result.comparison!.drivers[0]!;
+      const drilldown = await getReportContributionsPage(actor, {
+        startDate: result.comparisonCurrentWindow!.start,
+        endDate: result.comparisonCurrentWindow!.end,
+        category: row.id,
+      });
+      expect(drilldown.total).toBe(row.current);
+      expect(row.current).toBe(rankedCents / 100);
+    }
+    expect(JSON.stringify(result)).not.toContain('Private transfer memo');
+    expect(result.comparisonWindow).toEqual({ start: '2026-03-28', end: '2026-03-28' });
+  }
+});
+
+it('links the previous and current driver amounts to different exact R1 totals', async () => {
+  const actor = viewer(admin, 'admin');
+  const result = await getReportsPageDataUseCase(group, [admin, member, otherMember], actor, {
+    preset: 'custom',
+    customStart: '2026-03-30',
+    customEnd: '2026-03-30',
+  });
+  const row = result.comparison!.drivers[0]!;
+  expect(row).toMatchObject({ id: category, previous: 3.5, current: 500, delta: 496.5 });
+  expect(result.comparison?.expenseDelta).toBe(496.43);
+  expect(result.comparison?.otherExpenseDelta).toBe(-0.07);
+
+  for (const [bounds, total] of [
+    [result.comparisonWindow!, row.previous],
+    [result.comparisonCurrentWindow!, row.current],
+  ] as const) {
+    const detail = await getReportContributionsPage(actor, {
+      startDate: bounds.start,
+      endDate: bounds.end,
+      category: row.id,
+    });
+    expect(detail.total).toBe(total);
+  }
+});
+
+it('includes the last day of the longer closed month in both the driver and its drill-down', async () => {
+  await client`
+    insert into transactions(description,amount,type,category,date,account_id,user_id,group_id)
+    values ('Month end January',91.25,'expense','r1_food','2026-01-31',${memberAccount},${member},${group}),
+           ('Month end February',34.57,'expense','r1_food','2026-02-28',${memberAccount},${member},${group})
+  `;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-03-02T12:00:00Z'));
+  try {
+    const actor = viewer(admin, 'admin');
+    for (const preset of ['last_month', 'custom'] as const) {
+      const result = await getReportsPageDataUseCase(group, [admin, member, otherMember], actor, {
+        preset,
+        customStart: '2026-02-01',
+        customEnd: '2026-02-28',
+      });
+      expect(result.comparisonMode).toBe('fullCalendar');
+      expect(result.comparisonCurrentWindow).toEqual({ start: '2026-02-01', end: '2026-02-28' });
+      expect(result.comparisonWindow).toEqual({ start: '2026-01-01', end: '2026-01-31' });
+      expect(result.comparison?.expenseDelta).toBe(-56.68);
+      expect(result.comparison?.drivers[0]).toMatchObject({
+        previous: 91.25,
+        current: 34.57,
+        delta: -56.68,
+      });
+      const detail = await getReportContributionsPage(actor, {
+        startDate: result.comparisonWindow!.start,
+        endDate: result.comparisonWindow!.end,
+        category,
+      });
+      expect(detail.total).toBe(91.25);
+      expect(detail.rows[0]?.date).toBe('2026-01-31');
+    }
+  } finally {
+    vi.useRealTimers();
   }
 });

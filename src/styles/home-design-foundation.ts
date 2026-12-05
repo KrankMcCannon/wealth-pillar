@@ -391,7 +391,7 @@ export const stitchReports = {
   /** No `-mx-4` bleed: negative margin can widen past the viewport, cause horizontal scroll on `body`, and break `fixed` header/bottom bar on iOS Safari. */
   stickyFilterBar:
     'sticky top-[var(--app-header-height)] z-30 mx-auto flex w-full max-w-5xl flex-col gap-2 border-b border-border/40 bg-background px-4 py-3',
-  chipRow: 'flex gap-1 overflow-x-auto pb-0.5 scrollbar-hide',
+  chipRow: 'flex min-w-0 flex-wrap gap-1 pb-0.5',
   sectionStack: 'flex flex-col gap-5 pt-0',
   incompleteNotice:
     'rounded-xl border border-warning/35 bg-warning/10 px-3 py-2 text-sm text-foreground',

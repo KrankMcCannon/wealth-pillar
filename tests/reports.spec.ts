@@ -6,7 +6,7 @@ test('shows the requested filter and pending feedback, then restores filters wit
   page,
 }) => {
   await page.goto('/it/reports?preset=yearly');
-  await expect(page.locator('#main-reports')).toBeVisible();
+  await expect(page.locator('#main-reports:visible')).toBeVisible();
   let releaseRequest!: () => void;
   const gate = new Promise<void>((resolve) => {
     releaseRequest = resolve;
@@ -20,13 +20,13 @@ test('shows the requested filter and pending feedback, then restores filters wit
     await monthly.click();
     await expect(monthly).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('Aggiornamento del rapporto…', { exact: true })).toBeVisible();
-    await expect(page.locator('#main-reports')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#main-reports:visible')).toHaveAttribute('aria-busy', 'true');
     await page.screenshot({ path: test.info().outputPath('reports-pending-mobile.png') });
   } finally {
     releaseRequest();
   }
   await expect(page).toHaveURL(/preset=monthly/);
-  await expect(page.locator('#main-reports')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('#main-reports:visible')).not.toHaveAttribute('aria-busy', 'true');
   await page.goBack();
   await expect(page.getByRole('button', { name: '12 mesi', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -41,6 +41,7 @@ test('offers last calendar year and opens empty dates in the current month', asy
   await page.getByRole('button', { name: 'Altro', exact: true }).click();
   await page.getByRole('button', { name: 'Anno scorso', exact: true }).click();
   await expect(page).toHaveURL(/preset=last_year/);
+  await expect(page.getByText(/Confronto tra periodi di calendario completi/)).toBeVisible();
   const previousYear = new Date().getFullYear() - 1;
   await expect(page.getByRole('status').filter({ hasText: `${previousYear}` })).toContainText(
     `${previousYear}`
@@ -62,7 +63,7 @@ test('shows custom dates and only fetches budget-period details after expansion'
       detailRequests++;
   });
   await page.goto('/it/reports?preset=custom&customStart=2026-10-10&customEnd=2026-10-12');
-  await expect(page.locator('#main-reports')).toBeVisible();
+  await expect(page.locator('#main-reports:visible')).toBeVisible();
   const timeFilters = page.getByRole('group', { name: 'Periodo del rapporto', exact: true });
   await expect(timeFilters.getByRole('button', { pressed: true })).toContainText('2026');
   await expect(page.getByRole('status').filter({ hasText: /10.*12.*2026/ })).toContainText(
@@ -70,7 +71,7 @@ test('shows custom dates and only fetches budget-period details after expansion'
   );
   expect(detailRequests).toBe(0);
   await page.screenshot({ path: test.info().outputPath('reports-custom-mobile.png') });
-  await page.locator('#main-reports summary').click();
+  await page.locator('#main-reports:visible summary').click();
   await expect.poll(() => detailRequests).toBe(1);
   await expect(
     page.getByText('Caricamento dei periodi budget…', { exact: true })
@@ -78,13 +79,30 @@ test('shows custom dates and only fetches budget-period details after expansion'
   await expect(
     page.getByText('Periodi non disponibili. Riprova.', { exact: true })
   ).not.toBeVisible();
-  await page.locator('#main-reports summary').click();
-  await expect(page.locator('#main-reports details')).not.toHaveAttribute('open');
+  await page.locator('#main-reports:visible summary').click();
+  await expect(page.locator('#main-reports:visible details')).not.toHaveAttribute('open');
 });
 
 test('keeps report bounds on category drill-down and return', async ({ page }) => {
-  await page.goto('/it/reports?preset=monthly');
-  await page.getByRole('link', { name: /E2E Food/ }).click();
+  await page.goto('/it/reports');
+  await expect(page.getByRole('button', { name: 'Questo mese', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(page.getByRole('heading', { name: 'Dove spendi di più' })).toBeVisible();
+  const changes = page.getByRole('region', { name: 'Cosa è cambiato' });
+  await expect(changes).toBeVisible();
+  await expect(page.getByText(/Confronto a pari giorni/)).toBeVisible();
+  for (const width of [390, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page
+    .getByRole('region', { name: 'Dove spendi di più' })
+    .getByRole('link', { name: /E2E Food/ })
+    .click();
   await expect(page).toHaveURL(/\/reports\/contributions\?/);
   await expect(page).toHaveURL(/category=[a-f0-9-]{36}/);
   await expect(page.getByText('Totale dei contributi', { exact: true })).toBeVisible();
@@ -94,4 +112,17 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
     'aria-pressed',
     'true'
   );
+  const driver = changes.getByRole('link', { name: /E2E Food: Ora/ });
+  // When the previous month is shorter, today's rows may deliberately be
+  // outside the matched range. A fixed custom day always includes the seed.
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
+  await page.goto(`/it/reports?preset=custom&customStart=${day}&customEnd=${day}`);
+  await driver.click();
+  await expect(page).toHaveURL(/\/reports\/contributions\?/);
+  const drilldown = new URL(page.url());
+  expect(drilldown.searchParams.get('startDate')).toBe(day);
+  expect(drilldown.searchParams.get('endDate')).toBe(day);
+  await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
+  await expect(page).toHaveURL(/preset=custom/);
+  await expect(changes).toBeVisible();
 });

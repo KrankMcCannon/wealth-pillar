@@ -418,6 +418,10 @@
     "home": "Torna alla home"
   },
   "ReportsContent": {
+    "comparisonFullCalendar": "Confronto tra periodi di calendario completi: {current} e {previous}",
+    "comparisonToDate": "Confronto a pari giorni: {current} e {previous}",
+    "comparisonPreviousRange": "Confronto con il periodo precedente: {current} e {previous}",
+    "comparisonLimited": "Il periodo precedente è più corto. I giorni senza corrispondenza restano nel riepilogo, ma non nella differenza.",
     "headerTitle": "Rapporti",
     "incompleteData": "Alcuni movimenti non rientrano nel calcolo. I totali possono essere parziali.",
     "insightsTitle": "Conti e periodi budget",
@@ -432,6 +436,16 @@
     "scopeLabel": "Persona del rapporto"
   },
   "Reports": {
+    "Changes": {
+      "netDelta": "Variazione del netto: {delta}",
+      "otherDelta": "Altre variazioni e rettifiche: {delta}",
+      "title": "Cosa è cambiato",
+      "expenseComparison": "Spese: {current} contro {previous}",
+      "expenseDelta": "Differenza: {delta}",
+      "previous": "Prima {amount}",
+      "current": "Ora {amount}",
+      "unchanged": "Nessuna variazione di spesa per categoria."
+    },
     "TimeFilter": {
       "ariaLabel": "Periodo del rapporto",
       "monthly": "Questo mese",
@@ -469,7 +483,7 @@
       "viewMovesAria": "Vedi i movimenti della riserva in questo intervallo, {count}"
     },
     "TopExpenses": {
-      "title": "Dove sono andate le uscite",
+      "title": "Dove spendi di più",
       "empty": "Nessuna uscita in questo periodo.",
       "percentOfExpenses": "{percent}%",
       "incomeOffset": "Riduce il budget",

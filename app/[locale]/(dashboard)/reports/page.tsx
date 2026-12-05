@@ -1,3 +1,5 @@
+import { navigation } from 'next/cache';
+import { unstable_rethrow as rethrowNextError } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { resolvePageContext } from '@/lib/auth/page-auth';
 import {
@@ -29,6 +31,8 @@ async function ReportsPageData({
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }>) {
+  // A speculative route request must not execute a financial projection.
+  await navigation();
   const [{ currentUser, groupUsers, groupId }, sp] = await Promise.all([
     resolvePageContext(params),
     searchParams,
@@ -41,6 +45,7 @@ async function ReportsPageData({
     try {
       return await getReportsPageDataUseCase(groupId, groupUserIds, currentUser, reportParams);
     } catch (err) {
+      rethrowNextError(err);
       const t = await getTranslations('Errors');
       throw new Error(t('loadFailedReports'), { cause: err });
     }

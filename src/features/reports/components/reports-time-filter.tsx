@@ -36,12 +36,8 @@ export function ReportsTimeFilter({
   const [draftStart, setDraftStart] = useState(customRange?.start ?? '');
   const [draftEnd, setDraftEnd] = useState(customRange?.end ?? '');
 
-  const presets: { id: ReportsTimePreset; labelKey: 'weekly' | 'monthly' | 'ytd' | 'yearly' }[] = [
-    { id: 'yearly', labelKey: 'yearly' },
-    { id: 'ytd', labelKey: 'ytd' },
-    { id: 'monthly', labelKey: 'monthly' },
-    { id: 'weekly', labelKey: 'weekly' },
-  ];
+  const presets = ['monthly', 'weekly'] as const;
+  const extendedPresets = ['last_month', 'ytd', 'yearly', 'last_year'] as const;
 
   const openCustom = () => {
     setDraftStart(customRange?.start ?? '');
@@ -59,7 +55,7 @@ export function ReportsTimeFilter({
     setCustomOpen(false);
   };
 
-  const extendedActive = value === 'custom' || value === 'last_year' || value === 'last_month';
+  const extendedActive = value !== 'monthly' && value !== 'weekly';
   const extendedLabel =
     value === 'custom' && isValidReportsRange(customRange)
       ? formatter.dateTimeRange(
@@ -67,7 +63,7 @@ export function ReportsTimeFilter({
           new Date(`${customRange.end}T12:00:00`),
           { day: 'numeric', month: 'short', year: 'numeric' }
         )
-      : value === 'last_year' || value === 'last_month'
+      : value !== 'custom' && extendedActive
         ? t(value)
         : t('custom');
 
@@ -75,13 +71,13 @@ export function ReportsTimeFilter({
     <>
       <div className={stitchReports.stickyFilterBar}>
         <FilterChipRow className={stitchReports.chipRow} aria-label={t('ariaLabel')} role="group">
-          {presets.map((p) => (
+          {presets.map((preset) => (
             <FilterChip
-              key={p.id}
-              label={t(p.labelKey)}
-              active={value === p.id}
+              key={preset}
+              label={t(preset)}
+              active={value === preset}
               disabled={!mounted}
-              onClick={() => onChange(p.id)}
+              onClick={() => onChange(preset)}
             />
           ))}
           <button
@@ -93,12 +89,12 @@ export function ReportsTimeFilter({
             onClick={() => openCustom()}
             className={cn(
               stitchTransactions.chipBase,
-              'inline-flex items-center gap-1',
+              'inline-flex min-w-0 max-w-full items-center gap-1',
               extendedActive ? stitchTransactions.chipActive : stitchTransactions.chipInactive
             )}
           >
             <CalendarRange className="h-3 w-3 shrink-0" aria-hidden />
-            {extendedLabel}
+            <span className="truncate">{extendedLabel}</span>
           </button>
         </FilterChipRow>
         {children}
@@ -112,7 +108,7 @@ export function ReportsTimeFilter({
       >
         <div className="flex flex-col gap-4 px-4 pb-6">
           <div className="flex flex-wrap gap-2" aria-label={t('quickRanges')}>
-            {(['last_month', 'last_year'] as const).map((preset) => (
+            {extendedPresets.map((preset) => (
               <Button
                 key={preset}
                 variant="outline"

@@ -1,4 +1,4 @@
-import { minorUnitsToPresentation } from '@/lib/utils/exact-money';
+import { minorUnitsToPresentation, moneyToMinorUnits } from '@/lib/utils/exact-money';
 import { ledgerRowCount, type LedgerEntry as Transaction } from '@/server/ledger/aggregate';
 import { financialDateKey } from '@/lib/utils/financial-date';
 import type { Account, Category } from '@/lib/types';
@@ -147,7 +147,7 @@ export interface ReportsTopExpenseRow {
   color: string;
 }
 
-export function computeCategoryStats(
+function computeCategoryStatsMinor(
   transactions: Transaction[],
   categories: Category[],
   window: DateWindow,
@@ -187,10 +187,120 @@ export function computeCategoryStats(
     if (contribution) addExpense(tx, contribution.cents);
   }
 
-  return Array.from(statsMap.values(), (row) => ({
+  return [...statsMap.values()].sort((a, b) =>
+    a.total === b.total ? a.id.localeCompare(b.id) : a.total > b.total ? -1 : 1
+  );
+}
+
+export function computeCategoryStats(...args: Parameters<typeof computeCategoryStatsMinor>) {
+  return computeCategoryStatsMinor(...args).map((row) => ({
     ...row,
     total: minorUnitsToPresentation(row.total),
-  })).sort((a, b) => b.total - a.total);
+  }));
+}
+
+export interface ReportSpendingDriver {
+  id: string;
+  key: string;
+  name: string;
+  current: number;
+  previous: number;
+  delta: number;
+}
+
+export interface ReportsComparison {
+  currentExpenses: number;
+  previousExpenses: number;
+  expenseDelta: number;
+  netDelta: number;
+  otherExpenseDelta: number;
+  drivers: ReportSpendingDriver[];
+}
+
+export function buildReportsComparison(
+  current: Transaction[],
+  previous: Transaction[],
+  accounts: Account[],
+  categories: Category[],
+  currentWindow: DateWindow,
+  previousWindow: DateWindow,
+  userId?: string,
+  currentPrepared = prepareReportsCalculations(current, accounts, [currentWindow])
+): ReportsComparison {
+  const priorPrepared = prepareReportsCalculations(previous, accounts, [previousWindow]);
+  const currentTotals = sumIncomeExpenseInWindow(
+    current,
+    currentWindow,
+    userId,
+    accounts,
+    currentPrepared
+  );
+  const previousTotals = sumIncomeExpenseInWindow(
+    previous,
+    previousWindow,
+    userId,
+    accounts,
+    priorPrepared
+  );
+  const expenseDelta =
+    moneyToMinorUnits(currentTotals.expenses) - moneyToMinorUnits(previousTotals.expenses);
+  const netDelta =
+    moneyToMinorUnits(currentTotals.income) -
+    moneyToMinorUnits(previousTotals.income) -
+    expenseDelta;
+  const before = computeCategoryStatsMinor(
+    previous,
+    categories,
+    previousWindow,
+    userId,
+    accounts,
+    priorPrepared
+  );
+  const after = computeCategoryStatsMinor(
+    current,
+    categories,
+    currentWindow,
+    userId,
+    accounts,
+    currentPrepared
+  );
+  const currentById = new Map(after.map((row) => [row.id, row]));
+  const previousById = new Map(before.map((row) => [row.id, row]));
+  const absolute = (value: bigint) => (value < BigInt(0) ? -value : value);
+  const drivers = [...new Set([...currentById.keys(), ...previousById.keys()])]
+    .map((id) => {
+      const now = currentById.get(id);
+      const then = previousById.get(id);
+      const currentTotal = now?.total ?? BigInt(0);
+      const previousTotal = then?.total ?? BigInt(0);
+      const { key, name } = (now ?? then)!;
+      return { id, key, name, currentTotal, previousTotal, delta: currentTotal - previousTotal };
+    })
+    .filter(({ delta }) => delta !== BigInt(0))
+    .sort((a, b) =>
+      absolute(a.delta) === absolute(b.delta)
+        ? a.id.localeCompare(b.id)
+        : absolute(a.delta) > absolute(b.delta)
+          ? -1
+          : 1
+    )
+    .slice(0, 3)
+    .map(({ currentTotal, previousTotal, delta, ...row }) => ({
+      ...row,
+      current: minorUnitsToPresentation(currentTotal),
+      previous: minorUnitsToPresentation(previousTotal),
+      delta: minorUnitsToPresentation(delta),
+    }));
+  return {
+    currentExpenses: currentTotals.expenses,
+    previousExpenses: previousTotals.expenses,
+    expenseDelta: minorUnitsToPresentation(expenseDelta),
+    netDelta: minorUnitsToPresentation(netDelta),
+    otherExpenseDelta: minorUnitsToPresentation(
+      expenseDelta - drivers.reduce((sum, row) => sum + moneyToMinorUnits(row.delta), BigInt(0))
+    ),
+    drivers,
+  };
 }
 
 export function computeUserFlows(
@@ -342,8 +452,7 @@ export function flowsToAccountTypeSummary(flows: UserAccountFlow[]): AccountType
 }
 
 export function netFlowDeltaPercent(currentNet: number, previousNet: number): number | null {
-  if (previousNet === 0 && currentNet === 0) return null;
-  if (previousNet === 0) return currentNet > 0 ? 100 : -100;
+  if (previousNet === 0) return null;
   return ((currentNet - previousNet) / Math.abs(previousNet)) * 100;
 }
 
@@ -399,7 +508,9 @@ export function buildReportsSectionViewModel(
   prepared?: PreparedReportsCalculations
 ): ReportsSectionViewModel {
   const totals = sumIncomeExpenseInWindow(transactions, window, userId, accounts, prepared);
-  const netFlow = totals.income - totals.expenses;
+  const netFlow = minorUnitsToPresentation(
+    moneyToMinorUnits(totals.income) - moneyToMinorUnits(totals.expenses)
+  );
 
   let comparisonPercent: number | null = null;
   if (comparisonWindow) {

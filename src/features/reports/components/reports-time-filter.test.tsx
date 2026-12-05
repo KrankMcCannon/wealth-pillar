@@ -36,6 +36,22 @@ vi.mock('@/components/ui/filters', () => ({
 }));
 
 describe('ReportsTimeFilter custom range', () => {
+  it('keeps longer presets in the visible More control without a horizontal scan', () => {
+    const onChange = vi.fn();
+    render(
+      <ReportsTimeFilter
+        value="monthly"
+        customRange={null}
+        onChange={onChange}
+        onCustomApply={vi.fn()}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'yearly' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'custom' }));
+    fireEvent.click(screen.getByRole('button', { name: 'yearly' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('yearly');
+  });
+
   it('disables missing, malformed and inverted dates, then applies a corrected same-day range once', () => {
     const onCustomApply = vi.fn();
     render(
