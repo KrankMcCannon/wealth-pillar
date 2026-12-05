@@ -177,7 +177,7 @@ export default function ReportsContent({
           pushTimeParams({ preset: 'custom', customStart: start, customEnd: end });
         }}
       >
-        <fieldset disabled={isPending} aria-label={t('scopeLabel')}>
+        <fieldset disabled={isPending} aria-label={t('scopeLabel')} className="min-w-0">
           <UserSelector
             hideTitle
             currentUser={currentUser}

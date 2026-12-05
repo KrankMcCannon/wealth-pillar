@@ -36,6 +36,8 @@ export interface TransactionFilterOptions {
   countTotal?: boolean;
   /** Reserve drill-through: classify both accounts in SQL before keyset pagination. */
   reserveViewerId?: string | null;
+  /** Derived from the authenticated viewer; not a public filter. */
+  memberViewerId?: string;
 }
 
 export type TransactionLedgerRow = Omit<typeof transactions.$inferSelect, 'created_at'> & {
@@ -57,7 +59,7 @@ function transactionConditions(id: string, scope?: TransactionScope) {
 // Same-group endpoint checks and destination/source ownership mirror
 // classifyMovement; integration tests compare both sides at real SQL level.
 function reserveContributionsPredicate(viewerId: string | null) {
-  return sql`${transactions.type} = 'transfer' and ${transactions.amount} <> 0 and exists (
+  return sql`${transactions.type} = 'transfer' and ${transactions.amount} <> 0 and ${transactions.member_transfer_recipient_id} is null and exists (
           select 1
           from accounts reserve_source
           inner join accounts reserve_destination
@@ -101,6 +103,7 @@ export class TransactionsRepository {
           user_id: transactions.user_id,
           account_id: transactions.account_id,
           to_account_id: transactions.to_account_id,
+          member_transfer_recipient_id: transactions.member_transfer_recipient_id,
           type: transactions.type,
           category: transactions.category,
           amount: sql<string>`sum(${transactions.amount})`,
@@ -129,6 +132,7 @@ export class TransactionsRepository {
           transactions.user_id,
           transactions.account_id,
           transactions.to_account_id,
+          transactions.member_transfer_recipient_id,
           transactions.type,
           transactions.category,
           ...(options.reserveViewerId !== undefined ? [sql`sign(${transactions.amount})`] : [])
@@ -237,8 +241,38 @@ export class TransactionsRepository {
         )!
       );
     }
-    if (options?.userId) {
-      filterConditions.push(eq(transactions.user_id, options.userId));
+    if (options?.memberViewerId) {
+      const viewer = options.memberViewerId;
+      const owns = (
+        accountId: typeof transactions.account_id | typeof transactions.to_account_id
+      ) =>
+        sql`exists (select 1 from accounts private_leg where private_leg.id = ${accountId}
+          and private_leg.group_id = ${transactions.group_id}
+          and ${viewer}::uuid = any(private_leg.user_ids))`;
+      const authored = sql`${transactions.user_id} = ${viewer}::uuid`;
+      const sent = sql`(${authored} and ${owns(transactions.account_id)})`;
+      const received = sql`(${transactions.member_transfer_recipient_id} = ${viewer}::uuid
+        and ${owns(transactions.to_account_id)})`;
+      filterConditions.push(sql`((${transactions.member_transfer_recipient_id} is null and ${authored}) or
+        (${transactions.member_transfer_recipient_id} is not null and (${sent} or ${received})))`);
+      // A member's account filter may not probe the other side of a transfer.
+      if (options.accountId)
+        filterConditions.push(sql`
+        (${transactions.member_transfer_recipient_id} is null or
+          (${sent} and ${transactions.account_id} = ${options.accountId}::uuid) or
+          (${received} and ${transactions.to_account_id} = ${options.accountId}::uuid))
+      `);
+    } else if (options?.userId) {
+      // The authorized group view may select either party; unscoped legacy
+      // callers retain the ordinary authored-rows contract.
+      filterConditions.push(
+        groupId && options.reserveViewerId === undefined
+          ? or(
+              eq(transactions.user_id, options.userId),
+              eq(transactions.member_transfer_recipient_id, options.userId)
+            )!
+          : eq(transactions.user_id, options.userId)
+      );
     }
     if (options?.searchQuery) {
       filterConditions.push(ilike(transactions.description, `%${options.searchQuery}%`));

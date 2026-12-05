@@ -107,6 +107,8 @@ export interface Transaction {
   frequency?: TransactionFrequencyType | null;
   recurring_series_id?: string | null; // Link to recurring series if this transaction is generated from one
   group_id?: string | null;
+  member_transfer_recipient_id?: string | null;
+  member_transfer_direction?: 'sent' | 'received';
   import_hash?: string | null;
   created_at: DateString;
   updated_at: DateString;

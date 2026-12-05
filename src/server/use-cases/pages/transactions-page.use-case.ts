@@ -151,6 +151,7 @@ async function fetchReserveTransactionsWindow(
     buildTransactionRepositoryOptions(ownerOnly ? filters : baseFilters, {
       ...(cursor ? { cursor } : {}),
       reserveViewerId: userId ?? null,
+      ...(ownerOnly && userId ? { memberViewerId: userId } : {}),
     })
   );
   const nextCursor = result.hasMore ? encodeNextCursor(result.data) : undefined;
@@ -163,7 +164,12 @@ async function fetchReserveTransactionsWindow(
 
 export function buildTransactionRepositoryOptions(
   filters: ResolvedTransactionFilters,
-  options?: { cursor?: string; limit?: number; reserveViewerId?: string | null | undefined }
+  options?: {
+    cursor?: string;
+    limit?: number;
+    reserveViewerId?: string | null | undefined;
+    memberViewerId?: string;
+  }
 ): TransactionFilterOptions {
   const decodedCursor = options?.cursor?.trim()
     ? decodeTransactionCursor(options.cursor.trim())
@@ -172,6 +178,7 @@ export function buildTransactionRepositoryOptions(
   return {
     limit: Math.min(100, Math.max(1, options?.limit ?? TRANSACTIONS_LIST_PAGE_SIZE)),
     countTotal: false,
+    ...(options?.memberViewerId ? { memberViewerId: options.memberViewerId } : {}),
     ...(decodedCursor
       ? {
           cursorAfter: {
@@ -254,7 +261,10 @@ async function getCachedTransactionsListData(
   } else {
     const transactionResult = await getTransactionsByGroupUseCase(
       groupId,
-      buildTransactionRepositoryOptions(filters)
+      buildTransactionRepositoryOptions(
+        filters,
+        userRole === 'member' ? { memberViewerId: userId } : undefined
+      )
     );
     rows = transactionResult.data;
     hasMore = transactionResult.hasMore;
@@ -292,6 +302,7 @@ export async function fetchTransactionsWindow(
     );
   }
   const repoOptions = buildTransactionRepositoryOptions(filters, {
+    ...(currentUser.role === 'member' ? { memberViewerId: currentUser.id } : {}),
     ...(query.cursor ? { cursor: query.cursor } : {}),
   });
   const result = await getTransactionsByGroupUseCase(groupId, repoOptions);

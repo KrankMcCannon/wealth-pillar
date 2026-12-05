@@ -95,6 +95,8 @@ export async function updateTransactionAction(
         return { data: null, error: 'Transazione non trovata' };
       }
       policy.assertGroup(existingTransaction.group_id);
+      if (existingTransaction.member_transfer_recipient_id)
+        return { data: null, error: 'Trasferimento confermato in sola lettura' };
 
       // Verify transaction has a user_id
       if (!existingTransaction.user_id) {
@@ -163,6 +165,8 @@ export async function getTransactionByIdAction(id: string): Promise<ServiceResul
       return { data: null, error: 'Transazione non trovata' };
     }
     policy.assertGroup(transaction.group_id);
+    if (transaction.member_transfer_recipient_id && !AccessScope.for(currentUser).isAdmin)
+      return { data: null, error: 'Transazione non trovata' };
 
     if (
       !AccessScope.for(currentUser).isAdmin &&
@@ -244,6 +248,8 @@ export async function deleteTransactionAction(
         return { data: null, error: 'Transazione non trovata' };
       }
       policy.assertGroup(existingTransaction.group_id);
+      if (existingTransaction.member_transfer_recipient_id)
+        return { data: null, error: 'Trasferimento confermato in sola lettura' };
 
       // Verify transaction has a user_id
       if (!existingTransaction.user_id) {

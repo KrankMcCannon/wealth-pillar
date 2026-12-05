@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, expect, it } from 'vitest';
 import { createPostgresClient } from '@/server/db/postgres-client';
-import { migrateDatabase } from '../../scripts/db/migrations.mjs';
+import { migrateDatabase, migrationFiles } from '../../scripts/db/migrations.mjs';
 import {
   assertCatalogEquivalent,
   expectedCatalog,
@@ -69,9 +69,15 @@ it('accepts verified indexes prepared after adoption and completes all migration
       // CREATE INDEX CONCURRENTLY cannot run inside this rollback-only fixture;
       // its resulting catalog is identical to CREATE INDEX.
       for (const index of indexes) await tx.unsafe(index.sql);
-      expect(await migrateDatabase(tx, 'migrate')).toEqual({ applied: 6, pending: 0 });
+      expect(await migrateDatabase(tx, 'migrate')).toEqual({
+        applied: migrationFiles().length,
+        pending: 0,
+      });
       await tx`set local search_path = pg_catalog`;
-      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 6, pending: 0 });
+      expect(await migrateDatabase(tx, 'verify')).toEqual({
+        applied: migrationFiles().length,
+        pending: 0,
+      });
       throw rollback;
     })
   ).rejects.toBe(rollback);
@@ -172,7 +178,7 @@ it('expands refresh state while old readers and writers continue to work', async
       await tx`insert into market_data_cache (symbol, data) values ('OLD', '[{"datetime":"2026-10-30","close":"10"}]')`;
       const [before] =
         await tx`select data, last_updated from market_data_cache where symbol='OLD'`;
-      expect(await migrateDatabase(tx)).toEqual({ applied: 6, pending: 0 });
+      expect(await migrateDatabase(tx)).toEqual({ applied: migrationFiles().length, pending: 0 });
       const [after] = await tx`select data, last_updated from market_data_cache where symbol='OLD'`;
       expect(after).toEqual(before);
       await tx`insert into market_data_cache (symbol, data) values ('ROLLBACK_APP', '[]')`;
@@ -234,7 +240,10 @@ it('rehearses an explicit one-owner mapping without removing another owner’s h
       await expect(tx.savepoint((sp) => migrateDatabase(sp))).rejects.toThrow(
         '10 period/category overlaps need an explicit mapping'
       );
-      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 4, pending: 2 });
+      expect(await migrateDatabase(tx, 'verify')).toEqual({
+        applied: 4,
+        pending: migrationFiles().length - 4,
+      });
 
       // Scope the rehearsal by stable owner/budget/period identifiers, never by display name.
       const ids = target.map(({ id }) => id);
@@ -254,8 +263,14 @@ it('rehearses an explicit one-owner mapping without removing another owner’s h
       expect(new Set((await reconcile()).map(({ id }) => id))).toEqual(new Set(ids));
       expect(await reconcile()).toHaveLength(0);
 
-      expect(await migrateDatabase(tx, 'migrate')).toEqual({ applied: 6, pending: 0 });
-      expect(await migrateDatabase(tx, 'verify')).toEqual({ applied: 6, pending: 0 });
+      expect(await migrateDatabase(tx, 'migrate')).toEqual({
+        applied: migrationFiles().length,
+        pending: 0,
+      });
+      expect(await migrateDatabase(tx, 'verify')).toEqual({
+        applied: migrationFiles().length,
+        pending: 0,
+      });
       const assignments = await tx`select period_id,budget_id from public.budget_period_categories
         where category_key=${overlappingCategory}`;
       expect(assignments).toHaveLength(11);

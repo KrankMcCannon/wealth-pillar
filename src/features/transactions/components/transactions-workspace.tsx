@@ -1,6 +1,8 @@
 'use client';
 
 import { Suspense } from 'react';
+import { Link } from '@/i18n/routing';
+import { stitchHome } from '@/styles/home-design-foundation';
 import { useTranslations } from 'next-intl';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { stitchPageTabs } from '@/styles/home-design-foundation';
@@ -11,6 +13,7 @@ import { RecurringLedgerFallback, RecurringLedgerWithSeries } from './recurring-
 import type { RecurringLedgerProps, TransactionsLedgerProps } from './transactions-workspace-props';
 
 export function TransactionsWorkspace({
+  showMemberTransfers = false,
   activeTab,
   onTabChange,
   currentUser,
@@ -21,6 +24,7 @@ export function TransactionsWorkspace({
   recurring,
   ledger,
 }: {
+  showMemberTransfers?: boolean;
   activeTab: string;
   onTabChange: (tab: string) => void;
   currentUser: User;
@@ -32,6 +36,7 @@ export function TransactionsWorkspace({
   recurring: Omit<RecurringLedgerProps, 'series'>;
 }) {
   const t = useTranslations('TransactionsContent');
+  const transfers = useTranslations('MemberTransfers');
 
   return (
     <Tabs value={activeTab} onValueChange={onTabChange} className="gap-0">
@@ -64,6 +69,13 @@ export function TransactionsWorkspace({
         </Suspense>
       </TabsContent>
       <TabsContent value="Transactions" className="mt-0">
+        {showMemberTransfers && (
+          <div className="mx-auto w-full max-w-5xl px-4">
+            <Link href="/transactions/people" prefetch={false} className={stitchHome.viewAllLink}>
+              {transfers('title')}
+            </Link>
+          </div>
+        )}
         <TransactionsLedger {...ledger} />
       </TabsContent>
     </Tabs>

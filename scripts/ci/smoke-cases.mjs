@@ -1,6 +1,10 @@
 /** @type {Array<[string, string]>} */
 // One contract for selecting the core browser flows and checking the report.
 export const smokeCases = [
+  [
+    'member-transfers.spec.ts',
+    'records an opted-in member transfer without publishing the private destination',
+  ],
   ['accessibility.spec.ts', 'keeps sign-in and sign-up accessible before authentication'],
   ['accessibility.spec.ts', 'opens Accounts from the keyboard and restores focus after editing'],
   ['accessibility.spec.ts', 'audits dashboard surfaces at phone, enlarged text and tablet widths'],

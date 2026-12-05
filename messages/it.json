@@ -979,6 +979,11 @@
       "retry": "Riprova a caricare"
     },
     "Table": {
+      "memberTransfer": {
+        "title": "Trasferimento tra membri",
+        "sent": "Inviato a un membro",
+        "received": "Ricevuto da un membro"
+      },
       "movementType": {
         "income": "Entrata",
         "expense": "Uscita",
@@ -1440,6 +1445,40 @@
     "sectionUnavailable": "Dati temporaneamente non disponibili.",
     "openSection": "Apri sezione",
     "scopeUnavailable": "Filtro persone temporaneamente non disponibile."
+  },
+  "MemberTransfers": {
+    "title": "Trasferimenti tra membri",
+    "send": "Registra un trasferimento",
+    "receive": "Ricevi trasferimenti",
+    "noBankTransfer": "Registra denaro già trasferito. Wealth Pillar aggiorna i saldi nell’app, ma non invia denaro dalla banca.",
+    "noRecipients": "Nessun membro ha abilitato la ricezione.",
+    "noOwnAccount": "Per inviare serve un conto quotidiano intestato solo a te.",
+    "recipient": "Destinatario",
+    "chooseRecipient": "Scegli un membro",
+    "source": "Conto di partenza",
+    "chooseSource": "Scegli il tuo conto",
+    "amount": "Importo in euro",
+    "invalid": "Scegli un conto e un destinatario e inserisci un importo positivo con al massimo due decimali.",
+    "review": "Rivedi trasferimento",
+    "confirmTitle": "Controlla i dati",
+    "summary": "{amount} da {senderAccount} a {recipient}.",
+    "confirm": "Conferma registrazione",
+    "back": "Modifica dati",
+    "recorded": "Trasferimento di {amount} registrato il {date}.",
+    "verify": "Controlla l’esito",
+    "verifyOrRetry": "Rivedi lo stesso trasferimento",
+    "retrySame": "Riprova lo stesso trasferimento",
+    "uncertain": "Esito non confermato. Controlla l’esito o reinserisci gli stessi dati per riprovare senza duplicare il movimento.",
+    "unavailable": "Operazione non disponibile. Il conto o il destinatario potrebbe non essere più abilitato.",
+    "registryUnavailable": "Non posso salvare l’identità dell’operazione in questo browser. L’invio è bloccato per evitare duplicati.",
+    "consent": "Scegli un tuo conto quotidiano per ricevere da altri membri del gruppo. Vedranno il tuo nome, non il conto o il suo saldo. Puoi revocare il consenso in ogni momento.",
+    "destination": "Conto di ricezione",
+    "chooseDestination": "Scegli il conto di ricezione",
+    "allow": "Abilita su questo conto",
+    "revoke": "Disabilita ricezione",
+    "receivingEnabled": "Ricezione abilitata.",
+    "receivingDisabled": "Ricezione disabilitata.",
+    "settingsUncertain": "Esito non confermato. Ricarica la pagina per verificare l’impostazione."
   },
   "BottomNav": {
     "ariaNav": "Navigazione principale",

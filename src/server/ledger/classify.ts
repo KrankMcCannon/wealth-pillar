@@ -118,6 +118,15 @@ export function classifyMovement(tx: Transaction, accountMap: Map<string, Accoun
 
   if (tx.type !== 'transfer') return empty;
 
+  // The opt-in command records the actor and recipient at commit. A later
+  // account rename, ownership change or reclassification must not rewrite them.
+  if (tx.member_transfer_recipient_id && tx.user_id) {
+    const legs: LedgerLeg[] = [];
+    pushLeg(legs, tx.user_id, amountCents);
+    pushLeg(legs, tx.member_transfer_recipient_id, -amountCents);
+    return { ...empty, kind: 'split_transfer', budgetLegs: legs, cashLegs: legs };
+  }
+
   if (!source || !dest) return empty;
 
   const sourceUserId = sourceActorUserId(tx, source);

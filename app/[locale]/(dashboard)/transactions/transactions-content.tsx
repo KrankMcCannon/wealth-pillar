@@ -11,6 +11,7 @@ import { TransactionsWorkspace } from '@/features/transactions/components/transa
 import { hasActiveFilters as hasActiveLedgerFilters } from '@/features/transactions/components/filters/filter-helpers';
 
 interface TransactionsContentProps {
+  showMemberTransfers?: boolean;
   currentUser: User;
   groupUsers: User[];
   pageDataPromise: Promise<TransactionsListData>;
@@ -18,6 +19,7 @@ interface TransactionsContentProps {
 }
 
 export default function TransactionsContent({
+  showMemberTransfers = false,
   currentUser,
   groupUsers,
   pageDataPromise,
@@ -85,6 +87,7 @@ export default function TransactionsContent({
 
   return (
     <TransactionsWorkspace
+      showMemberTransfers={showMemberTransfers}
       activeTab={activeTab}
       onTabChange={setActiveTab}
       currentUser={currentUser}

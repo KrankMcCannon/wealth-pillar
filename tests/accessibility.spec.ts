@@ -86,6 +86,7 @@ test('audits dashboard surfaces at phone, enlarged text and tablet widths', asyn
     '/home',
     '/transactions',
     '/transactions?tab=Recurrent',
+    '/transactions/people',
     '/accounts',
     `/accounts/${accountId}`,
     '/budgets',

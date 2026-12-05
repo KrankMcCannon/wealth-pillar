@@ -4,6 +4,7 @@
  * Keyset list window (30 rows); load-more via server action.
  */
 
+import { memberTransfersEnabled } from '@/server/use-cases/transactions/member-transfers';
 import { resolvePageContext } from '@/lib/auth/page-auth';
 import { getTransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
 import { isAdmin } from '@/lib/utils/permissions';
@@ -85,6 +86,7 @@ async function TransactionsPageData({
 
   return (
     <TransactionsContent
+      showMemberTransfers={memberTransfersEnabled()}
       currentUser={currentUser}
       groupUsers={groupUsers}
       pageDataPromise={pageDataPromise}

@@ -216,6 +216,7 @@ export const transactions = pgTable(
     group_id: uuid('group_id').notNull(),
     recurring_series_id: uuid('recurring_series_id'),
     frequency: varchar({ length: 20 }),
+    member_transfer_recipient_id: uuid('member_transfer_recipient_id'),
     import_hash: text('import_hash'),
   },
   (table) => [
