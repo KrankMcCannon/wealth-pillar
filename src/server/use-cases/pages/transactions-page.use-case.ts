@@ -1,3 +1,4 @@
+import { performanceStage, tracePerformance } from '@/server/db/performance-trace';
 import { withDatabaseOperation } from '@/server/db/telemetry';
 import { cacheLife, cacheTag } from 'next/cache';
 import { getTransactionsByGroupUseCase } from '../transactions/get-transactions.use-case';
@@ -215,8 +216,12 @@ export async function getTransactionsListData(
   query: TransactionsListQuery,
   currentUser: User
 ): Promise<TransactionsListData> {
-  const data = await withDatabaseOperation('transactions', () =>
-    getCachedTransactionsListData(groupId, query, currentUser.id, currentUser.role)
+  const data = await tracePerformance('recorded-ledger', () =>
+    withDatabaseOperation('transactions', () =>
+      performanceStage('ledger', () =>
+        getCachedTransactionsListData(groupId, query, currentUser.id, currentUser.role)
+      )
+    )
   );
   return scopeTransactionsListData(data, currentUser);
 }

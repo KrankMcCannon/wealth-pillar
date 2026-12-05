@@ -1,3 +1,4 @@
+import { performanceStage, startPerformanceStage } from '@/server/db/performance-trace';
 import { db } from '@/server/db/drizzle';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { schemaBundle } from '@/server/db/schema-bundle';
@@ -17,11 +18,30 @@ export async function financialTransaction<T>(
   const current = transactionContext.getStore();
   if (current) return work(current.executor);
   const afterCommit = new Map<string, () => void>();
-  const result = await db.transaction(
-    (tx) => transactionContext.run({ executor: tx, afterCommit }, () => work(tx)),
-    config
-  );
-  runCommittedEffects(afterCommit);
+  let endSettle: (() => void) | undefined;
+  const result = await performanceStage('tx.total', async () => {
+    try {
+      return await db.transaction(
+        (tx) =>
+          transactionContext.run({ executor: tx, afterCommit }, async () => {
+            try {
+              return await work(tx);
+            } finally {
+              endSettle = startPerformanceStage('tx.settle');
+            }
+          }),
+        config
+      );
+    } finally {
+      endSettle?.();
+    }
+  });
+  const endEffects = startPerformanceStage('tx.after-commit');
+  try {
+    runCommittedEffects(afterCommit);
+  } finally {
+    endEffects();
+  }
   return result;
 }
 

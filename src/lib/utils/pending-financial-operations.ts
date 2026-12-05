@@ -157,6 +157,11 @@ async function runOperation<T>(
   slot?: string
 ): Promise<ServiceResult<T> & { reusedOperation?: boolean }> {
   const key = await operationKey(scope, kind, payload);
+  const trace =
+    kind === 'createTransactionAction' &&
+    typeof window !== 'undefined' &&
+    performance.getEntriesByName('wp.perf.capture', 'mark').length > 0;
+  const started = trace ? performance.now() : 0;
   const pending = await registry<
     { record: Pending; reused: boolean } | { occupied: PendingFinancialSlot }
   >((store, done) => {
@@ -183,6 +188,14 @@ async function runOperation<T>(
       request.onsuccess = () => acquire(request.result as Pending | undefined);
     }
   });
+  if (trace) {
+    try {
+      performance.clearMeasures('wp.perf.registry-acquire');
+      performance.measure('wp.perf.registry-acquire', { start: started, end: performance.now() });
+    } catch {
+      // Timing cannot affect a pending operation or its recovery.
+    }
+  }
   if ('occupied' in pending) throw new PendingFinancialSlotOccupiedError(pending.occupied);
   onAcquire?.(pending.record.id, pending.reused);
   let result: ServiceResult<T>;

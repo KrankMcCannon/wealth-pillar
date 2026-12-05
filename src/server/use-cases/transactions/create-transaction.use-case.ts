@@ -1,3 +1,4 @@
+import { performanceStage } from '@/server/db/performance-trace';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { TransactionsRepository } from '@/server/repositories/transactions.repository';
 import type { CreateTransactionInput } from '@/server/use-cases/transactions/types';
@@ -48,14 +49,21 @@ export async function createTransactionUseCase(
   };
 
   const transaction = await financialTransaction(async (tx) => {
-    const created = await TransactionsRepository.create(insertData, tx);
+    const created = await performanceStage('tx.insert', () =>
+      TransactionsRepository.create(insertData, tx)
+    );
     if (!created) throw new Error('Failed to create transaction');
-    await applyTransactionBalanceAdjustments(created, 1, tx);
-    const { accountBalances, accountBalanceVersions } =
-      await TransactionsRepository.getAccountBalanceState(
-        [created.account_id, ...(created.to_account_id ? [created.to_account_id] : [])],
-        tx
-      );
+    await performanceStage('tx.balance-write', () =>
+      applyTransactionBalanceAdjustments(created, 1, tx)
+    );
+    const { accountBalances, accountBalanceVersions } = await performanceStage(
+      'tx.balance-read',
+      () =>
+        TransactionsRepository.getAccountBalanceState(
+          [created.account_id, ...(created.to_account_id ? [created.to_account_id] : [])],
+          tx
+        )
+    );
     return { ...created, accountBalances, accountBalanceVersions };
   });
 
