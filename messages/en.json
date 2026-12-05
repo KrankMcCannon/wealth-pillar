@@ -1028,6 +1028,8 @@
       "accountFallback": "account"
     },
     "FormModal": {
+      "usageChecking": "Checking category usage…",
+      "usageUnavailable": "Could not check category usage. Reopen this form to try deleting it again.",
       "validation": {
         "descriptionMin": "Description must contain at least 2 characters",
         "amountRequired": "Amount is required",
@@ -2472,6 +2474,7 @@
     "base": "Accounts are recorded in EUR. Free daily rates from Frankfurter.",
     "unavailable": "Exchange rate unavailable: amounts remain visible in EUR. Try again later.",
     "rate": "1 EUR = {rate} {currency} · rate dated {date} · Frankfurter",
+    "displayRateDate": "Indicative amounts · rate from {date}",
     "saveUnavailable": "The purchase-date exchange rate is unavailable. Your changes were not saved; try again later.",
     "investmentConflict": "This investment changed while you were editing it. Reopen it to see the latest values before trying again."
   },

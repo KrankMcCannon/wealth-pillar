@@ -36,6 +36,24 @@ describe('transaction page load failures', () => {
       hasMore: false,
     });
   });
+  it('starts the authorized ledger before the options catalog resolves', async () => {
+    const accounts = Promise.withResolvers<Awaited<ReturnType<typeof getAccountsByGroupDeduped>>>();
+    vi.mocked(getAccountsByGroupDeduped).mockReturnValueOnce(accounts.promise);
+    const member = { ...user, role: 'member' } satisfies User;
+    const pending = getTransactionsListData('g1', { user: 'someone-else' }, member);
+    try {
+      await vi.waitFor(() =>
+        expect(getTransactionsByGroupUseCase).toHaveBeenCalledWith(
+          'g1',
+          expect.objectContaining({ userId: 'u1', memberViewerId: 'u1', countTotal: false })
+        )
+      );
+    } finally {
+      accounts.resolve([]);
+    }
+    await expect(pending).resolves.toMatchObject({ transactions: [], accounts: [] });
+  });
+
   it('does not pretend missing account metadata is a successful empty response', async () => {
     vi.mocked(getAccountsByGroupDeduped).mockRejectedValueOnce(new Error('accounts unavailable'));
     await expect(getTransactionsListData('g1', {}, user)).rejects.toThrow('accounts unavailable');

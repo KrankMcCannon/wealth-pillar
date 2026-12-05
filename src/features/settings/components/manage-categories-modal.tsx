@@ -9,13 +9,9 @@ import { CategoryBadge } from '@/components/ui/category-badge';
 import { Badge } from '@/components/ui/badge';
 import { ModalWrapper, ModalBody, ModalSection } from '@/components/ui/modal-wrapper';
 import { useRequiredCurrentUser } from '@/hooks';
-import {
-  useCategories,
-  useUsedCategoryKeys,
-  useReferenceDataStore,
-} from '@/stores/reference-data-store';
+import { useCategories, useReferenceDataStore } from '@/stores/reference-data-store';
 import { useModalState } from '@/lib/navigation/url-state';
-import { getAllCategoriesAction } from '@/features/categories/actions/category-actions';
+import { getCategoryManagementAction } from '@/features/categories/actions/category-actions';
 import { ModalSearchInput } from '@/components/form/modal-fields/modal-search-input';
 import { isSystemCategory } from '@/features/categories/utils/category-helpers';
 
@@ -28,7 +24,7 @@ export function ManageCategoriesModal({ isOpen, onClose }: Readonly<ManageCatego
   const t = useTranslations('SettingsSections.Categories');
   const currentUser = useRequiredCurrentUser();
   const categories = useCategories();
-  const usedCategoryKeys = useUsedCategoryKeys();
+  const [usedCategoryKeys, setUsedCategoryKeys] = useState<string[]>([]);
   const { openModal } = useModalState();
   const scopeName = useId();
   const [query, setQuery] = useState('');
@@ -39,10 +35,11 @@ export function ManageCategoriesModal({ isOpen, onClose }: Readonly<ManageCatego
     const id = ++requestId.current;
     setLoadState('loading');
     try {
-      const result = await getAllCategoriesAction();
+      const result = await getCategoryManagementAction();
       if (id !== requestId.current) return;
       if (result.data) {
-        useReferenceDataStore.getState().refreshCategories(result.data);
+        useReferenceDataStore.getState().refreshCategories(result.data.categories);
+        setUsedCategoryKeys(result.data.usedCategoryKeys);
         setLoadState('ready');
       } else setLoadState('error');
     } catch {
@@ -75,7 +72,10 @@ export function ManageCategoriesModal({ isOpen, onClose }: Readonly<ManageCatego
     return { customCategories: custom, systemCategories: system };
   }, [categories, currentUser.group_id]);
 
-  const usedSet = useMemo(() => new Set(usedCategoryKeys), [usedCategoryKeys]);
+  const usedSet = useMemo(
+    () => new Set(loadState === 'ready' ? usedCategoryKeys : []),
+    [loadState, usedCategoryKeys]
+  );
   const normalizedQuery = query
     .normalize('NFD')
     .replaceAll(/[\u0300-\u036f]/g, '')

@@ -17,6 +17,8 @@ import { isValidColor, isSystemCategory } from '@/server/use-cases/categories/ca
 import type { Category } from '@/lib/types';
 import type { ServiceResult } from '@/lib/types/service-result';
 import { runDurableAction } from '@/lib/server-action/run-durable-action';
+import { performanceStage, tracePerformance } from '@/server/db/performance-trace';
+import { getUsedCategoryKeysByGroupUseCase } from '@/server/use-cases/transactions/get-transactions.use-case';
 
 async function getCategoryActionTranslator(locale?: string) {
   if (locale) {
@@ -84,6 +86,32 @@ export async function getAllCategoriesAction(): Promise<ServiceResult<Category[]
       data: null,
       error: error instanceof Error ? error.message : 'Failed to load categories',
     };
+  }
+}
+
+/** Read usage only on the category management surfaces; never accept a group from the caller. */
+export async function getCategoryManagementAction(): Promise<
+  ServiceResult<{
+    categories: Category[];
+    usedCategoryKeys: string[];
+  }>
+> {
+  try {
+    const groupId = (await getCurrentUser())?.group_id;
+    if (!groupId) return { data: null, error: 'CATEGORY_MANAGEMENT_UNAVAILABLE' };
+    const [categories, used] = await tracePerformance('category-management', () =>
+      Promise.all([
+        performanceStage('categories', () => getAvailableCategoriesUseCase(groupId)),
+        performanceStage('used-categories', () => getUsedCategoryKeysByGroupUseCase(groupId)),
+      ])
+    );
+    const customKeys = new Set(categories.filter((c) => c.group_id === groupId).map((c) => c.key));
+    return {
+      data: { categories, usedCategoryKeys: used.filter((key) => customKeys.has(key)) },
+      error: null,
+    };
+  } catch {
+    return { data: null, error: 'CATEGORY_MANAGEMENT_UNAVAILABLE' };
   }
 }
 

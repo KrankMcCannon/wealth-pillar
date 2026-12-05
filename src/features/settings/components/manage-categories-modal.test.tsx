@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ManageCategoriesModal } from './manage-categories-modal';
-import { getAllCategoriesAction } from '@/features/categories/actions/category-actions';
+import { getCategoryManagementAction } from '@/features/categories/actions/category-actions';
 import { useReferenceDataStore } from '@/stores/reference-data-store';
 import { SYSTEM_GROUP_ID } from '@/lib/constants';
 import type { Category } from '@/lib/types';
 const openModal = vi.fn();
 vi.mock('@/features/categories/actions/category-actions', () => ({
-  getAllCategoriesAction: vi.fn(),
+  getCategoryManagementAction: vi.fn(),
 }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/hooks/use-required-user', () => ({
@@ -45,10 +45,11 @@ const catalog = [
 beforeEach(() => {
   vi.clearAllMocks();
   useReferenceDataStore.getState().reset();
-  useReferenceDataStore
-    .getState()
-    .initialize({ accounts: [], categories: [], usedCategoryKeys: ['Gruppo 1'] });
-  vi.mocked(getAllCategoriesAction).mockResolvedValue({ data: catalog, error: null });
+  useReferenceDataStore.getState().initialize({ accounts: [], categories: [] });
+  vi.mocked(getCategoryManagementAction).mockResolvedValue({
+    data: { categories: catalog, usedCategoryKeys: ['Gruppo 1'] },
+    error: null,
+  });
 });
 describe('category management with real shared state', () => {
   it('loads and renders system and group categories from an initially empty store', async () => {
@@ -62,7 +63,7 @@ describe('category management with real shared state', () => {
     expect(useReferenceDataStore.getState().categories).toHaveLength(49);
   });
   it('shows a failed load and retries instead of claiming that there are no categories', async () => {
-    vi.mocked(getAllCategoriesAction).mockResolvedValueOnce({
+    vi.mocked(getCategoryManagementAction).mockResolvedValueOnce({
       data: null,
       error: 'Temporary database failure',
     });
@@ -74,8 +75,8 @@ describe('category management with real shared state', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it('keeps another group out of the catalog and reflects new group categories', async () => {
-    vi.mocked(getAllCategoriesAction).mockResolvedValueOnce({
-      data: [...catalog, category('Altro gruppo', 'g2')],
+    vi.mocked(getCategoryManagementAction).mockResolvedValueOnce({
+      data: { categories: [...catalog, category('Altro gruppo', 'g2')], usedCategoryKeys: [] },
       error: null,
     });
     render(<ManageCategoriesModal isOpen onClose={vi.fn()} />);
@@ -86,26 +87,32 @@ describe('category management with real shared state', () => {
   });
 
   it('keeps the visible catalog on a failed refresh and discards an obsolete response', async () => {
-    const first = Promise.withResolvers<Awaited<ReturnType<typeof getAllCategoriesAction>>>();
-    const second = Promise.withResolvers<Awaited<ReturnType<typeof getAllCategoriesAction>>>();
-    vi.mocked(getAllCategoriesAction)
+    const first = Promise.withResolvers<Awaited<ReturnType<typeof getCategoryManagementAction>>>();
+    const second = Promise.withResolvers<Awaited<ReturnType<typeof getCategoryManagementAction>>>();
+    vi.mocked(getCategoryManagementAction)
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
     const { rerender } = render(<ManageCategoriesModal isOpen onClose={vi.fn()} />);
-    await waitFor(() => expect(getAllCategoriesAction).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(getCategoryManagementAction).toHaveBeenCalledTimes(1));
     rerender(<ManageCategoriesModal isOpen={false} onClose={vi.fn()} />);
     rerender(<ManageCategoriesModal isOpen onClose={vi.fn()} />);
-    await waitFor(() => expect(getAllCategoriesAction).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getCategoryManagementAction).toHaveBeenCalledTimes(2));
     await act(async () => {
-      second.resolve({ data: [category('Nuova', 'g1')], error: null });
+      second.resolve({
+        data: { categories: [category('Nuova', 'g1')], usedCategoryKeys: [] },
+        error: null,
+      });
     });
     expect(await screen.findByText('Nuova')).toBeInTheDocument();
     await act(async () => {
-      first.resolve({ data: [category('Obsoleta', 'g1')], error: null });
+      first.resolve({
+        data: { categories: [category('Obsoleta', 'g1')], usedCategoryKeys: [] },
+        error: null,
+      });
     });
     expect(screen.queryByText('Obsoleta')).not.toBeInTheDocument();
 
-    vi.mocked(getAllCategoriesAction).mockResolvedValueOnce({ data: null, error: 'offline' });
+    vi.mocked(getCategoryManagementAction).mockResolvedValueOnce({ data: null, error: 'offline' });
     rerender(<ManageCategoriesModal isOpen={false} onClose={vi.fn()} />);
     rerender(<ManageCategoriesModal isOpen onClose={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('refreshError');

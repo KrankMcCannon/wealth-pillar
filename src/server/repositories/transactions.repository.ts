@@ -47,6 +47,12 @@ export type TransactionLedgerRow = Omit<typeof transactions.$inferSelect, 'creat
 export type InsertTransaction = typeof transactions.$inferInsert;
 export type UpdateTransaction = typeof transactions.$inferInsert;
 
+type AccountBalanceStateRow = { id: string; balance: string | null; version: string };
+
+function accountBalanceUpdate(accountId: string, deltaAmount: bigint) {
+  return sql`UPDATE accounts SET balance = balance + ${minorUnitsToMoney(deltaAmount)}::numeric, updated_at = clock_timestamp() WHERE id = ${accountId}::uuid`;
+}
+
 function transactionConditions(id: string, scope?: TransactionScope) {
   return and(
     eq(transactions.id, id),
@@ -581,13 +587,20 @@ export class TransactionsRepository {
       .filter((key): key is string => typeof key === 'string' && key.length > 0);
   }
 
-  /**
-   * Apply balance delta to an account
-   */
+  /** Apply a balance delta for callers that don't need a new receipt. */
   static async updateAccountBalance(accountId: string, deltaAmount: bigint, executor: DbExecutor) {
-    const dbConn = resolveDb(executor);
-    await dbConn.execute(
-      sql`UPDATE accounts SET balance = balance + ${minorUnitsToMoney(deltaAmount)}::numeric, updated_at = clock_timestamp() WHERE id = ${accountId}::uuid`
+    await resolveDb(executor).execute(accountBalanceUpdate(accountId, deltaAmount));
+  }
+
+  /** Return exactly the balance and revision written by this statement, including BEFORE triggers. */
+  static async updateAccountBalanceReturningState(
+    accountId: string,
+    deltaAmount: bigint,
+    executor: DbExecutor
+  ) {
+    const [row] = await resolveDb(executor).execute<AccountBalanceStateRow>(
+      sql`${accountBalanceUpdate(accountId, deltaAmount)} RETURNING id, balance, balance_version::text AS version`
     );
+    return row;
   }
 }

@@ -85,6 +85,20 @@ test.describe('settings modals (mobile)', () => {
   });
 });
 
+test('loads category usage on demand and keeps a used category protected', async ({ page }) => {
+  await page.goto('/it/settings');
+  await page.getByRole('button', { name: /Gestisci categorie/ }).click();
+  const catalog = page.getByRole('dialog', { name: 'Categorie', exact: true });
+  const used = catalog.getByRole('button', { name: /E2E Food/ });
+  await expect(used).toContainText('In uso');
+  await used.click();
+  const editor = page.getByRole('dialog', { name: 'Modifica categoria', exact: true });
+  await expect(editor).toBeVisible();
+  await expect(editor.getByText('Verifica dell’utilizzo della categoria…')).toBeHidden();
+  await expect(editor.getByText(/Non posso verificare/)).toHaveCount(0);
+  await expect(editor.getByTestId('category-form-delete')).toHaveCount(0);
+});
+
 test('opens notification import with the standard settings panel and no fixed category', async ({
   page,
 }, testInfo) => {

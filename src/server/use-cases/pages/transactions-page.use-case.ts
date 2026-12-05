@@ -244,46 +244,43 @@ async function getCachedTransactionsListData(
   const currentUser = { id: userId, role: userRole } as User;
   const filters = resolveTransactionsFilters(query, currentUser);
   const fetchBudgets = Boolean(query.budget?.trim());
-  const [categories, accounts, budgets] = await Promise.all([
+  // The keyset and its scope depend on filters, not on the option catalog.
+  const [categories, accounts, budgets, window] = await Promise.all([
     getAllCategoriesDeduped(groupId),
     getAccountsByGroupDeduped(groupId),
     fetchBudgets ? getBudgetsByGroupUseCase(groupId) : Promise.resolve([] as Budget[]),
+    readInitialTransactionsWindow(groupId, query.reserve, filters, userId, userRole),
   ]);
-
-  let rows: Transaction[];
-  let hasMore: boolean;
-  let nextCursor: string | undefined;
-  if (query.reserve) {
-    const transactionResult = await fetchReserveTransactionsWindow(
-      groupId,
-      filters,
-      undefined,
-      userRole === 'member'
-    );
-    rows = transactionResult.transactions;
-    hasMore = transactionResult.hasMore;
-    nextCursor = transactionResult.nextCursor;
-  } else {
-    const transactionResult = await getTransactionsByGroupUseCase(
-      groupId,
-      buildTransactionRepositoryOptions(
-        filters,
-        userRole === 'member' ? { memberViewerId: userId } : undefined
-      )
-    );
-    rows = transactionResult.data;
-    hasMore = transactionResult.hasMore;
-    nextCursor = hasMore ? encodeNextCursor(rows) : undefined;
-  }
-
   return {
-    transactions: rows,
-    hasMore,
-    ...(nextCursor ? { nextCursor } : {}),
+    ...window,
     appliedQuery: buildAppliedQuery(query, currentUser),
     categories,
     accounts,
     budgets,
+  };
+}
+
+async function readInitialTransactionsWindow(
+  groupId: string,
+  reserve: TransactionsListQuery['reserve'],
+  filters: ReturnType<typeof resolveTransactionsFilters>,
+  userId: string,
+  userRole: User['role']
+) {
+  if (reserve)
+    return fetchReserveTransactionsWindow(groupId, filters, undefined, userRole === 'member');
+  const result = await getTransactionsByGroupUseCase(
+    groupId,
+    buildTransactionRepositoryOptions(
+      filters,
+      userRole === 'member' ? { memberViewerId: userId } : undefined
+    )
+  );
+  const nextCursor = result.hasMore ? encodeNextCursor(result.data) : undefined;
+  return {
+    transactions: result.data,
+    hasMore: result.hasMore,
+    ...(nextCursor ? { nextCursor } : {}),
   };
 }
 

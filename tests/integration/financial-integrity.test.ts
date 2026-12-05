@@ -1061,13 +1061,15 @@ describe('balance recalculation coordinated with ledger mutations', () => {
     await seedRecalculationLedger();
     const updated = gate();
     const resume = gate();
-    const update = TransactionsRepository.updateAccountBalance.bind(TransactionsRepository);
+    const update =
+      TransactionsRepository.updateAccountBalanceReturningState.bind(TransactionsRepository);
     const writerSpy = vi
-      .spyOn(TransactionsRepository, 'updateAccountBalance')
+      .spyOn(TransactionsRepository, 'updateAccountBalanceReturningState')
       .mockImplementationOnce(async (...args) => {
-        await update(...args);
+        const state = await update(...args);
         updated.resolve();
         await resume.promise;
+        return state;
       });
     const mutation = createTransactionUseCase({
       description: 'Concurrent expense',

@@ -32,16 +32,11 @@ interface ReferenceDataState {
   accounts: Account[];
   accountsSource: Account[] | null;
   categories: Category[];
-  usedCategoryKeys: string[];
   budgets: Budget[];
   isInitialized: boolean;
 
   // Initialization
-  initialize: (data: {
-    accounts: Account[];
-    categories: Category[];
-    usedCategoryKeys?: string[];
-  }) => void;
+  initialize: (data: { accounts: Account[]; categories: Category[] }) => void;
   reset: () => void;
 
   // Account optimistic update actions
@@ -72,7 +67,6 @@ const initialState = {
   accounts: [],
   accountsSource: null,
   categories: [],
-  usedCategoryKeys: [] as string[],
   budgets: [],
   isInitialized: false,
 };
@@ -96,7 +90,6 @@ export const useReferenceDataStore = create<ReferenceDataState>()(
               accounts: displayBalances(data.accounts, balanceState),
               accountsSource: data.accounts,
               categories: data.categories,
-              usedCategoryKeys: data.usedCategoryKeys ?? [],
               isInitialized: true,
             };
           },
@@ -273,7 +266,6 @@ export const useCategories = () => useReferenceDataStore((state) => state.catego
 /**
  * Get category keys in use by transactions within the current group
  */
-export const useUsedCategoryKeys = () => useReferenceDataStore((state) => state.usedCategoryKeys);
 
 /**
  * Get budgets

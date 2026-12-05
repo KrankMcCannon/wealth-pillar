@@ -1,7 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { headers } from 'next/headers';
 
-const FLOWS = ['session', 'reference-data', 'recorded-ledger', 'transaction-create'] as const;
+const FLOWS = [
+  'session',
+  'reference-data',
+  'recorded-ledger',
+  'category-management',
+  'transaction-create',
+] as const;
 const STAGES = [
   'auth',
   'preferences',
