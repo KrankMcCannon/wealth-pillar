@@ -1,9 +1,15 @@
 [build]
-  command = "node --import tsx scripts/db/verify-deployment.ts && pnpm run build"
+  command = "node scripts/release/netlify-build.mjs"
   publish = ".next"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+[context.production]
+  # Netlify does not run the ignore command for Build Hooks. The build entrypoint
+  # verifies the dedicated hook and exact SHA before running the production preflight.
+  # Exit 1 preserves legacy Git and dashboard retry builds during bootstrap/rollback.
+  ignore = 'if [ "${WP_RELEASE_ORCHESTRATED:-}" = "true" ]; then exit 0; else exit 1; fi'
 
 # Functional previews run on short-lived GitHub runners, never against Supabase.
 [context.deploy-preview]
@@ -11,3 +17,10 @@
 
 [context.branch-deploy]
   ignore = "exit 0"
+
+[[headers]]
+  for = "/wealth-pillar-release.json"
+  [headers.values]
+    Cache-Control = "no-store, max-age=0, must-revalidate"
+    Netlify-CDN-Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow"

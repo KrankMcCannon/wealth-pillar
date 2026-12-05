@@ -7,6 +7,11 @@ on:
     branches: [master]
   merge_group:
   workflow_dispatch:
+    inputs:
+      browser_baseline:
+        description: 'Measure isolated browser route and navigation timings after smoke'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +53,7 @@ jobs:
           TYPES_HIT: ${{ steps.types_cache.outputs.cache-hit }}
       - run: pnpm exec eslint . --cache --cache-strategy content
       - run: pnpm typecheck
-      - run: node --test scripts/ci/*.test.mjs
+      - run: node --test scripts/ci/*.test.mjs scripts/release/*.test.mjs
       - run: python3 scripts/ai-harness/doctor.py
       - run: python3 scripts/ai-harness/test_check.py
       - run: node scripts/check-financial-dates.mjs
@@ -134,7 +139,7 @@ jobs:
   preview:
     name: Isolated application preview (Chromium, PostgreSQL 17)
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     services:
       postgres:
         image: postgres:17-alpine
@@ -196,6 +201,24 @@ jobs:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+
+      - name: Measure browser baseline on fresh synthetic fixtures
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.browser_baseline }}
+        run: pnpm baseline:browser
+        env:
+          DATABASE_URL: postgres://pool_user:smoke-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
+          E2E_DATABASE_ADMIN_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+      - name: Upload timings only
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.browser_baseline }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: r0-browser-baseline
+          path: output/playwright/baseline/**/browser-baseline.json
+          if-no-files-found: error
+          retention-days: 7
 
   quality:
     name: Quality
