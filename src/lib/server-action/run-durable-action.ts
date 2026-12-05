@@ -7,6 +7,7 @@ import {
 } from '@/server/use-cases/shared/financial-operation';
 import { actionErrorMessage } from './action-error';
 import { recordDatabaseEvent } from '@/server/db/telemetry';
+import { performanceStage, tracePerformance } from '@/server/db/performance-trace';
 
 class RejectedAction extends Error {
   constructor(readonly result: ServiceResult<unknown>) {
@@ -21,9 +22,20 @@ export async function runDurableAction<T>(
   operationId: string | undefined,
   execute: () => Promise<ServiceResult<T>>
 ): Promise<ServiceResult<T>> {
+  const run = () => invokeDurableAction(kind, payload, operationId, execute);
+  return kind === 'createTransactionAction'
+    ? tracePerformance('transaction-create', run, (result) => Boolean(result.error))
+    : run();
+}
+async function invokeDurableAction<T>(
+  kind: string,
+  payload: unknown,
+  operationId: string | undefined,
+  execute: () => Promise<ServiceResult<T>>
+): Promise<ServiceResult<T>> {
   if (process.env.DB_DURABLE_OPERATIONS === 'false') return execute();
   try {
-    const actor = await getCurrentUser();
+    const actor = await performanceStage('auth', getCurrentUser);
     if (!actor?.group_id)
       return { data: null, error: 'Non autenticato', errorCode: 'UNAUTHORIZED' };
     return await executeFinancialOperation({

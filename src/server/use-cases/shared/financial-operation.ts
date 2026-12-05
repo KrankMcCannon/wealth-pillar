@@ -1,3 +1,4 @@
+import { performanceStage } from '@/server/db/performance-trace';
 import { FinancialResourcePolicy } from '@/server/permissions/financial-resource-policy';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
@@ -62,16 +63,16 @@ export async function executeFinancialOperation<T>(options: {
   return withDatabaseOperation(kind, () =>
     financialTransaction(async (tx) => {
       // Coordinate multi-resource commands before their ledger/account locks.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`financial-commands:${actor.group_id}`}::text,0::bigint))`
+      await performanceStage('tx.group-lock', () =>
+        tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${`financial-commands:${actor.group_id}`}::text,0::bigint))`
+        )
       );
       // Serialize commands by actor without blocking FK KEY SHARE checks. This
       // also avoids shared-lock upgrades when a command changes its default account.
-      const [member] = await tx
-        .select()
-        .from(users)
-        .where(eq(users.id, actor.id))
-        .for('no key update');
+      const [member] = await performanceStage('tx.actor-lock', async () =>
+        tx.select().from(users).where(eq(users.id, actor.id)).for('no key update')
+      );
       if (!member || member.group_id !== actor.group_id || member.role !== actor.role)
         throw new Error('AUTHORIZATION_CHANGED');
       const key = and(
@@ -80,17 +81,19 @@ export async function executeFinancialOperation<T>(options: {
         eq(financialOperations.kind, kind),
         eq(financialOperations.operation_id, operationId)
       );
-      const [claimed] = await tx
-        .insert(financialOperations)
-        .values({
-          group_id: actor.group_id!,
-          actor_id: actor.id,
-          kind,
-          operation_id: operationId,
-          payload_hash: hash,
-        })
-        .onConflictDoNothing()
-        .returning({ operation_id: financialOperations.operation_id });
+      const [claimed] = await performanceStage('tx.claim', async () =>
+        tx
+          .insert(financialOperations)
+          .values({
+            group_id: actor.group_id!,
+            actor_id: actor.id,
+            kind,
+            operation_id: operationId,
+            payload_hash: hash,
+          })
+          .onConflictDoNothing()
+          .returning({ operation_id: financialOperations.operation_id })
+      );
       if (!claimed) {
         const [existing] = await tx.select().from(financialOperations).where(key);
         if (!existing || existing.payload_hash !== hash)
@@ -103,10 +106,12 @@ export async function executeFinancialOperation<T>(options: {
       const result = await options.execute();
       // Match the serialized Server Action boundary on the first response and replay.
       const authoritative = JSON.parse(JSON.stringify(result)) as T;
-      await tx
-        .update(financialOperations)
-        .set({ result: authoritative, committed_at: new Date() })
-        .where(key);
+      await performanceStage('tx.receipt', async () =>
+        tx
+          .update(financialOperations)
+          .set({ result: authoritative, committed_at: new Date() })
+          .where(key)
+      );
       return authoritative;
     })
   );

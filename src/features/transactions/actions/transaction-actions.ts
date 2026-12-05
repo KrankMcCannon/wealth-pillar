@@ -1,5 +1,7 @@
 'use server';
 
+import { performanceStage } from '@/server/db/performance-trace';
+
 import { runDurableAction } from '@/lib/server-action/run-durable-action';
 
 import { actionErrorMessage } from '@/lib/server-action/action-error';
@@ -50,7 +52,7 @@ export async function createTransactionAction(
       }
 
       const policy = new FinancialResourcePolicy(currentUser);
-      await policy.assertTransaction(parsed.data);
+      await performanceStage('tx.authorization', () => policy.assertTransaction(parsed.data));
       const data = await createTransactionUseCase({
         ...parsed.data,
         group_id: policy.groupId,

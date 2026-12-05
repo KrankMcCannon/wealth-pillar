@@ -165,6 +165,12 @@ test('captures an authenticated synthetic mobile navigation baseline', async ({
       ready: { selector: 'a[href^="/it/budgets/"]', textPattern: 'E2E Food Budget' },
     },
     {
+      label: 'accounts',
+      path: '/it/accounts',
+      viaMainNav: true,
+      ready: { selector: '#main-accounts', textPattern: 'E2E Account' },
+    },
+    {
       label: 'account-detail',
       path: `/it/accounts/${encodeURIComponent(fixture.accountId)}`,
       ready: { selector: '#main-account-detail', textPattern: 'E2E Seed' },
@@ -208,7 +214,7 @@ test('captures an authenticated synthetic mobile navigation baseline', async ({
   }
 
   const report = {
-    version: 1,
+    version: 2,
     environment: 'synthetic local PostgreSQL and Clerk development user',
     cache:
       'Fresh-context resets browser storage except seeded auth; Next.js and PostgreSQL caches are shared. Clerk request interception disables the browser HTTP cache.',
@@ -226,8 +232,8 @@ test('captures an authenticated synthetic mobile navigation baseline', async ({
         samples,
         contentMs: {
           p50: percentile(durations, 0.5),
-          p95: percentile(durations, 0.95),
-          p99: percentile(durations, 0.99),
+          min: Math.min(...durations),
+          max: Math.max(...durations),
         },
       };
     }),

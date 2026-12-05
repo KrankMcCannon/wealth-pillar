@@ -1,4 +1,5 @@
 import React, { Suspense } from 'react';
+import { performanceStage, tracePerformance } from '@/server/db/performance-trace';
 import { ClerkProvider } from '@clerk/nextjs';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale, getLocale } from 'next-intl/server';
@@ -104,7 +105,11 @@ async function ClerkRuntime({ children }: { children: React.ReactNode }) {
 }
 
 async function UserSessionGate({ children }: { children: React.ReactNode }) {
-  const currentUser = await getCurrentUser();
+  return tracePerformance('session', () => loadSession(children));
+}
+
+async function loadSession(children: React.ReactNode) {
+  const currentUser = await performanceStage('auth', getCurrentUser);
 
   if (!currentUser) {
     return children;
@@ -113,12 +118,12 @@ async function UserSessionGate({ children }: { children: React.ReactNode }) {
   // Session resources are independent. Members do not need a group roster
   // to render the shell or to select an authorized form owner.
   const [currencySnapshot, locale, groupUsers] = await Promise.all([
-    getUserPreferencesUseCase(currentUser.id).then(({ currency }) =>
-      getCurrencySnapshot(currency ?? 'EUR')
+    performanceStage('preferences', () => getUserPreferencesUseCase(currentUser.id)).then(
+      ({ currency }) => performanceStage('currency', () => getCurrencySnapshot(currency ?? 'EUR'))
     ),
     getLocale(),
     currentUser.group_id && isAdmin(currentUser)
-      ? withTimeout(getGroupUsers(), 1500, [currentUser])
+      ? performanceStage('members', () => withTimeout(getGroupUsers(), 1500, [currentUser]))
       : Promise.resolve([currentUser]),
   ]);
 
@@ -157,11 +162,20 @@ async function ReferenceDataGate({
   currentUser: User;
   children: React.ReactNode;
 }) {
-  const result = await Promise.all([
-    withDeadline(getAccountsByGroupDeduped(groupId)),
-    withDeadline(getAllCategoriesDeduped(currentUser.group_id ?? undefined)),
-    withTimeout(getUsedCategoryKeysByGroupUseCase(groupId), 1500, [] as string[]),
-  ]).catch(() => null);
+  const result = await tracePerformance(
+    'reference-data',
+    () =>
+      Promise.all([
+        performanceStage('accounts', () => withDeadline(getAccountsByGroupDeduped(groupId))),
+        performanceStage('categories', () =>
+          withDeadline(getAllCategoriesDeduped(currentUser.group_id ?? undefined))
+        ),
+        performanceStage('used-categories', () =>
+          withTimeout(getUsedCategoryKeysByGroupUseCase(groupId), 1500, [] as string[])
+        ),
+      ]).catch(() => null),
+    (result) => result === null
+  );
 
   if (!result) {
     return <ReferenceDataUnavailable>{children}</ReferenceDataUnavailable>;
