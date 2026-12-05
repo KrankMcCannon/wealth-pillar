@@ -204,7 +204,9 @@ jobs:
 
       - name: Measure browser baseline on fresh synthetic fixtures
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.browser_baseline }}
-        run: pnpm baseline:browser
+        run: |
+          node -e 'require("node:fs").rmSync(".next/cache/fetch-cache", { recursive: true, force: true })'
+          pnpm baseline:browser
         env:
           DATABASE_URL: postgres://pool_user:smoke-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e
           E2E_DATABASE_ADMIN_URL: postgres://postgres:${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/wealth_pillar_e2e

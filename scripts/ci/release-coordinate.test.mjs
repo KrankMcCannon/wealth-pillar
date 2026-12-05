@@ -170,13 +170,16 @@ test('an existing request can reach published state without sending a second hoo
 
 test('attempting to deploy a superseded commit does not trigger a hook', async () => {
   let reads = 0;
+  const cancelled = [];
   const { deps, events } = fixture({
+    cancelUndispatched: async (id) => cancelled.push(id),
     assertMaster: async () => {
       if (++reads === 2) throw new Error('superseded');
     },
   });
   await assert.rejects(coordinate(deps), /superseded/);
   assert.ok(!events.includes('post'));
+  assert.deepEqual(cancelled, [1]);
 });
 
 test('an explicit retry can dispatch once, but only after proof and master rechecks', async () => {

@@ -29,6 +29,16 @@ GitHub runner and isolated PostgreSQL 17.
   These metrics are controlled baseline evidence, not RUM, production latency
   or a promise of performance improvement. Compare the same seed, host and profile.
 
+### Browser reference
+
+Local production-mode Next.js build; Chromium with Pixel 5 emulation, loopback
+network, real Clerk development session and fresh synthetic PostgreSQL. Three
+observations per route/mode (13 combinations). Example medians for meaningful
+rendered content: Home 243 ms, Reports 262 ms and Movements 278 ms from a fresh
+browser context; hydrated links to Reports and Movements 94 ms and 111 ms.
+Small reference only: a p95/p99 of three samples is effectively the maximum,
+not an SLA or field measurement. No measured claim of a speed-up in R0.
+
 ## Production activation (separate from merging R0)
 
 1. Wait for successful **CI → Quality** for the R0 squash on protected `master`.
