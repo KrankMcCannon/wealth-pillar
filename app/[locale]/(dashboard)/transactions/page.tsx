@@ -110,7 +110,7 @@ async function TransactionsPageData({
           data={getRecurringLedgerData(
             groupId,
             admin ? (selectedUserId ? { selectedUserId } : {}) : { memberId: currentUser.id }
-          )}
+          ).catch(() => null)}
         />
       </Suspense>
     ),

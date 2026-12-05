@@ -119,14 +119,13 @@
       "languageFallback": "Italiano",
       "timezoneLabel": "Timezone",
       "timezoneFallback": "Rome (GMT+1)",
-      "darkModeLabel": "Dark Mode"
+      "darkModeLabel": "Dark Mode",
+      "savedPreferencesUnavailable": "We couldn’t load your saved currency, language and time zone.",
+      "retrySavedPreferences": "Try again",
+      "retryingSavedPreferences": "Loading your saved preferences…"
     },
     "Support": {
-      "title": "Support",
-      "helpCenterLabel": "Help Center",
-      "helpCenterHref": "https://support.example.com",
-      "legalLabel": "Legal",
-      "legalHref": "https://example.com/legal",
+      "title": "Session",
       "logoutLabel": "Logout",
       "signingOutLabel": "Signing out..."
     }
@@ -430,6 +429,11 @@
     "headerTitle": "Reports",
     "incompleteData": "Some transactions fall outside this calculation. Totals may be partial.",
     "insightsTitle": "Accounts and budget periods",
+    "accountDetailsTitle": "Account breakdown",
+    "dateComparisonEntry": "Compare spending by date",
+    "dateComparisonUnavailable": "No comparison is available for these dates.",
+    "budgetCyclesEntry": "Budget cycles",
+    "budgetCyclesDescription": "Lists cycles that overlap the report dates. Open a cycle for its full range; for closed cycles, compare budget envelopes with the previous cycle.",
     "insightsDescription": "Accounts and budget periods when you need a deeper view.",
     "updating": "Updating report…",
     "previousData": "Data still refers to {range}.",
@@ -511,7 +515,7 @@
     "TopExpenses": {
       "title": "Where you spend the most",
       "empty": "No expenses in this period.",
-      "percentOfExpenses": "{percent}%",
+      "percentOfExpenses": "{percent}% of spending",
       "incomeOffset": "Reduces the budget",
       "remainingCategories": "{count, plural, one {# more category} other {# more categories}}",
       "remainingSpending": "Remaining spending",
@@ -543,11 +547,17 @@
       "empty": "No budget periods in this range.",
       "badgeOnTrack": "On track",
       "badgeOverBudget": "Over budget",
-      "openPeriodAria": "Open period {name}, {status} {remaining}",
+      "openPeriodAria": "Open cycle {name}, {cycleState}, {status} {remaining}",
+      "active": "Active",
+      "closed": "Closed",
+      "provisional": "Provisional",
+      "provisionalHelp": "This cycle has not been recorded, so no detail is available.",
       "toggleUserPeriodsAria": "Show or hide periods for {name}"
     },
     "PeriodDetail": {
       "metricsTitle": "Period totals",
+      "remainingActive": "Current remaining amount",
+      "remainingRecalculated": "Recalculated remaining amount",
       "snapshotUpToDate": "Totals match the transactions.",
       "snapshotOutOfDate": "Transactions have changed. Update the totals.",
       "savedColumn": "Saved",
@@ -592,7 +602,7 @@
   "InvestmentsContent": {
     "headerTitle": "Investments",
     "mainLandmark": "Investments workspace",
-    "tabLoading": "Loading section…",
+    "tabLoading": "Loading simulator…",
     "newInvestment": "New Investment",
     "tabs": {
       "personal": "Portfolio",
@@ -782,6 +792,12 @@
     },
     "tabsAria": "Transactions and recurring series",
     "Ledger": {
+      "contextAria": "Transaction view",
+      "accountContext": "Transactions for account: {name}",
+      "peopleContext": "Showing: {name}",
+      "backToAccount": "Back to account",
+      "showAllAccounts": "Show all accounts",
+      "allPeople": "Whole group",
       "canSpend": "You can spend",
       "asOf": "As of {date}",
       "importTransactions": "Import transactions",
@@ -811,16 +827,22 @@
       "searchSeries": "Search recurring series",
       "seriesAccount": "Account",
       "allAccounts": "All accounts",
-      "scheduleForecast": "Scheduled payments, awaiting recording.",
+      "scheduleForecast": "Upcoming occurrences are scheduled, not yet recorded in Activity.",
       "undo": "Undo",
       "updateError": "We could not update the recurring series.",
-      "updateRetry": "Your series is still available. Try again from its menu.",
+      "updateRetry": "Retry the same action from the recurrence menu.",
+      "updateUnknown": "The update hasn’t been confirmed yet.",
+      "emptyFilteredTitle": "No recurring items match these filters",
+      "pausedNotice": "{description} is paused",
+      "resumedNotice": "{description} is active again",
+      "recurringLoading": "Loading recurring items…",
       "needsReview": "Needs review"
     },
     "empty": {
       "title": "No Transactions",
       "forUser": "No transactions for the selected user",
       "noTransactionsYet": "There are no transactions yet. Start by adding one.",
+      "forAccount": "There are no transactions in {name} yet.",
       "noFilterResults": "No transactions match your current filters."
     },
     "recurrentLoadError": "Could not load recurring transactions.",
@@ -946,6 +968,8 @@
       "searchPlaceholder": "Search transactions...",
       "clearSearchAria": "Clear search",
       "clearFilterAria": "Remove {label} filter",
+      "activeSummary": "Applied filters",
+      "clearWithinAccount": "Reset filters for this account",
       "clearAll": "Clear all filters",
       "clearAdvanced": "Reset advanced filters",
       "unavailable": {
@@ -1028,6 +1052,11 @@
       "accountFallback": "account"
     },
     "FormModal": {
+      "contextSummary": "For {person} · From {source}",
+      "contextPersonFallback": "the selected person",
+      "contextAccountFallback": "account not selected",
+      "contextDestination": "To {account}",
+      "contextDestinationMissing": "Choose a destination account that works with the source account.",
       "usageChecking": "Checking category usage…",
       "usageUnavailable": "Could not check category usage. Reopen this form to try deleting it again.",
       "validation": {
@@ -1443,6 +1472,7 @@
     "recentActivitySubtitle": "{count, plural, one {# transaction} other {# transactions}}",
     "recentActivityViewAll": "View transactions",
     "recentActivityEmpty": "No recent transactions.",
+    "addMovementContext": "You’re recording this transaction for {name}.",
     "addMovement": "Add transaction",
     "budgetEnds": "Until {date}",
     "sectionUnavailable": "Data is temporarily unavailable.",
@@ -1544,9 +1574,11 @@
         "recalculateErrorTitle": "Could not recalculate",
         "recalculateErrorDescription": "Failed to recalculate account"
       },
+      "investmentHeading": "Investment portfolio",
+      "investmentDescription": "View holdings and forecasts separately from your account balance.",
       "investmentLink": "Go to investments",
       "balanceCompositionLabel": "How the balance is made up",
-      "balanceCompositionDescription": "Spendable is the sum of spendable accounts. Reserves are the sum of accounts classified as reserve. The total includes both, including negative balances."
+      "balanceCompositionDescription": "The total balance includes spendable funds and reserves, not the value of the investment portfolio."
     },
     "List": {
       "dailyHeading": "Everyday accounts",
@@ -1696,6 +1728,7 @@
       "emptyEnvelopes": "No envelopes were saved in this cycle.",
       "unverifiedEnvelopes": "The envelope amounts cannot be verified from the saved data.",
       "comparePrevious": "Compare with the previous cycle",
+      "cycleComparisonBasis": "Uses the dates of the two budget cycles, not the range selected in Reports.",
       "manageCycle": "Manage cycle",
       "manageNote": "Date corrections can change the boundaries of neighboring cycles.",
       "correctHistory": "Correct history",
@@ -2093,6 +2126,10 @@
       "partialDay": "partial · full total",
       "overLabel": "Limit exceeded",
       "previousPeriod": "Closing period",
+      "inclusiveRange": "{start} – {end}, inclusive",
+      "activeSince": "Active cycle since {start}",
+      "noActiveCycle": "No active cycle",
+      "cycleRecordedInHistory": "Cycle closed and saved to history",
       "nextPeriod": "New start date",
       "dateChange": "{field}: {old} → {next}",
       "datesEffect": "Adjacent periods and their totals will be updated."
@@ -2192,6 +2229,13 @@
     }
   },
   "OnboardingModal": {
+    "welcome": {
+      "title": "Your group is ready",
+      "description": "Start by recording an expense. You can set a budget later.",
+      "record": "Record an expense",
+      "budgets": "Go to budgets",
+      "dismiss": "Not now"
+    },
     "steps": {
       "group": {
         "title": "Create your group",
@@ -2479,6 +2523,11 @@
     "investmentConflict": "This investment changed while you were editing it. Reopen it to see the latest values before trying again."
   },
   "FormStatus": {
+    "discardTitle": "Discard changes?",
+    "discardDescription": "Your changes haven’t been saved. If you leave, you’ll lose them.",
+    "discardConfirm": "Discard changes",
+    "continueEditing": "Keep editing",
+    "outcomeUnknown": "The previous request has no confirmed outcome yet. Verify it before sending again.",
     "pending": "The request is still awaiting confirmation. Your entries are preserved and another submission is blocked until the outcome arrives.",
     "recoveringTitle": "Checking operation",
     "recovering": "Checking the previous attempt before sending again.",

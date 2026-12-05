@@ -21,8 +21,10 @@ vi.mock('@clerk/nextjs', () => ({
   useClerk: () => ({ signOut: vi.fn() }),
 }));
 
+const refresh = vi.fn();
+
 vi.mock('@/i18n/routing', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh }),
 }));
 
 const openModal = vi.fn();
@@ -114,5 +116,28 @@ describe('SettingsContent', () => {
     expect(openModal).toHaveBeenCalledWith('settings:categories');
 
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-settings');
+  });
+
+  it('does not present guessed values and allows retry while unrelated settings remain usable', () => {
+    const { rerender } = render(
+      <SettingsContent currentUser={currentUser as never} initialPreferences={null} />
+    );
+    expect(screen.getByText('savedPreferencesUnavailable')).toHaveAttribute('role', 'status');
+    expect(
+      screen.queryByRole('button', { name: /currencyLabel|languageLabel|timezoneLabel/ })
+    ).toBeNull();
+    expect(screen.queryByText('Euro')).not.toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'darkModeLabel', checked: true })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'retrySavedPreferences' }));
+    expect(refresh).toHaveBeenCalledOnce();
+
+    rerender(
+      <SettingsContent
+        currentUser={currentUser as never}
+        initialPreferences={{ ...preferences, timezone: 'Europe/London' }}
+      />
+    );
+    expect(screen.queryByText('savedPreferencesUnavailable')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /timezoneLabel.*Europe\/London/ })).toBeEnabled();
   });
 });

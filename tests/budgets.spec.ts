@@ -8,6 +8,9 @@ test('shows cycle context, exposes its action and links to scoped history', asyn
   await page.getByRole('button', { name: 'Nuovo ciclo', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('E2E User');
   await expect(page.getByRole('dialog')).toContainText('Nuovo inizio');
+  await expect(page.getByRole('dialog')).toContainText('Non avviene alcun rinnovo automatico.');
+  await expect(page.getByRole('dialog')).toContainText('Ciclo chiuso nello storico');
+  await expect(page.getByRole('dialog')).toContainText('date incluse');
   await page.getByRole('button', { name: 'Annulla', exact: true }).click();
   await page.getByRole('link', { name: 'Storico', exact: true }).click();
   await expect(page).toHaveURL(/budgets\/history\?user=/);

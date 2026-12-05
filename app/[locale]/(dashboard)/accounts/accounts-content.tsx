@@ -8,7 +8,8 @@ import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout';
 import { Link } from '@/i18n/routing';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, TrendingUp } from 'lucide-react';
+import { accountsInvestmentsHref } from '@/features/accounts/utils/accounts-return';
 import { useSearchParams } from 'next/navigation';
 import { parseHomeReturnTo } from '@/lib/navigation/return-to';
 import { usePageHeader } from '@/hooks/use-page-header';
@@ -116,12 +117,7 @@ export default function AccountsContent({
               </Amount>
             </dd>
           </dl>
-          <details className="mt-1 text-sm text-muted-foreground">
-            <summary className="min-h-11 cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-ring">
-              {t('balanceCompositionLabel')}
-            </summary>
-            <p>{t('balanceCompositionDescription')}</p>
-          </details>
+          <p className="mt-2 text-sm text-muted-foreground">{t('balanceCompositionDescription')}</p>
         </header>
       ) : null}
 
@@ -131,12 +127,21 @@ export default function AccountsContent({
         accountHref={accountHref}
         onAddAccount={onAddAccount}
       />
-      <div>
-        <Link href="/investments" prefetch={false} className={stitchHome.viewAllLink}>
+      <section aria-labelledby="accounts-investments-heading" className={stitchHome.scanSection}>
+        <h2 id="accounts-investments-heading" className={stitchHome.scanSectionTitle}>
+          {t('investmentHeading')}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t('investmentDescription')}</p>
+        <Link
+          href={accountsInvestmentsHref(showUserPicker ? selectedUserId : undefined, homeReturnTo)}
+          prefetch={false}
+          className={cn(stitchHome.viewAllLink, 'min-h-11 gap-2 self-start')}
+        >
+          <TrendingUp className="size-4" aria-hidden />
           {t('investmentLink')}
-          <ChevronRight className="ms-1 size-4" aria-hidden />
+          <ChevronRight className="size-4" aria-hidden />
         </Link>
-      </div>
+      </section>
     </HomeDashboardMain>
   );
 }

@@ -94,16 +94,19 @@ export function CurrencyPreferenceModal() {
   const { currencyOptions } = usePreferenceOptions();
   const { preferences } = useSettingsModalsContext();
   const { isSaving, onSave } = usePreferenceModalSave('currency');
+
+  if (!preferences) return null;
+
   return (
     <SelectionModal
       isOpen={modal === 'settings:currency'}
       onClose={closeModal}
       title={t('currencyModalTitle')}
-      value={preferences?.currency ?? 'EUR'}
+      value={preferences.currency}
       options={currencyOptions}
       isSaving={isSaving}
       onSave={(value) =>
-        onSave(value, preferences?.currency ?? 'EUR', t('currencyModalTitle'), currencyOptions)
+        onSave(value, preferences.currency, t('currencyModalTitle'), currencyOptions)
       }
     />
   );

@@ -6,6 +6,8 @@ import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { usePathname, useRouter } from '@/i18n/routing';
 import { HomeDashboardMain, PageFab } from '@/components/layout';
+import { SimulatorLoading } from '@/features/investments/components/simulator-loading';
+import { parseAccountsReturnTo } from '@/features/accounts/utils/accounts-return';
 import { usePageHeader } from '@/hooks/use-page-header';
 import UserSelector from '@/components/shared/user-selector';
 import { PageTabsSticky } from '@/components/shared/page-tabs';
@@ -20,7 +22,7 @@ const SandboxForecastTab = dynamic(
     import('@/features/investments/components/sandbox-forecast-tab').then(
       (m) => m.SandboxForecastTab
     ),
-  { ssr: false }
+  { ssr: false, loading: SimulatorLoading }
 );
 
 interface InvestmentsContentProps {
@@ -75,7 +77,7 @@ export default function InvestmentsContent({
 
   usePageHeader({
     title: t('headerTitle'),
-    backHref: '/accounts',
+    backHref: parseAccountsReturnTo(searchParams) ?? '/accounts',
   });
 
   return (
@@ -102,7 +104,7 @@ export default function InvestmentsContent({
       <HomeDashboardMain id="main-investments">
         {activeTab === 'sandbox' ? (
           <div className={stitchInvestments.mainStack}>
-            <Suspense fallback={null}>
+            <Suspense fallback={<SimulatorLoading />}>
               <SandboxForecastTab />
             </Suspense>
           </div>

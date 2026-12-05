@@ -16,7 +16,7 @@ export interface SettingsRowProps {
   divider?: boolean | undefined;
   trailing?: ReactNode | undefined;
   className?: string | undefined;
-  pressed?: boolean | undefined;
+  switchChecked?: boolean | undefined;
   /** Skip the circular icon well (category badges already have their own shape). */
   bareIcon?: boolean | undefined;
 }
@@ -31,7 +31,7 @@ export function SettingsRow({
   divider = true,
   trailing,
   className,
-  pressed,
+  switchChecked,
   bareIcon = false,
 }: Readonly<SettingsRowProps>) {
   const mounted = useMounted();
@@ -78,7 +78,7 @@ export function SettingsRow({
         // A server-rendered button cannot handle its action before hydration.
         disabled={!mounted}
         {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
-        {...(pressed !== undefined ? { 'aria-pressed': pressed } : {})}
+        {...(switchChecked !== undefined ? { role: 'switch', 'aria-checked': switchChecked } : {})}
       >
         {content}
       </button>

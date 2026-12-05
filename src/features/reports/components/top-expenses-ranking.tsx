@@ -8,7 +8,6 @@ import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 import { roundMoney } from '@/lib/utils/money';
 import { stitchHome, stitchReports } from '@/styles/home-design-foundation';
-import { getBudgetProgressbarProps } from '@/features/budgets/components/budget-progress-bar';
 import { useFormatCurrency } from '@/features/reports/hooks/use-format-currency';
 import type { ReportsTopExpenseRow } from '@/server/use-cases/reports/report.logic';
 
@@ -43,17 +42,13 @@ function RankingRowBody({
 }) {
   const isCredit = row.total < 0;
   const pct = spendSharePercent(Math.abs(row.total), periodExpenses);
-  const barLabel = percentLabel ? `${row.name}, ${percentLabel}` : row.name;
 
   return (
     <>
       <div className={stitchReports.rankingRowHeader}>
         <span className="flex min-w-0 items-center gap-2">
           <span
-            className={cn(
-              'size-2.5 shrink-0 rounded-full',
-              row.key === 'remaining' ? 'bg-muted-foreground' : 'bg-primary'
-            )}
+            className="size-2.5 shrink-0 rounded-full bg-muted-foreground"
             style={
               row.key !== 'remaining' && row.color ? { backgroundColor: row.color } : undefined
             }
@@ -87,12 +82,9 @@ function RankingRowBody({
         <p className={stitchReports.rankingMeta}>{percentLabel}</p>
       ) : (
         <>
-          <div
-            className={cn(stitchReports.progressTrack, 'h-2')}
-            {...getBudgetProgressbarProps({ percent: pct, label: barLabel })}
-          >
+          <div className={cn(stitchReports.progressTrack, 'h-2')} aria-hidden="true">
             <div
-              className={cn('h-full min-h-2 rounded-full', stitchReports.progressFillPrimary)}
+              className="h-full min-h-2 rounded-full bg-muted-foreground"
               style={{ width: `${Math.min(100, pct)}%` }}
             />
           </div>

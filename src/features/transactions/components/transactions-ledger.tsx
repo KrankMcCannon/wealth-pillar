@@ -3,7 +3,8 @@ import { useCurrency } from '@/providers/currency-provider';
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Search, SlidersHorizontal, Upload, X } from 'lucide-react';
+import { CornerUpLeft, Search, SlidersHorizontal, Upload, X } from 'lucide-react';
+import { Link } from '@/i18n/routing';
 import { HomeDashboardMain, PageFab } from '@/components/layout';
 import { Button, Input, Spinner } from '@/components/ui';
 import { FilterDrawer } from '@/components/ui/filters';
@@ -26,9 +27,9 @@ import {
   getActiveFilterDescriptors,
   getActiveFilterLabel,
   clearAdvancedFilters,
-  clearAllFilters,
   hasActiveFilters,
 } from './filters/filter-helpers';
+import { hasLedgerFiltersToReset, resetLedgerFilters } from './filters/ledger-origin';
 import type { TransactionsLedgerProps } from './transactions-workspace-props';
 
 export function TransactionsLedger(props: TransactionsLedgerProps) {
@@ -130,7 +131,12 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
     categories: props.categories,
     budgetName: props.budgetName,
   });
-  const advancedCount = activeFilterDescriptors.length;
+  const accountOrigin = props.accountOrigin;
+  const resettableDescriptors = accountOrigin
+    ? activeFilterDescriptors.filter(({ key }) => key !== 'account')
+    : activeFilterDescriptors;
+  const hasResettableFilters = hasLedgerFiltersToReset(props.filters, accountOrigin);
+  const advancedCount = resettableDescriptors.length;
   const showSpendable = !hasActiveFilters(props.filters);
 
   return (
@@ -163,6 +169,40 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
         className="mx-auto max-w-5xl gap-2.5 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-1.5"
         ariaBusy={props.isNavigatingFilters}
       >
+        {accountOrigin || props.perspectiveLabel ? (
+          <section
+            aria-label={tLedger('contextAria')}
+            className="min-w-0 rounded-lg bg-muted/60 px-3 py-2 text-sm"
+          >
+            <p className="wrap-break-word text-muted-foreground">
+              {accountOrigin ? tLedger('accountContext', { name: accountOrigin.name }) : null}
+              {props.perspectiveLabel ? (
+                <span className={accountOrigin ? 'block' : undefined}>
+                  {tLedger('peopleContext', { name: props.perspectiveLabel })}
+                </span>
+              ) : null}
+            </p>
+            {accountOrigin ? (
+              <div className="flex flex-wrap items-center gap-x-4">
+                <Link
+                  href={accountOrigin.href}
+                  prefetch={false}
+                  className={cn(stitchHome.viewAllLink, 'min-h-11 gap-1.5')}
+                >
+                  <CornerUpLeft className="size-4" aria-hidden />
+                  {tLedger('backToAccount')}
+                </Link>
+                <button
+                  type="button"
+                  className={cn(stitchHome.viewAllLink, 'min-h-11')}
+                  onClick={() => props.setFilters({ ...props.filters, accountId: 'all' })}
+                >
+                  {tLedger('showAllAccounts')}
+                </button>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
         <FilterDock>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <CompactSegments
@@ -250,9 +290,15 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
               ) : null}
             </button>
           </div>
-          {hasActiveFilters(props.filters) ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {activeFilterDescriptors.map((descriptor) => {
+          {hasResettableFilters ? (
+            <section
+              aria-label={tFilters('activeSummary')}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <p className="w-full text-xs font-medium text-muted-foreground">
+                {tFilters('activeSummary')}
+              </p>
+              {resettableDescriptors.map((descriptor) => {
                 const label = getActiveFilterLabel(descriptor, props.filters, tFilters);
                 return (
                   <Button
@@ -274,14 +320,14 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
                 type="button"
                 onClick={() => {
                   if (props.onClearFilters) props.onClearFilters();
-                  else props.setFilters(clearAllFilters(props.filters));
+                  else props.setFilters(resetLedgerFilters(props.filters, accountOrigin));
                 }}
                 className={transactionStyles.filters.clearAll}
               >
                 <X className={transactionStyles.filters.clearAllIcon} aria-hidden />
-                <span>{tFilters('clearAll')}</span>
+                <span>{tFilters(accountOrigin ? 'clearWithinAccount' : 'clearAll')}</span>
               </button>
-            </div>
+            </section>
           ) : null}
         </div>
 
@@ -403,7 +449,10 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
               variant="outline"
               className="min-h-11 flex-1"
               onClick={() => {
-                setFiltersDraft(clearAdvancedFilters(filtersDraft));
+                const cleared = clearAdvancedFilters(filtersDraft);
+                setFiltersDraft(
+                  accountOrigin ? { ...cleared, accountId: accountOrigin.id } : cleared
+                );
                 setFilterRevision((revision) => revision + 1);
                 setRangeValid(true);
               }}

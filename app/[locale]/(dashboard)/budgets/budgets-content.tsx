@@ -104,7 +104,7 @@ export default function BudgetsContent({
 
           {userBudgetSummary ? (
             <>
-              <h2 className="sr-only">
+              <h2 className="text-sm font-medium text-muted-foreground">
                 {ux('context', {
                   name:
                     groupUsers.find((u) => u.id === budgetContextUserId)?.name ??
@@ -189,6 +189,11 @@ export default function BudgetsContent({
                 isOpen={isEditClosingDateModalOpen}
                 onClose={() => setIsEditClosingDateModalOpen(false)}
                 userId={budgetContextUserId}
+                userName={
+                  groupUsers.find((u) => u.id === budgetContextUserId)?.name ??
+                  currentUser.name ??
+                  ''
+                }
               />
 
               <div className="grid items-start gap-4 md:grid-cols-2">

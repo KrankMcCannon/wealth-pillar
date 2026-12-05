@@ -7,14 +7,11 @@ vi.mock('next-intl', () => ({
 }));
 
 describe('SupportSection', () => {
-  it('renders support links and logout button', () => {
+  it('keeps sign out available without placeholder support links', () => {
     const onSignOut = vi.fn();
     render(<SupportSection isSigningOut={false} onSignOut={onSignOut} />);
 
-    expect(screen.getByRole('link', { name: /helpCenterLabel/i })).toHaveAttribute(
-      'href',
-      'helpCenterHref'
-    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'logoutLabel' }));
     expect(onSignOut).toHaveBeenCalledOnce();
   });

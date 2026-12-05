@@ -123,7 +123,13 @@ describe('Reports insights navigation', () => {
 
   it('serializes opening/closing, preserves locale and retains expansion through member and time changes', async () => {
     await mountReports();
-    fireEvent.click(screen.getByText('insightsTitle'));
+    expect(screen.getByRole('link', { name: 'dateComparisonEntry' })).toHaveAttribute(
+      'href',
+      '#reports-spending-comparison'
+    );
+    expect(screen.getByText('accountDetailsTitle')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Period' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('budgetCyclesEntry'));
     await waitFor(() => expect(window.location.search).toContain('periods=open'));
     expect(window.location.pathname).toBe('/it/reports');
     expect(screen.getByRole('link', { name: 'Period' })).toHaveAttribute(
@@ -137,7 +143,7 @@ describe('Reports insights navigation', () => {
     expect(screen.getByLabelText('Selected member')).toHaveTextContent('all');
     fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
     expect(push).toHaveBeenCalledWith('/reports?preset=weekly&periods=open', { scroll: false });
-    fireEvent.click(screen.getByText('insightsTitle'));
+    fireEvent.click(screen.getByText('budgetCyclesEntry'));
     await waitFor(() => expect(window.location.search).not.toContain('periods='));
     expect(screen.queryByRole('link', { name: 'Period' })).toBeNull();
   });
@@ -146,7 +152,7 @@ describe('Reports insights navigation', () => {
     window.history.replaceState(null, '', '/it/reports?preset=monthly&periods=open');
     await mountReports();
     expect(screen.getByRole('link', { name: 'Period' })).toBeInTheDocument();
-    fireEvent.click(screen.getByText('insightsTitle'));
+    fireEvent.click(screen.getByText('budgetCyclesEntry'));
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Period' })).toBeNull());
     act(() => window.history.back());
     await waitFor(() => expect(screen.getByRole('link', { name: 'Period' })).toBeInTheDocument());

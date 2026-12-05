@@ -324,3 +324,106 @@ test('switches ledger panels over the network and preserves each view history on
   await expect(recurring).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('searchbox', { name: 'Cerca ricorrenze' })).toHaveValue('Recurring');
 });
+
+test('protects an unsaved transaction and returns focus to the opener', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/it/transactions');
+  const fab = page.locator('[data-testid="transactions-fab-add"]:visible');
+  await fab.click();
+  const dialog = page.getByRole('dialog');
+  const draft = dialog.getByLabel('Descrizione', { exact: true });
+  await draft.fill('Bozza non inviata');
+  const category = dialog.getByRole('combobox', { name: 'Categoria', exact: true });
+  await category.click();
+  await expect(dialog.getByRole('searchbox', { name: 'Cerca per nome' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(category).toBeFocused();
+  await expect(draft).toHaveValue('Bozza non inviata');
+
+  await page.keyboard.press('Escape');
+  const keep = dialog.getByRole('button', { name: 'Continua a modificare', exact: true });
+  await expect(dialog).toHaveAccessibleName('Scartare le modifiche?');
+  await expect(keep).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(category).toBeFocused();
+  await expect(draft).toHaveValue('Bozza non inviata');
+
+  await page.locator('[data-slot=drawer-overlay]').click({ position: { x: 4, y: 4 } });
+  await expect(keep).toBeVisible();
+  await keep.click();
+  await expect(draft).toHaveValue('Bozza non inviata');
+  await dialog.getByRole('button', { name: 'Annulla', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Scarta modifiche', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(fab).toBeFocused();
+  await fab.click();
+  await expect(draft).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(fab).toBeFocused();
+});
+
+test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({ page }) => {
+  test.setTimeout(60_000);
+  const description = `E2E Amount Layout With A Long Description ${randomUUID()}`;
+  const query = `?q=${encodeURIComponent(description)}`;
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/it/transactions');
+  await page.locator('[data-testid="transactions-fab-add"]:visible').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Descrizione', { exact: true }).fill(description);
+  await dialog.locator('input[placeholder="0,00"]').fill('10');
+  await dialog.getByRole('combobox', { name: 'Categoria', exact: true }).click();
+  await dialog.getByRole('option', { name: 'E2E Food', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Crea transazione', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  // Create through the application; raw fixture INSERTs don't invalidate Home's tagged cache.
+  try {
+    for (const [locale, width, zoom] of [
+      ['it', 320, 1],
+      ['it', 390, 1],
+      ['en', 640, 2],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const route of ['transactions', 'home'] as const) {
+        await page.goto(`/${locale}/${route}${route === 'transactions' ? query : ''}`);
+        if (zoom === 2) await page.locator('html').evaluate((e) => (e.style.zoom = '2'));
+        const row =
+          route === 'transactions'
+            ? page
+                .locator('[data-testid^="transaction-row-"]:visible')
+                .filter({ hasText: description })
+            : page.getByRole('button', { name: new RegExp(description) });
+        const amount = row.getByText(locale === 'it' ? /-10,00/ : /-€10\.00/);
+        await expect(amount).toBeVisible();
+        const geometry = await amount.evaluate((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          const lines = [
+            ...new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.y)),
+          ];
+          return {
+            count: lines.length,
+            overflow: document.documentElement.scrollWidth > window.innerWidth,
+          };
+        });
+        expect(geometry, `${locale}/${route} at ${width}px, zoom ${zoom}`).toEqual({
+          count: 1,
+          overflow: false,
+        });
+      }
+    }
+  } finally {
+    await page.goto(`/it/transactions${query}`);
+    const created = page
+      .locator('[data-testid^="transaction-row-"]:visible')
+      .filter({ hasText: description });
+    await created.click();
+    await page.getByTestId('transaction-form-delete').click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Elimina transazione', exact: true })
+      .click();
+    await expect(created).toHaveCount(0);
+  }
+});

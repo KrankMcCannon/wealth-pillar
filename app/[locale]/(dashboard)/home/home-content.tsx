@@ -12,6 +12,7 @@ import { useModalState } from '@/lib/navigation/url-state';
 import { withReturnTo } from '@/lib/navigation/return-to';
 import { isAdmin } from '@/lib/utils/permissions';
 import { Link } from '@/i18n/routing';
+import { OnboardingWelcome } from '@/features/onboarding/components/onboarding-welcome';
 import { HomeBalance } from '@/features/dashboard/components/home-balance';
 import { BudgetSection } from '@/features/budgets/components/budget-section';
 import { HomeUpcomingSection } from '@/features/recurring/components/home-upcoming-section';
@@ -59,6 +60,7 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
   const selected =
     admin && options?.some(({ id }) => id === selectedUserId) ? selectedUserId : undefined;
   const scope = admin ? selected : viewer.id;
+  const selectedMemberName = options?.find(({ id }) => id === selected)?.name?.trim();
   const withUser = (path: string) => {
     if (!selected) return path;
     return `${path}${path.includes('?') ? '&' : '?'}user=${encodeURIComponent(selected)}`;
@@ -80,13 +82,25 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
       <Suspense fallback={<HomePlaceholder title={t('spendableLabel')} />}>
         <Balance result={balances} userId={scope} href={homeLink('/accounts')} />
       </Suspense>
-      <button
-        type="button"
-        onClick={() => openModal('transaction')}
-        className="inline-flex min-h-11 w-full items-center justify-center gap-2 self-start rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-fit"
-      >
-        <Plus size={18} aria-hidden /> {t('addMovement')}
-      </button>
+      <OnboardingWelcome
+        fallback={
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <button
+              type="button"
+              onClick={() => openModal('transaction')}
+              aria-describedby={selectedMemberName ? 'home-add-movement-context' : undefined}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-fit"
+            >
+              <Plus size={18} aria-hidden /> {t('addMovement')}
+            </button>
+            {selectedMemberName ? (
+              <p id="home-add-movement-context" className="text-sm text-muted-foreground">
+                {t('addMovementContext', { name: selectedMemberName })}
+              </p>
+            ) : null}
+          </div>
+        }
+      />
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <HomeSlice
           title={t('budgetTitle')}

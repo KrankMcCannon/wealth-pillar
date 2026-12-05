@@ -27,19 +27,22 @@ export function BudgetPeriodHeader({
   onEditClosingDate,
 }: BudgetPeriodHeaderProps) {
   const t = useTranslations('Budgets.Page');
-  const tHome = useTranslations('Budgets.HomeSection');
+  const ux = useTranslations('Budgets.UX');
   const locale = useLocale();
 
   const periodLabel = periodStart
-    ? `${formatDateShort(periodStart, locale) + ' ' + String(periodStart).slice(0, 4)} – ${
-        periodEnd
-          ? formatDateShort(periodEnd, locale) + ' ' + String(periodEnd).slice(0, 4)
-          : tHome('periodOngoing')
-      }`
-    : tHome('periodOngoing');
+    ? periodEnd
+      ? ux('inclusiveRange', {
+          start: formatDateShort(periodStart, locale) + ' ' + periodStart.slice(0, 4),
+          end: formatDateShort(periodEnd, locale) + ' ' + periodEnd.slice(0, 4),
+        })
+      : ux('activeSince', {
+          start: formatDateShort(periodStart, locale) + ' ' + periodStart.slice(0, 4),
+        })
+    : ux('noActiveCycle');
 
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
         <CalendarDays className={stitchBudgets.periodHeaderIcon} aria-hidden />
         <span className="break-words">{periodLabel}</span>

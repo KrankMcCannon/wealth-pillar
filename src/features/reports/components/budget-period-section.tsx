@@ -76,6 +76,8 @@ function PeriodRow({
   name,
   formatMoney,
   nameAsHeading,
+  cycleState,
+  unavailableLabel,
   onTrackLabel,
   overBudgetLabel,
   href,
@@ -85,6 +87,8 @@ function PeriodRow({
   name: string;
   formatMoney: (n: number) => string;
   nameAsHeading: boolean;
+  cycleState: string;
+  unavailableLabel?: string | undefined;
   onTrackLabel: string;
   overBudgetLabel: string;
   href?: string | undefined;
@@ -99,6 +103,10 @@ function PeriodRow({
     <>
       <span className="min-w-0">
         <TitleTag className={stitchHome.plainRowTitle}>{name}</TitleTag>
+        <span className="block text-sm font-medium text-foreground">{cycleState}</span>
+        {unavailableLabel ? (
+          <span className="block text-sm text-muted-foreground">{unavailableLabel}</span>
+        ) : null}
         <span className="block text-sm tabular-nums text-muted-foreground">{allocatedVsSpent}</span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
@@ -226,7 +234,9 @@ export function BudgetPeriodSection({
   };
 
   const renderRow = (period: ReportPeriodSummary, nameAsHeading: boolean) => {
-    const href = hrefForPeriod && canOpenPeriodDetail(period) ? hrefForPeriod(period) : undefined;
+    const canOpenDetail = canOpenPeriodDetail(period);
+    const href = hrefForPeriod && canOpenDetail ? hrefForPeriod(period) : undefined;
+    const cycleState = t(!canOpenDetail ? 'provisional' : period.isOpen ? 'active' : 'closed');
     const name = formatPeriodLabel(period, locale, tHome('periodOngoing'));
     return (
       <PeriodRow
@@ -235,6 +245,8 @@ export function BudgetPeriodSection({
         name={name}
         formatMoney={formatMoney}
         nameAsHeading={nameAsHeading}
+        cycleState={cycleState}
+        unavailableLabel={canOpenDetail ? undefined : t('provisionalHelp')}
         onTrackLabel={onTrackLabel}
         overBudgetLabel={overBudgetLabel}
         href={href}
@@ -242,6 +254,7 @@ export function BudgetPeriodSection({
           href
             ? t('openPeriodAria', {
                 name,
+                cycleState,
                 status: period.remaining < 0 ? overBudgetLabel : onTrackLabel,
                 remaining: `${period.remaining > 0 ? '+' : ''}${formatMoney(period.remaining)}`,
               })

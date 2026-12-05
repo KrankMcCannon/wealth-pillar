@@ -24,6 +24,8 @@ export interface ModalWrapperProps {
   description?: string;
   children: React.ReactNode;
   showCloseButton?: boolean;
+  onCloseButtonClick?: (() => void) | undefined;
+  onPointerDownOutside?: React.ComponentProps<typeof DrawerContent>['onPointerDownOutside'];
   className?: string;
   titleClassName?: string;
   descriptionClassName?: string;
@@ -52,6 +54,8 @@ export function ModalWrapper({
   titleClassName,
   descriptionClassName,
   showCloseButton = true,
+  onCloseButtonClick,
+  onPointerDownOutside,
   isLoading = false,
   disableOutsideClose = false,
   repositionInputs = false,
@@ -114,6 +118,7 @@ export function ModalWrapper({
         ref={contentRef}
         {...(contentId ? { id: contentId } : {})}
         onEscapeKeyDown={onEscapeKeyDown}
+        onPointerDownOutside={onPointerDownOutside}
         className={cn(
           isAlert ? modalS.drawerShell.alertContent : modalS.shell.formContent,
           fitVisualViewport &&
@@ -129,7 +134,17 @@ export function ModalWrapper({
               {leadingAction ?? <span className="size-11 shrink-0" aria-hidden />}
               <DrawerTitle className={cn(modalS.shell.title, titleClassName)}>{title}</DrawerTitle>
               {showCloseButton ? (
-                <DrawerClose className={cn(modalS.shell.closeButton, drawerCloseClassName)}>
+                <DrawerClose
+                  className={cn(modalS.shell.closeButton, drawerCloseClassName)}
+                  onClick={
+                    onCloseButtonClick
+                      ? (event) => {
+                          event.preventDefault();
+                          onCloseButtonClick();
+                        }
+                      : undefined
+                  }
+                >
                   <X aria-hidden />
                   <span className="sr-only">{tCommon('closeDialog')}</span>
                 </DrawerClose>

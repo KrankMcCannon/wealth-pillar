@@ -2,6 +2,7 @@
 
 import type { Dispatch, SetStateAction } from 'react';
 import type { Account, Category, RecurringTransactionSeries, Transaction } from '@/lib/types';
+import type { LedgerAccountOrigin } from './filters/ledger-origin';
 import type { TransactionFiltersState } from '@/server/use-cases/transactions/transaction.logic';
 
 export interface TransactionsLedgerProps {
@@ -24,6 +25,8 @@ export interface TransactionsLedgerProps {
   readonly emptyTitle: string;
   readonly emptyDescription: string;
   readonly selectedUserId: string | undefined;
+  readonly accountOrigin?: LedgerAccountOrigin | undefined;
+  readonly perspectiveLabel?: string | undefined;
   readonly budgetName?: string | undefined;
   readonly onClearBudgetFilter?: (() => void) | undefined;
 }

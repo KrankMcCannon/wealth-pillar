@@ -14,6 +14,8 @@ import { SettingsRow } from './settings-row';
 
 interface PreferencesSectionProps {
   preferences: UserPreferences | null;
+  isRetrying: boolean;
+  onRetry: () => void;
   onOpenCurrency: () => void;
   onOpenLanguage: () => void;
   onOpenTimezone: () => void;
@@ -30,6 +32,8 @@ function resolveOptionLabel(
 
 export function PreferencesSection({
   preferences,
+  isRetrying,
+  onRetry,
   onOpenCurrency,
   onOpenLanguage,
   onOpenTimezone,
@@ -58,43 +62,63 @@ export function PreferencesSection({
   return (
     <section className={stitchHome.scanSection}>
       <h3 className={s.sectionEyebrow}>{t('title')}</h3>
-      <p className="mb-3 text-xs text-muted-foreground" role="status">
-        {!currency.available
-          ? fx('unavailable')
-          : currency.currency === 'EUR'
-            ? fx('base')
-            : fx('rate', {
-                currency: currency.currency,
-                rate: currency.rate,
-                date: currency.date ?? '',
-              })}
-      </p>
+      {preferences ? (
+        <p className="mb-3 text-xs text-muted-foreground" role="status">
+          {!currency.available
+            ? fx('unavailable')
+            : currency.currency === 'EUR'
+              ? fx('base')
+              : fx('rate', {
+                  currency: currency.currency,
+                  rate: currency.rate,
+                  date: currency.date ?? '',
+                })}
+        </p>
+      ) : (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+          <p role="status" className="text-sm text-muted-foreground">
+            {t(isRetrying ? 'retryingSavedPreferences' : 'savedPreferencesUnavailable')}
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={isRetrying}
+            className={cn(stitchHome.viewAllLink, 'min-h-11 disabled:opacity-60')}
+          >
+            {t('retrySavedPreferences')}
+          </button>
+        </div>
+      )}
       <div className={s.sectionCard}>
-        <SettingsRow
-          icon={<CreditCard className={s.rowIcon} aria-hidden />}
-          label={t('currencyLabel')}
-          value={currencyLabel}
-          onClick={onOpenCurrency}
-        />
-        <SettingsRow
-          icon={<Languages className={s.rowIcon} aria-hidden />}
-          label={t('languageLabel')}
-          value={languageLabel}
-          onClick={onOpenLanguage}
-        />
-        <SettingsRow
-          icon={<Globe className={s.rowIcon} aria-hidden />}
-          label={t('timezoneLabel')}
-          value={timezoneLabel}
-          onClick={onOpenTimezone}
-        />
+        {preferences ? (
+          <>
+            <SettingsRow
+              icon={<CreditCard className={s.rowIcon} aria-hidden />}
+              label={t('currencyLabel')}
+              value={currencyLabel}
+              onClick={onOpenCurrency}
+            />
+            <SettingsRow
+              icon={<Languages className={s.rowIcon} aria-hidden />}
+              label={t('languageLabel')}
+              value={languageLabel}
+              onClick={onOpenLanguage}
+            />
+            <SettingsRow
+              icon={<Globe className={s.rowIcon} aria-hidden />}
+              label={t('timezoneLabel')}
+              value={timezoneLabel}
+              onClick={onOpenTimezone}
+            />
+          </>
+        ) : null}
         <SettingsRow
           icon={<Moon className={s.rowIcon} aria-hidden />}
           label={t('darkModeLabel')}
           onClick={() => setTheme(isDark ? 'light' : 'dark')}
           showChevron={false}
           divider={false}
-          pressed={isDark}
+          switchChecked={isDark}
           trailing={
             <div className={cn(s.darkModeTrack, isDark && s.darkModeTrackOn)} aria-hidden>
               <div className={cn(s.darkModeKnob, isDark && s.darkModeKnobOn)} />
