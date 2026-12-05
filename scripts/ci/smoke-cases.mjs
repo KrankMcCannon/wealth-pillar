@@ -14,6 +14,10 @@ export const smokeCases = [
   ['accessibility.spec.ts', 'opens Accounts from the keyboard and restores focus after editing'],
   ['accessibility.spec.ts', 'audits dashboard surfaces at phone, enlarged text and tablet widths'],
   [
+    'accessibility.spec.ts',
+    'checks WCAG A and AA regressions in Home, new transaction and Reports',
+  ],
+  [
     'accounts.spec.ts',
     'persists account defaults and preserves the saved classification on reopen',
   ],

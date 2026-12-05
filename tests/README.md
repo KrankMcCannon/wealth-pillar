@@ -64,3 +64,20 @@ fallback or fake Clerk session is used. Secrets are not available to untrusted
 fork PRs, so their smoke gate requires a reviewed branch in the repository.
 Do not use `pull_request_target` to execute untrusted code with those credentials.
 No session files or traces containing authentication data are uploaded by the job.
+
+## Accessibility regressions
+
+The required smoke includes `@axe-core/playwright` against rendered Home, the new
+transaction dialog (including its open category picker), and Reports on phone
+and tablet widths. It uses the same synthetic fixtures and existing isolated
+database as the other smoke cases. Run just this case with:
+
+```sh
+pnpm run test:e2e:smoke --grep 'checks WCAG'
+```
+
+The measured baseline for these states is zero violations. The smoke fails on
+any detected WCAG A/AA violation and reports the state, rule and DOM target.
+Do not disable a rule or add a blanket exclusion to get a green run. Review
+findings axe cannot decide manually. This scan does not replace keyboard,
+focus, reflow or VoiceOver checks and is not a WCAG conformance assessment.

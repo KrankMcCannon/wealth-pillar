@@ -18,6 +18,10 @@ precision and calendar semantics from domain code and tests, not UI labels.
 For UI/copy work, read relevant sections of `PRODUCT.md`, `DESIGN.md`,
 `STRUCTURE.md` and related `IMPROVEMENTS.md` entries. Reuse tokens, components
 and accessibility patterns; update Italian and English messages together.
+For a scoped UX or accessibility audit, use the
+[Impeccable review skill](.agents/skills/wealth-pillar-impeccable/SKILL.md).
+Use the [PR checklist](.github/pull_request_template.md) for user-facing changes;
+keep qualitative review separate from automated accessibility test results.
 
 ## Verification
 

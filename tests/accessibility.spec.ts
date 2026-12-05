@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { setupClerkTestingToken } from '@clerk/testing/playwright';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
@@ -175,4 +176,53 @@ test('keeps sign-in and sign-up accessible before authentication', async ({ brow
   } finally {
     await context.close();
   }
+});
+
+// Axe can only assess the rendered state. Keep keyboard, focus and reflow coverage above.
+const wcagAaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
+
+test('checks WCAG A and AA regressions in Home, new transaction and Reports', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const unexpected: Record<string, string[]> = {};
+
+  async function check(state: string) {
+    await test.step(`Run axe on ${state}`, async () => {
+      const result = await new AxeBuilder({ page }).withTags(wcagAaTags).analyze();
+      expect(result.passes.length, 'axe should run applicable WCAG rules').toBeGreaterThan(0);
+      const fingerprints = result.violations
+        .flatMap(({ id, nodes }) => nodes.map(({ target }) => `${id} ${JSON.stringify(target)}`))
+        .sort();
+      if (fingerprints.length) unexpected[state] = fingerprints;
+    });
+  }
+
+  const { userId } = readFixture();
+  await page.goto(`/it/home?user=${userId}`);
+  const main = page.getByRole('main');
+  const recent = main.getByRole('region', { name: 'Movimenti registrati' });
+  await expect(recent.getByRole('button', { name: /E2E Seed/ }).first()).toBeVisible();
+  await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(main.getByText('Dati temporaneamente non disponibili.')).toHaveCount(0);
+  await check('Home · phone');
+
+  await page.goto('/it/transactions');
+  await page.locator('[data-testid="transactions-fab-add"]:visible').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Descrizione', { exact: true })).toBeVisible();
+  await check('New transaction · phone');
+  await dialog.getByRole('combobox', { name: 'Categoria', exact: true }).click();
+  await expect(dialog.getByRole('searchbox', { name: 'Cerca per nome' })).toBeVisible();
+  await check('Transaction category picker · phone');
+
+  await page.goto('/it/reports');
+  const topCategories = page.getByRole('region', { name: 'Dove spendi di più' });
+  await expect(topCategories.getByRole('link', { name: /E2E Food/ })).toBeVisible();
+  await check('Reports · phone');
+  await page.setViewportSize({ width: 820, height: 1024 });
+  await check('Reports · tablet');
+
+  // Initial measurements found zero violations; no rule or target is suppressed.
+  expect(unexpected, 'Automated accessibility violations (rule and DOM target)').toEqual({});
 });
