@@ -1,4 +1,5 @@
 import type { DateTime } from 'luxon';
+import { financialDateTime } from '@/lib/utils/financial-date';
 import type { RecurringTransactionSeries } from '@/lib/types';
 import { getRecurringSchedule, type RecurringScheduleStatus } from './recurring-schedule';
 import { calculateRecurringTotals } from './recurring-calculations';
@@ -39,7 +40,8 @@ export function buildRecurringView(
   series: RecurringTransactionSeries[],
   options?: BuildRecurringViewOptions
 ): RecurringViewModel {
-  const { selectedUserId, maxItems, reference } = options ?? {};
+  const { selectedUserId, maxItems } = options ?? {};
+  const reference = options?.reference ?? financialDateTime(new Date());
 
   const visibleSeriesCount = selectedUserId
     ? series.filter((item) => item.user_ids.includes(selectedUserId)).length
@@ -68,12 +70,18 @@ export function buildRecurringView(
   );
   const pausedSeries = filteredSeries.filter((item) => !item.is_active);
   const pausedCount = pausedSeries.length;
-  const upcomingSeries = activeSeries.filter((item) => item.daysUntilDue <= UPCOMING_WITHIN_DAYS);
-  const laterSeries = activeSeries.filter((item) => item.daysUntilDue > UPCOMING_WITHIN_DAYS);
+  const upcomingSeries = activeSeries.filter(
+    (item) =>
+      (item.scheduleStatus === 'scheduled' || item.scheduleStatus === 'due') &&
+      item.daysUntilDue <= UPCOMING_WITHIN_DAYS
+  );
+  const laterSeries = activeSeries.filter(
+    (item) => item.scheduleStatus === 'scheduled' && item.daysUntilDue > UPCOMING_WITHIN_DAYS
+  );
   const yearlySeries = laterSeries.filter((item) => item.frequency === 'yearly');
   const monthlySeries = laterSeries.filter((item) => item.frequency !== 'yearly');
 
-  const monthlyTotals = calculateRecurringTotals(activeSeries);
+  const monthlyTotals = calculateRecurringTotals(activeSeries, reference);
 
   return {
     filteredSeries,

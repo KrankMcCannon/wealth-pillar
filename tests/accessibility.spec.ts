@@ -136,7 +136,9 @@ test('audits dashboard surfaces at phone, enlarged text and tablet widths', asyn
       }
       await expectReflow(page, 320);
       await expectReflow(page, 390);
+      await expectReflow(page, 768);
       await expectReflow(page, 820);
+      await expectReflow(page, 1024);
       const zoom = await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
       await expectReflow(page, 640);
       await zoom.evaluate((node) => node.parentNode?.removeChild(node));

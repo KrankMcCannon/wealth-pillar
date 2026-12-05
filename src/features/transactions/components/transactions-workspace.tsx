@@ -1,56 +1,42 @@
 'use client';
 
-import { Suspense } from 'react';
-import { Link } from '@/i18n/routing';
-import { stitchHome } from '@/styles/home-design-foundation';
+import { useTransition, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useRouter } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { stitchPageTabs } from '@/styles/home-design-foundation';
-import UserSelector from '@/components/shared/user-selector';
-import type { RecurringTransactionSeries, User } from '@/lib/types';
-import { TransactionsLedger } from './transactions-ledger';
-import { RecurringLedgerFallback, RecurringLedgerWithSeries } from './recurring-ledger';
-import type { RecurringLedgerProps, TransactionsLedgerProps } from './transactions-workspace-props';
+import { usePageHeader } from '@/hooks/use-page-header';
+import type { TransactionsTab } from '../utils/transactions-tab';
 
 export function TransactionsWorkspace({
-  showMemberTransfers = false,
-  activeTab,
-  onTabChange,
-  currentUser,
-  groupUsers,
-  selectedUserId,
-  onUserFilterChange,
-  seriesPromise,
-  recurring,
-  ledger,
-}: {
-  showMemberTransfers?: boolean;
-  activeTab: string;
-  onTabChange: (tab: string) => void;
-  currentUser: User;
-  groupUsers: User[];
-  selectedUserId: string | undefined;
-  onUserFilterChange: (userId: string) => void;
-  seriesPromise: Promise<RecurringTransactionSeries[]>;
-  ledger: TransactionsLedgerProps;
-  recurring: Omit<RecurringLedgerProps, 'series'>;
-}) {
+  tab,
+  children,
+}: Readonly<{
+  tab: TransactionsTab;
+  children: ReactNode;
+}>) {
   const t = useTranslations('TransactionsContent');
-  const transfers = useTranslations('MemberTransfers');
+  const search = useSearchParams();
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  usePageHeader({ title: t('headerTitle') });
+
+  function navigate(value: string) {
+    const params = new URLSearchParams(search.toString());
+    if (value === 'Recurrent') params.set('tab', value);
+    else params.delete('tab');
+    const query = params.toString();
+    if (query === search.toString()) return;
+    startTransition(() =>
+      router.push(`/transactions${query ? `?${query}` : ''}`, { scroll: false })
+    );
+  }
 
   return (
-    <Tabs value={activeTab} onValueChange={onTabChange} className="gap-0">
+    <Tabs value={tab} onValueChange={navigate} activationMode="manual" className="gap-0">
       <div className={stitchPageTabs.stickyBar}>
         <div className={`${stitchPageTabs.stickyStack} mx-auto max-w-5xl`}>
-          <div className={stitchPageTabs.leading}>
-            <UserSelector
-              hideTitle
-              currentUser={currentUser}
-              users={groupUsers}
-              value={selectedUserId ?? 'all'}
-              onChange={onUserFilterChange}
-            />
-          </div>
           <div className={stitchPageTabs.wrap}>
             <TabsList className={stitchPageTabs.list} aria-label={t('tabsAria')}>
               <TabsTrigger value="Transactions" className={stitchPageTabs.trigger}>
@@ -62,22 +48,29 @@ export function TransactionsWorkspace({
             </TabsList>
           </div>
         </div>
-      </div>
-      <TabsContent value="Recurrent" className="mt-0">
-        <Suspense fallback={<RecurringLedgerFallback />}>
-          <RecurringLedgerWithSeries {...recurring} seriesPromise={seriesPromise} />
-        </Suspense>
-      </TabsContent>
-      <TabsContent value="Transactions" className="mt-0">
-        {showMemberTransfers && (
-          <div className="mx-auto w-full max-w-5xl px-4">
-            <Link href="/transactions/people" prefetch={false} className={stitchHome.viewAllLink}>
-              {transfers('title')}
-            </Link>
-          </div>
+        {pending && (
+          <span
+            aria-hidden
+            className="absolute inset-x-0 bottom-0 h-0.5 animate-pulse bg-primary motion-reduce:animate-none"
+          />
         )}
-        <TransactionsLedger {...ledger} />
-      </TabsContent>
+      </div>
+      {pending && (
+        <p role="status" className="sr-only">
+          {t('loadingView')}
+        </p>
+      )}
+      {(['Transactions', 'Recurrent'] as const).map((pane) => (
+        <TabsContent
+          key={pane}
+          value={pane}
+          className="mt-0 min-w-0"
+          aria-busy={pane === tab && pending ? true : undefined}
+          inert={pane === tab && pending}
+        >
+          {pane === tab ? children : null}
+        </TabsContent>
+      ))}
     </Tabs>
   );
 }

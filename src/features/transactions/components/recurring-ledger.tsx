@@ -3,7 +3,7 @@
 import { useFinancialCommand } from '@/hooks/use-financial-command';
 import { useCurrency } from '@/providers/currency-provider';
 
-import { use, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { parseAsString, parseAsStringEnum, useQueryState } from 'nuqs';
 import { MoreHorizontal } from 'lucide-react';
@@ -20,7 +20,12 @@ import {
   DropdownMenuItem,
 } from '@/components/ui';
 import { RecurringSeriesSkeleton } from './transaction-skeletons';
-import { buildRecurringView, type DecoratedRecurringSeries } from '@/lib/recurring/recurring-view';
+import {
+  buildRecurringView,
+  UPCOMING_WITHIN_DAYS,
+  type DecoratedRecurringSeries,
+} from '@/lib/recurring/recurring-view';
+import { financialDateTime } from '@/lib/utils/financial-date';
 import { formatDateShort, cn } from '@/lib/utils';
 
 import type { RecurringTransactionSeries } from '@/lib/types';
@@ -34,15 +39,6 @@ import type { RecurringLedgerProps } from './transactions-workspace-props';
 
 const statuses = ['all', 'active', 'paused', 'ended'] as const;
 type StatusFilter = (typeof statuses)[number];
-export function RecurringLedgerWithSeries({
-  seriesPromise,
-  ...props
-}: Omit<RecurringLedgerProps, 'series'> & {
-  seriesPromise: Promise<RecurringTransactionSeries[]>;
-}) {
-  return <RecurringLedger {...props} series={use(seriesPromise)} />;
-}
-
 export function RecurringLedger(props: RecurringLedgerProps) {
   const financialCommand = useFinancialCommand();
 
@@ -77,15 +73,28 @@ export function RecurringLedger(props: RecurringLedgerProps) {
     overrides: {},
   });
   if (local.source !== props.series) setLocal({ source: props.series, overrides: {} });
-  const source = props.series.map((item) => local.overrides[item.id] ?? item);
-  const scope = source.filter(
-    (item) =>
-      (account === 'all' || item.account_id === account) &&
-      item.description.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))
-  );
-  const view = buildRecurringView(scope, {
-    ...(props.selectedUserId ? { selectedUserId: props.selectedUserId } : {}),
-  });
+  const view = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase(locale);
+    const scope = props.series
+      .map((item) => local.overrides[item.id] ?? item)
+      .filter(
+        (item) =>
+          (account === 'all' || item.account_id === account) &&
+          item.description.toLocaleLowerCase(locale).includes(query)
+      );
+    return buildRecurringView(scope, {
+      ...(props.selectedUserId ? { selectedUserId: props.selectedUserId } : {}),
+      ...(props.referenceDay ? { reference: financialDateTime(props.referenceDay) } : {}),
+    });
+  }, [
+    props.series,
+    props.selectedUserId,
+    props.referenceDay,
+    local.overrides,
+    account,
+    search,
+    locale,
+  ]);
   const visible = view.filteredSeries.filter(
     (item) =>
       status === 'all' ||
@@ -98,13 +107,13 @@ export function RecurringLedger(props: RecurringLedgerProps) {
   const activeCount = view.activeSeries.length;
   const ended = visible.filter((item) => item.is_active && item.scheduleStatus === 'ended');
   const recorded = visible.filter((item) => item.is_active && item.scheduleStatus === 'recorded');
-  const upcoming = visible.filter(
-    (item) =>
-      item.is_active && ['due', 'scheduled'].includes(item.scheduleStatus) && item.daysUntilDue <= 7
-  );
-  const later = visible.filter(
-    (item) => item.is_active && item.scheduleStatus === 'scheduled' && item.daysUntilDue > 7
-  );
+  const showActive = status === 'all' || status === 'active';
+  const upcoming = showActive ? view.upcomingSeries : [];
+  const later = showActive
+    ? view.activeSeries.filter(
+        (item) => item.scheduleStatus === 'scheduled' && item.daysUntilDue > UPCOMING_WITHIN_DAYS
+      )
+    : [];
   const filtersActive = status !== 'all' || Boolean(search) || account !== 'all';
   const showSearch = props.series.length > 5 || search || account !== 'all';
   const money = (amount: number) => formatCurrencyLocale(amount, locale);
@@ -285,7 +294,7 @@ export function RecurringLedger(props: RecurringLedgerProps) {
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="grid min-w-0 items-start gap-5 md:grid-cols-2 md:[&>section:only-child]:col-span-2">
             {group(section('groups.upcoming'), upcoming)}
             {group(section('groups.later'), later)}
             {group(t('recordedToday'), recorded)}
@@ -334,10 +343,13 @@ function SeriesGroup({
   pending: string[];
 }) {
   const t = useTranslations('Recurring.SeriesCard');
+  const heading = useId();
   if (!items.length) return null;
   return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className={stitchTransactions.dayHeaderTitle}>{title}</h3>
+    <section aria-labelledby={heading} className="flex min-w-0 flex-col gap-1.5">
+      <h3 id={heading} className={stitchTransactions.dayHeaderTitle}>
+        {title}
+      </h3>
       <ul className={stitchHome.plainList}>
         {items.map((item) => (
           <li key={item.id} className="flex min-w-0 items-center gap-1">

@@ -29,6 +29,7 @@ export interface TransactionsLedgerProps {
 }
 
 export interface RecurringLedgerProps {
+  readonly referenceDay?: string;
   readonly accountNames?: Record<string, string>;
   readonly series: RecurringTransactionSeries[];
   readonly selectedUserId: string | undefined;

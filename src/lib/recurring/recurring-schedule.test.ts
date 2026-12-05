@@ -95,6 +95,18 @@ describe('recurring calendar forecasts', () => {
       ]).totalExpenses
     ).toBe(120);
   });
+  it('uses the Rome date when a UTC reference crosses midnight on the DST weekend', () => {
+    const sunday = { ...base, frequency: 'weekly' as const, due_day: 7 };
+    const utc = DateTime.fromISO('2026-03-28T23:15:00Z', { setZone: true });
+    expect(getRecurringSchedule(sunday, utc)).toMatchObject({
+      nextDate: '2026-03-29',
+      status: 'due',
+      daysUntilDue: 0,
+    });
+    expect(
+      getRecurringSchedule({ ...sunday, recorded_dates: ['2026-03-29', '2026-03-29'] }, utc)
+    ).toMatchObject({ nextDate: '2026-04-05', status: 'recorded', daysUntilDue: 7 });
+  });
   it('flags unsupported or invalid legacy definitions without inventing a date', () => {
     expect(validateRecurringDefinition({ ...base, type: 'transfer' })).toBeTruthy();
     expect(

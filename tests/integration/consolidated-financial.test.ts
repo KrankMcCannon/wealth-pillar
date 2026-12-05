@@ -990,3 +990,55 @@ it('rolls back the durable receipt and both legs if a balance write fails', asyn
   expect(await sendToMemberAction(intent, operationId)).toMatchObject({ error: null });
   expect(await balances()).toEqual({ source: '87.66', target: '62.34' });
 });
+
+it('loads recurring evidence only for the chosen group, member and eligible ledger dates', async () => {
+  const member = randomUUID();
+  const peer = randomUUID();
+  const memberAccount = randomUUID();
+  const monthly = randomUUID();
+  const once = randomUUID();
+  const hidden = randomUUID();
+  const peerSeries = randomUUID();
+
+  await client`insert into users(id,group_id,role,name,email,clerk_id) values
+    (${member},${group},'member','Member','rec-member@example.test',${member}),
+    (${peer},${group},'member','Peer','rec-peer@example.test',${peer})`;
+  await client`insert into accounts(id,name,type,group_id,user_ids,balance,liquidity) values
+    (${memberAccount},'Member account','payroll',${group},ARRAY[${member}]::uuid[],0,'spendable')`;
+  await client`insert into recurring_transactions
+     (id,description,amount,type,category,account_id,user_ids,start_date,frequency,due_day)
+     values (${monthly},'Monthly',10,'expense','synthetic_food',${memberAccount},ARRAY[${member}]::text[],'2026-01-01','monthly',1),
+            (${once},'One-off',10,'expense','synthetic_food',${memberAccount},ARRAY[${member}]::text[],'2026-09-10','once',10),
+            (${hidden},'Private account',10,'expense','synthetic_food',${account},ARRAY[${member}]::text[],'2026-01-01','monthly',1),
+            (${peerSeries},'Other person',10,'expense','synthetic_food',${destination},ARRAY[${peer}]::text[],'2026-01-01','monthly',1)`;
+  await client`insert into transactions
+    (description,amount,type,category,date,account_id,user_id,group_id,recurring_series_id)
+    values ('Past',10,'expense','synthetic_food','2026-09-01',${memberAccount},${member},${group},${monthly}),
+           ('Today',10,'expense','synthetic_food','2026-10-01',${memberAccount},${member},${group},${monthly}),
+           ('Later',10,'expense','synthetic_food','2026-11-01',${memberAccount},${member},${group},${monthly}),
+           ('One-off ledger proof',10,'expense','synthetic_food','2026-09-10',${memberAccount},${member},${group},${once})`;
+
+  const day = '2026-10-01';
+  const self = await RecurringRepository.findForLedger({
+    groupId: group,
+    day,
+    memberId: member,
+    selectedUserId: peer,
+  });
+  expect(self.map((row) => row.series.id).sort()).toEqual([monthly, once].sort());
+  expect(self.find((row) => row.series.id === monthly)?.recordedDates.sort()).toEqual([
+    '2026-10-01',
+    '2026-11-01',
+  ]);
+  expect(self.find((row) => row.series.id === once)?.recordedDates).toEqual(['2026-09-10']);
+  expect(self.every((row) => row.accountName === 'Member account')).toBe(true);
+  expect(
+    await RecurringRepository.findForLedger({ groupId: foreignGroup, day, memberId: member })
+  ).toEqual([]);
+  const scopedAdmin = await RecurringRepository.findForLedger({
+    groupId: group,
+    day,
+    selectedUserId: peer,
+  });
+  expect(scopedAdmin.map((row) => row.series.id)).toEqual([peerSeries]);
+});
