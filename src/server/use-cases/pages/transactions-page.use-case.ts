@@ -142,14 +142,15 @@ export function buildAppliedQuery(
 async function fetchReserveTransactionsWindow(
   groupId: string,
   filters: ResolvedTransactionFilters,
-  cursor?: string
+  cursor?: string,
+  ownerOnly = false
 ): Promise<{ transactions: Transaction[]; hasMore: boolean; nextCursor?: string }> {
   const { userId, ...baseFilters } = filters;
   const result = await getTransactionsByGroupUseCase(
     groupId,
-    buildTransactionRepositoryOptions(baseFilters, {
+    buildTransactionRepositoryOptions(ownerOnly ? filters : baseFilters, {
       ...(cursor ? { cursor } : {}),
-      reserveViewerId: userId,
+      reserveViewerId: userId ?? null,
     })
   );
   const nextCursor = result.hasMore ? encodeNextCursor(result.data) : undefined;
@@ -162,7 +163,7 @@ async function fetchReserveTransactionsWindow(
 
 export function buildTransactionRepositoryOptions(
   filters: ResolvedTransactionFilters,
-  options?: { cursor?: string; limit?: number; reserveViewerId?: string | undefined }
+  options?: { cursor?: string; limit?: number; reserveViewerId?: string | null | undefined }
 ): TransactionFilterOptions {
   const decodedCursor = options?.cursor?.trim()
     ? decodeTransactionCursor(options.cursor.trim())
@@ -241,7 +242,12 @@ async function getCachedTransactionsListData(
   let hasMore: boolean;
   let nextCursor: string | undefined;
   if (query.reserve) {
-    const transactionResult = await fetchReserveTransactionsWindow(groupId, filters);
+    const transactionResult = await fetchReserveTransactionsWindow(
+      groupId,
+      filters,
+      undefined,
+      userRole === 'member'
+    );
     rows = transactionResult.transactions;
     hasMore = transactionResult.hasMore;
     nextCursor = transactionResult.nextCursor;
@@ -278,7 +284,12 @@ export async function fetchTransactionsWindow(
 }> {
   const filters = resolveTransactionsFilters(query, currentUser);
   if (query.reserve) {
-    return fetchReserveTransactionsWindow(groupId, filters, query.cursor);
+    return fetchReserveTransactionsWindow(
+      groupId,
+      filters,
+      query.cursor,
+      currentUser.role === 'member'
+    );
   }
   const repoOptions = buildTransactionRepositoryOptions(filters, {
     ...(query.cursor ? { cursor: query.cursor } : {}),

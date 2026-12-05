@@ -237,13 +237,14 @@ export default function ReportsContent({
           <TopExpensesRanking
             items={section.topExpenses}
             periodExpenses={section.expenses}
-            hrefForCategory={(categoryKey) =>
+            hrefForCategory={(categoryKey, categoryId) =>
               withReturnTo(
                 buildReportsCategoryTransactionsHref({
                   preset,
                   customRange,
                   scope: selectedScope,
                   categoryKey,
+                  categoryId,
                   window: data.currentWindow,
                 }),
                 here

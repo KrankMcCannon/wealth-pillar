@@ -20,7 +20,7 @@ const RANKING_VISIBLE = 3;
 interface TopExpensesRankingProps {
   items: TopExpenseRow[];
   periodExpenses: number;
-  hrefForCategory?: (categoryKey: string) => string;
+  hrefForCategory?: (categoryKey: string, categoryId: string) => string | undefined;
 }
 
 function spendSharePercent(total: number, periodExpenses: number): number {
@@ -149,7 +149,7 @@ export function TopExpensesRanking({
       </h3>
       <div id={listId} className="flex flex-col">
         {visible.map((row) => {
-          const href = hrefForCategory?.(row.key);
+          const href = hrefForCategory?.(row.key, row.id);
           const percent = spendSharePercent(Math.abs(row.total), shareBase);
           const percentLabel =
             row.total < 0 ? t('incomeOffset') : t('percentOfExpenses', { percent });

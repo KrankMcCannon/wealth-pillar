@@ -1,4 +1,4 @@
-import { moneyToMinorUnits, minorUnitsToPresentation } from '@/lib/utils/exact-money';
+import { minorUnitsToPresentation } from '@/lib/utils/exact-money';
 import { ledgerRowCount, type LedgerEntry as Transaction } from '@/server/ledger/aggregate';
 import { financialDateKey } from '@/lib/utils/financial-date';
 import type { Account, Category } from '@/lib/types';
@@ -11,6 +11,10 @@ import {
   foldCashFlow,
   type Movement,
 } from '@/server/ledger';
+import {
+  createReportCategoryResolver,
+  reportExpenseContribution,
+} from './report-contribution.logic';
 import type {
   AccountTypeSummary,
   ReportPeriodSummary,
@@ -151,8 +155,7 @@ export function computeCategoryStats(
   accounts: Account[] = [],
   prepared?: PreparedReportsCalculations
 ) {
-  const categoryMap = new Map(categories.map((c) => [c.id, c]));
-  const categoryByKey = new Map(categories.map((c) => [c.key.toLowerCase(), c]));
+  const resolveCategory = createReportCategoryResolver(categories);
   const statsMap = new Map<
     string,
     { id: string; key: string; name: string; type: string; total: bigint; color: string }
@@ -161,10 +164,7 @@ export function computeCategoryStats(
   const addExpense = (tx: Transaction, amount: bigint) => {
     if (amount <= BigInt(0)) return;
     const catId = tx.category;
-    let catKey = catId;
-    const category = categoryMap.get(catId) || categoryByKey.get(catId.toLowerCase());
-    if (category) catKey = category.id;
-
+    const { identity: catKey, category } = resolveCategory(catId);
     if (!statsMap.has(catKey)) {
       statsMap.set(catKey, {
         id: catKey,
@@ -179,16 +179,12 @@ export function computeCategoryStats(
   };
 
   for (const tx of transactionsInWindow(transactions, window, prepared)) {
-    const movement = movementFor(tx, accounts, prepared);
-    if (userId === undefined) {
-      if (tx.type !== 'expense') continue;
-      addExpense(tx, moneyToMinorUnits(tx.amount));
-      continue;
-    }
-    for (const leg of movement.cashLegs) {
-      if (leg.userId !== userId || leg.signedCents <= BigInt(0)) continue;
-      addExpense(tx, leg.signedCents);
-    }
+    const contribution = reportExpenseContribution(
+      tx,
+      userId,
+      userId ? movementFor(tx, accounts, prepared) : undefined
+    );
+    if (contribution) addExpense(tx, contribution.cents);
   }
 
   return Array.from(statsMap.values(), (row) => ({

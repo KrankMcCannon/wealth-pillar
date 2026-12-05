@@ -35,7 +35,7 @@ export interface TransactionFilterOptions {
   /** When false, skips COUNT(*) and uses limit+1 overflow for hasMore (keyset / infinite scroll). Default false. */
   countTotal?: boolean;
   /** Reserve drill-through: classify both accounts in SQL before keyset pagination. */
-  reserveViewerId?: string;
+  reserveViewerId?: string | null;
 }
 
 export type TransactionLedgerRow = Omit<typeof transactions.$inferSelect, 'created_at'> & {
@@ -53,16 +53,49 @@ function transactionConditions(id: string, scope?: TransactionScope) {
   );
 }
 
+// Keep the type predicate on the ledger row for the transfer keyset index.
+// Same-group endpoint checks and destination/source ownership mirror
+// classifyMovement; integration tests compare both sides at real SQL level.
+function reserveContributionsPredicate(viewerId: string | null) {
+  return sql`${transactions.type} = 'transfer' and ${transactions.amount} <> 0 and exists (
+          select 1
+          from accounts reserve_source
+          inner join accounts reserve_destination
+            on reserve_destination.id = ${transactions.to_account_id}
+           and reserve_destination.group_id = ${transactions.group_id}
+          where reserve_source.id = ${transactions.account_id}
+            and reserve_source.group_id = ${transactions.group_id}
+            and (
+              (coalesce(reserve_source.liquidity, case when reserve_source.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'spendable'
+               and coalesce(reserve_destination.liquidity, case when reserve_destination.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'reserve')
+              or
+              (coalesce(reserve_source.liquidity, case when reserve_source.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'reserve'
+               and coalesce(reserve_destination.liquidity, case when reserve_destination.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'spendable')
+            )
+            and (
+              ${viewerId}::uuid is null
+              or coalesce(
+                case when cardinality(reserve_destination.user_ids) = 1 then reserve_destination.user_ids[1] end,
+                case when cardinality(reserve_source.user_ids) = 1 then reserve_source.user_ids[1] end,
+                ${transactions.user_id}
+              ) = ${viewerId}::uuid
+            )
+        )`;
+}
+
 export class TransactionsRepository {
   /** SQL removes per-entry payloads while retaining every dimension used by the ledger rules. */
   static async aggregateByGroup(
     groupId: string,
-    options: Pick<TransactionFilterOptions, 'startDate' | 'endDate' | 'categoryKeys'> = {},
+    options: Pick<
+      TransactionFilterOptions,
+      'startDate' | 'endDate' | 'categoryKeys' | 'reserveViewerId'
+    > & { aggregateLimit?: number } = {},
     executor?: DbExecutor
   ): Promise<FinancialLedgerRow[]> {
     if (!groupId?.trim()) throw new Error('Group ID is required');
-    const read = () =>
-      resolveDb(executor)
+    const read = () => {
+      const query = resolveDb(executor)
         .select({
           date: transactions.date,
           user_id: transactions.user_id,
@@ -77,6 +110,9 @@ export class TransactionsRepository {
         .where(
           and(
             eq(transactions.group_id, groupId),
+            options.reserveViewerId !== undefined
+              ? reserveContributionsPredicate(options.reserveViewerId)
+              : undefined,
             options.startDate
               ? sql`${transactions.date} >= ${financialDateKey(options.startDate)}`
               : undefined,
@@ -94,8 +130,11 @@ export class TransactionsRepository {
           transactions.account_id,
           transactions.to_account_id,
           transactions.type,
-          transactions.category
+          transactions.category,
+          ...(options.reserveViewerId !== undefined ? [sql`sign(${transactions.amount})`] : [])
         );
+      return options.aggregateLimit ? query.limit(options.aggregateLimit) : query;
+    };
     return executor ? await read() : await readWithRetry(read);
   }
 
@@ -188,36 +227,7 @@ export class TransactionsRepository {
       filterConditions.push(eq(transactions.type, options.type));
     }
     if (options?.reserveViewerId !== undefined) {
-      // Keep this predicate on transactions.type so PostgreSQL can use the partial
-      // transfer keyset index. Both account rows are constrained to the movement's
-      // group; the attribution exactly mirrors classifyMovement: destination's sole
-      // owner, then source's sole owner, then the transaction user.
-      filterConditions.push(
-        sql`${transactions.type} = 'transfer' and exists (
-          select 1
-          from accounts reserve_source
-          inner join accounts reserve_destination
-            on reserve_destination.id = ${transactions.to_account_id}
-           and reserve_destination.group_id = ${transactions.group_id}
-          where reserve_source.id = ${transactions.account_id}
-            and reserve_source.group_id = ${transactions.group_id}
-            and (
-              (coalesce(reserve_source.liquidity, case when reserve_source.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'spendable'
-               and coalesce(reserve_destination.liquidity, case when reserve_destination.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'reserve')
-              or
-              (coalesce(reserve_source.liquidity, case when reserve_source.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'reserve'
-               and coalesce(reserve_destination.liquidity, case when reserve_destination.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'spendable')
-            )
-            and (
-              ${options.reserveViewerId}::uuid is null
-              or coalesce(
-                case when cardinality(reserve_destination.user_ids) = 1 then reserve_destination.user_ids[1] end,
-                case when cardinality(reserve_source.user_ids) = 1 then reserve_source.user_ids[1] end,
-                ${transactions.user_id}
-              ) = ${options.reserveViewerId}::uuid
-            )
-        )`
-      );
+      filterConditions.push(reserveContributionsPredicate(options.reserveViewerId));
     }
     if (options?.accountId) {
       filterConditions.push(

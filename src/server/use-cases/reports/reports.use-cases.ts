@@ -1,10 +1,11 @@
 import type { LedgerEntry as Transaction } from '@/server/ledger/aggregate';
-import { financialDateTime } from '@/lib/utils/financial-date';
+import { financialDateTime, financialDateKey } from '@/lib/utils/financial-date';
 import type { Account, Budget, BudgetPeriod, User } from '@/lib/types';
 import { formatDateShort, toDateString, toDateTime } from '@/lib/utils';
 import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { BudgetPeriodsRepository } from '@/server/repositories/budget-periods.repository';
 import { CategoriesRepository } from '@/server/repositories/categories.repository';
+import { ReportContributionsRepository } from '@/server/repositories/report-contributions.repository';
 import { TransactionsRepository } from '@/server/repositories/transactions.repository';
 import { UsersRepository } from '@/server/repositories/users.repository';
 import { resolvePeriodBudgets } from '@/server/use-cases/budget-periods/period-budgets.logic';
@@ -171,7 +172,11 @@ export async function getReportsTransactionsUseCase(
   groupId: string,
   window: { startDate: Date; endDate: Date }
 ): Promise<{ transactions: Transaction[]; hasMore: boolean }> {
-  const transactions = await TransactionsRepository.aggregateByGroup(groupId, window);
+  const transactions = await ReportContributionsRepository.overview({
+    groupId,
+    start: financialDateKey(window.startDate),
+    end: financialDateKey(window.endDate),
+  });
   return { transactions, hasMore: false };
 }
 

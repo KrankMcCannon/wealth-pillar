@@ -5,6 +5,7 @@ export const smokeCases = [
     'accounts.spec.ts',
     'persists account defaults and preserves the saved classification on reopen',
   ],
+  ['reports.spec.ts', 'keeps report bounds on category drill-down and return'],
   ['dashboard-navigation.spec.ts', 'keeps bottom navigation mounted while switching tabs'],
   [
     'modals.spec.ts',

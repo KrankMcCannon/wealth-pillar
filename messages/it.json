@@ -535,7 +535,11 @@
         "deleteErrorTitle": "Impossibile eliminare il periodo",
         "deleteErrorDescription": "Il periodo non è stato modificato."
       },
-      "allocatedLabel": "Assegnato"
+      "allocatedLabel": "Assegnato",
+      "liveCategories": "Categorie ricalcolate",
+      "savedSpending": "Spesa salvata alla chiusura",
+      "liveSpending": "Spesa ricalcolata",
+      "liveCategoryNote": "Le categorie e i movimenti qui sotto usano il registro attuale. Non ricostruiscono le singole righe della fotografia salvata."
     }
   },
   "InvestmentsPage": {
@@ -1711,6 +1715,21 @@
         "emptyTitle": "Nessuna transazione",
         "emptyDescription": "Nessuna transazione trovata per questo budget nel periodo",
         "viewAll": "Vedi tutte"
+      },
+      "contributions": {
+        "heading": "Contributi al budget",
+        "net": "Netto: {amount}",
+        "floor": "Quando i crediti superano le spese, la spesa del budget resta a zero. Il netto dei contributi può essere negativo.",
+        "previous": "Prima pagina",
+        "next": "Altri contributi",
+        "expenses": "Addebiti",
+        "credits": "Crediti",
+        "empty": "Nessun contributo in questa pagina.",
+        "signedExpense": "Spesa",
+        "signedCredit": "Credito o rimborso",
+        "split": "Trasferimento personale",
+        "savings": "Movimento di riserva",
+        "allCategories": "Tutte le categorie"
       }
     },
     "Chart": {
@@ -2333,5 +2352,34 @@
     "retry": "Ricarica dati",
     "verifyOutcome": "Verifica esito",
     "loadError": "Caricamento non riuscito. Riprova o chiudi il modulo."
+  },
+  "ReportContributions": {
+    "title": "Dettaglio categoria",
+    "back": "Torna ai rapporti",
+    "total": "Totale dei contributi",
+    "groupScope": "Intero gruppo",
+    "personalScope": "Vista personale",
+    "groupBasis": "Spese esterne del gruppo. Rimborsi e trasferimenti interni non riducono questo totale lordo.",
+    "personalBasis": "Uscite della persona, inclusi i trasferimenti personali che incidono sul rapporto. I rimborsi sono entrate, non riduzioni di questo totale lordo.",
+    "expense": "Spesa",
+    "splitTransfer": "Trasferimento personale",
+    "empty": "Nessun contributo in questa parte dell’elenco.",
+    "next": "Altri contributi",
+    "first": "Prima pagina",
+    "adjustment": "Rettifica",
+    "totalUnavailable": "Totale non disponibile per questo intervallo. Scegli un intervallo più breve nei Rapporti.",
+    "liveView": "Totale ricalcolato dai movimenti attuali."
+  },
+  "ReserveContributions": {
+    "title": "Movimenti della riserva",
+    "basis": "Accantonamenti e prelievi tra conti spendibili e di riserva. Non sono entrate o spese esterne.",
+    "net": "Riserva netta",
+    "deposit": "Accantonamento",
+    "withdrawal": "Prelievo",
+    "unavailable": "Il riepilogo completo non è disponibile per questo intervallo. I movimenti qui sotto sono paginati.",
+    "empty": "Nessun movimento in questa pagina.",
+    "pages": "Pagine dei contributi",
+    "first": "Prima pagina",
+    "next": "Altri contributi"
   }
 }

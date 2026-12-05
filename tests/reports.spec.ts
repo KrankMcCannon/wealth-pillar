@@ -85,9 +85,9 @@ test('shows custom dates and only fetches budget-period details after expansion'
 test('keeps report bounds on category drill-down and return', async ({ page }) => {
   await page.goto('/it/reports?preset=monthly');
   await page.getByRole('link', { name: /E2E Food/ }).click();
-  await expect(page).toHaveURL(/\/transactions\?/);
-  await expect(page).toHaveURL(/dateRange=custom/);
-  await expect(page).toHaveURL(/category=e2e_food/);
+  await expect(page).toHaveURL(/\/reports\/contributions\?/);
+  await expect(page).toHaveURL(/category=[a-f0-9-]{36}/);
+  await expect(page.getByText('Totale dei contributi', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/startDate=/);
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Questo mese', exact: true })).toHaveAttribute(

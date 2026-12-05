@@ -29,15 +29,20 @@ vi.mock('@/server/repositories/users.repository', () => ({
 
 vi.mock('@/server/request-cache/services', () => ({
   getAllCategoriesDeduped: vi.fn(),
-  getAccountsByGroupDeduped: vi.fn(),
 }));
 
 vi.mock('../budgets/get-budgets.use-case', () => ({
   getBudgetsByUserUseCase: vi.fn(),
 }));
 
-vi.mock('../transactions/get-transactions.use-case', () => ({
-  getFinancialLedgerUseCase: vi.fn(),
+vi.mock('@/server/repositories/transactions.repository', () => ({
+  TransactionsRepository: { aggregateByGroup: vi.fn(), getByGroup: vi.fn() },
+}));
+vi.mock('@/server/repositories/db-executor', () => ({
+  consistentFinancialRead: (work: (executor: object) => unknown) => work({}),
+}));
+vi.mock('@/server/repositories/accounts.repository', () => ({
+  AccountsRepository: { findByGroup: vi.fn() },
 }));
 
 vi.mock('../reports/reports.use-cases', async () => {
@@ -52,14 +57,12 @@ vi.mock('../reports/reports.use-cases', async () => {
 
 import { BudgetPeriodsRepository } from '@/server/repositories/budget-periods.repository';
 import { UsersRepository } from '@/server/repositories/users.repository';
-import {
-  getAccountsByGroupDeduped,
-  getAllCategoriesDeduped,
-} from '@/server/request-cache/services';
+import { getAllCategoriesDeduped } from '@/server/request-cache/services';
 import { notFound } from 'next/navigation';
 import { getBudgetsByUserUseCase } from '../budgets/get-budgets.use-case';
 import { getProcessedUserPeriodsUseCase } from '../reports/reports.use-cases';
-import { getFinancialLedgerUseCase } from '../transactions/get-transactions.use-case';
+import { TransactionsRepository } from '@/server/repositories/transactions.repository';
+import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { getReportPeriodDetailPageData } from './report-period-detail-page.use-case';
 
 const owner = {
@@ -180,10 +183,15 @@ describe('getReportPeriodDetailPageData', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(UsersRepository.findById).mockResolvedValue(owner as never);
-    vi.mocked(getAccountsByGroupDeduped).mockResolvedValue([payroll]);
+    vi.mocked(AccountsRepository.findByGroup).mockResolvedValue([payroll]);
     vi.mocked(getBudgetsByUserUseCase).mockResolvedValue([foodBudget]);
     vi.mocked(getAllCategoriesDeduped).mockResolvedValue([foodCategory]);
-    vi.mocked(getFinancialLedgerUseCase).mockResolvedValue([tx()]);
+    vi.mocked(TransactionsRepository.aggregateByGroup).mockResolvedValue([tx()]);
+    vi.mocked(TransactionsRepository.getByGroup).mockResolvedValue({
+      data: [tx()],
+      hasMore: false,
+      total: 0,
+    });
   });
 
   it('returns summary and edit flags for the latest closed period without rewind', async () => {
@@ -204,9 +212,10 @@ describe('getReportPeriodDetailPageData', () => {
     expect(data.storedAmounts.spendableSpent).toBe(40);
     expect(data.periodBudgets).toEqual([foodBudget]);
     expect(data.budgetProgress[0]).toMatchObject({ id: 'b1', amount: 200, spent: 40 });
-    const [, start, end] = vi.mocked(getFinancialLedgerUseCase).mock.calls[0]!;
-    expect(start.toISOString()).toBe('2024-04-30T22:00:00.000Z');
-    expect(end.toISOString()).toBe('2024-05-31T21:59:59.999Z');
+    const [, window] = vi.mocked(TransactionsRepository.aggregateByGroup).mock.calls[0]!;
+    const { startDate: start, endDate: end } = window!;
+    expect(start!.toISOString()).toBe('2024-04-30T22:00:00.000Z');
+    expect(end!.toISOString()).toBe('2024-05-31T21:59:59.999Z');
   });
 
   it('does not surface live envelopes when a closed period has no snapshot', async () => {
@@ -303,6 +312,26 @@ describe('getReportPeriodDetailPageData', () => {
       'NOT_FOUND'
     );
     expect(notFound).toHaveBeenCalled();
+  });
+
+  it('links only the live category and keeps the saved amount separate', async () => {
+    const closed = closedPeriod({
+      budgets_snapshot: [foodBudget],
+      spendable_spent: 70,
+      category_spending: { food: 70 },
+    });
+    vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);
+    vi.mocked(getProcessedUserPeriodsUseCase).mockResolvedValue([closed]);
+    const data = await getReportPeriodDetailPageData('group-1', closed.id, owner, {
+      category: 'food',
+    });
+    expect(data.hasSavedSnapshot).toBe(true);
+    expect(data.storedAmounts.categorySpending).toEqual({ food: 70 });
+    expect(data.liveAmounts.categorySpending).toEqual({ food: 40 });
+    expect(data.liveContributions?.rows).toEqual([
+      { date: '2024-05-10', category: 'food', amount: 40, kind: 'expense' },
+    ]);
+    expect(data.snapshotMatchesLive).toBe(false);
   });
 
   it('calls notFound for a synthetic period id', async () => {
