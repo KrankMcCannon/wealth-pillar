@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { stitchSettings as s } from '@/styles/home-design-foundation';
 import { cn } from '@/lib/utils';
+import { useMounted } from '@/hooks/use-mounted';
 
 export interface SettingsRowProps {
   icon: ReactNode;
@@ -33,6 +34,7 @@ export function SettingsRow({
   pressed,
   bareIcon = false,
 }: Readonly<SettingsRowProps>) {
+  const mounted = useMounted();
   const rowClassName = cn(s.row, divider && s.rowDivider, className);
   const valueText = typeof value === 'string' && value.trim() ? value.trim() : undefined;
   const ariaLabel = valueText ? `${label}, ${valueText}` : undefined;
@@ -73,6 +75,8 @@ export function SettingsRow({
         type="button"
         className={rowClassName}
         onClick={onClick}
+        // A server-rendered button cannot handle its action before hydration.
+        disabled={!mounted}
         {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
         {...(pressed !== undefined ? { 'aria-pressed': pressed } : {})}
       >

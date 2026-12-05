@@ -87,7 +87,7 @@ jobs:
           POSTGRES_DB: wealth_pillar_test
         ports: ['127.0.0.1:5432:5432']
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d wealth_pillar_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5
@@ -144,7 +144,7 @@ jobs:
           POSTGRES_DB: wealth_pillar_e2e
         ports: ['127.0.0.1:5432:5432']
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d wealth_pillar_e2e"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5

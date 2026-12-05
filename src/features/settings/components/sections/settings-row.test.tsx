@@ -1,8 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { SettingsRow } from './settings-row';
 
 describe('SettingsRow', () => {
+  it('does not present a client-only action as enabled before hydration', () => {
+    const html = renderToString(<SettingsRow icon={<span />} label="Currency" onClick={vi.fn()} />);
+    expect(html).toMatch(/<button[^>]+disabled=""/);
+  });
+
   it('renders a button row and handles click', () => {
     const onClick = vi.fn();
     render(
@@ -14,7 +20,9 @@ describe('SettingsRow', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Currency/i }));
+    const button = screen.getByRole('button', { name: /Currency/i });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
     expect(onClick).toHaveBeenCalledOnce();
     expect(screen.getByText('EUR')).toBeInTheDocument();
   });
