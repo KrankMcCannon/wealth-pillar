@@ -46,7 +46,9 @@ function ModalRenderer() {
 
       {modal === 'budget' && <BudgetFormModal isOpen onClose={closeModal} editId={editId} />}
 
-      {modal === 'category' && <CategoryFormModal isOpen onClose={closeModal} editId={editId} />}
+      {modal === 'category' && (
+        <CategoryFormModal key={editId ?? 'new'} isOpen onClose={closeModal} editId={editId} />
+      )}
 
       {modal === 'recurring' && <RecurringFormModal isOpen onClose={closeModal} editId={editId} />}
 

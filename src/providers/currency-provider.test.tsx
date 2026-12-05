@@ -84,3 +84,21 @@ it('formats converted compact chart axes without incompatible decimal settings',
   );
   expect(screen.getByText('$1.2K')).toBeInTheDocument();
 });
+
+it('labels cached display rates with the observation date', () => {
+  render(
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ Currency: { displayRateDate: 'Indicative: {date}' } }}
+    >
+      <CurrencyProvider
+        snapshot={{ ...snapshot, rates: { USD: { ...snapshot.rates.USD, source: 'cache' } } }}
+        locale="en-US"
+      >
+        <Amount>{100}</Amount>
+      </CurrencyProvider>
+    </NextIntlClientProvider>
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('Indicative: 2026-11-02');
+  expect(screen.getByText('$120.00')).toBeInTheDocument();
+});

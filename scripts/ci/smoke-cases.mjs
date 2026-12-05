@@ -31,6 +31,7 @@ export const smokeCases = [
     'modals.spec.ts',
     'opens notification import with the standard settings panel and no fixed category',
   ],
+  ['modals.spec.ts', 'loads category usage on demand and keeps a used category protected'],
   ['pending-operations.spec.ts', 'retains the same pending operation across two tabs and reload'],
   [
     'pending-operations.spec.ts',

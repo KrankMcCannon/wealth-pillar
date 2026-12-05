@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from '@/i18n/routing';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Category } from '@/lib';
@@ -12,6 +12,8 @@ import {
   updateCategoryAction,
   deleteCategoryAction,
 } from '@/features/categories';
+import { getCategoryManagementAction } from '../actions/category-actions';
+import { withDeadline } from '@/lib/utils/with-deadline';
 import { isSystemCategory } from '@/features/categories/utils/category-helpers';
 import {
   EntityFormModal,
@@ -22,11 +24,7 @@ import {
 import { toast } from '@/hooks/use-toast';
 import { useFinancialCommand } from '@/hooks/use-financial-command';
 import { useRequiredGroupId } from '@/hooks';
-import {
-  useCategories,
-  useUsedCategoryKeys,
-  useReferenceDataStore,
-} from '@/stores/reference-data-store';
+import { useCategories, useReferenceDataStore } from '@/stores/reference-data-store';
 import { CategoryFormFields, type CategoryFormData } from './category-form-fields';
 
 interface CategoryFormModalProps {
@@ -44,7 +42,6 @@ function CategoryFormModal({ isOpen, onClose, editId }: Readonly<CategoryFormMod
   const financialCommand = useFinancialCommand();
 
   const storeCategories = useCategories();
-  const usedCategoryKeys = useUsedCategoryKeys();
   const addCategory = useReferenceDataStore((state) => state.addCategory);
   const updateCategory = useReferenceDataStore((state) => state.updateCategory);
   const removeCategory = useReferenceDataStore((state) => state.removeCategory);
@@ -55,8 +52,45 @@ function CategoryFormModal({ isOpen, onClose, editId }: Readonly<CategoryFormMod
     [editId, storeCategories]
   );
   const isCustomCategory = editingCategory ? !isSystemCategory(editingCategory) : true;
-  const isCategoryInUse = editingCategory ? usedCategoryKeys.includes(editingCategory.key) : false;
-  const canDelete = isEditMode && isCustomCategory && !isCategoryInUse;
+  const verifiedKey = isOpen && isEditMode && isCustomCategory ? editingCategory?.key : undefined;
+  const verifiedId = verifiedKey ? editId : null;
+  const [usage, setUsage] = useState<{
+    id: string;
+    key: string;
+    status: 'used' | 'unused' | 'error';
+  }>();
+  useEffect(() => {
+    if (!verifiedId || !verifiedKey) return;
+    let active = true;
+    withDeadline(getCategoryManagementAction())
+      .then(({ data }) => {
+        if (!active) return;
+        const verified = data?.categories.some(
+          (category) =>
+            category.id === verifiedId &&
+            category.group_id === groupId &&
+            category.key === verifiedKey
+        );
+        setUsage({
+          id: verifiedId,
+          key: verifiedKey,
+          status: !verified
+            ? 'error'
+            : data?.usedCategoryKeys.includes(verifiedKey)
+              ? 'used'
+              : 'unused',
+        });
+      })
+      .catch(() => {
+        if (active) setUsage({ id: verifiedId, key: verifiedKey, status: 'error' });
+      });
+    return () => {
+      active = false;
+    };
+  }, [verifiedId, verifiedKey, groupId]);
+  const usageStatus =
+    usage?.id === verifiedId && usage?.key === verifiedKey ? usage?.status : undefined;
+  const canDelete = usageStatus === 'unused';
   const title = isEditMode ? t('title.edit') : t('title.create');
 
   const categorySchema = useMemo(
@@ -313,7 +347,16 @@ function CategoryFormModal({ isOpen, onClose, editId }: Readonly<CategoryFormMod
         />
       )}
     >
-      {(form) => <CategoryFormFields form={form} isEditMode={isEditMode} />}
+      {(form) => (
+        <>
+          <CategoryFormFields form={form} isEditMode={isEditMode} />
+          {verifiedId && (usageStatus === undefined || usageStatus === 'error') ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t(usageStatus === 'error' ? 'usageUnavailable' : 'usageChecking')}
+            </p>
+          ) : null}
+        </>
+      )}
     </EntityFormModal>
   );
 }

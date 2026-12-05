@@ -12,7 +12,7 @@ import {
   validateEnum,
 } from '@/lib/utils/validation-utils';
 import { invalidateTransactionCaches } from '@/lib/utils/cache-utils';
-import { applyTransactionBalanceAdjustments } from '@/server/use-cases/transactions/transaction-balance';
+import { applyCreatedTransactionBalances } from '@/server/use-cases/transactions/transaction-balance';
 
 export async function createTransactionUseCase(
   data: CreateTransactionInput
@@ -53,16 +53,9 @@ export async function createTransactionUseCase(
       TransactionsRepository.create(insertData, tx)
     );
     if (!created) throw new Error('Failed to create transaction');
-    await performanceStage('tx.balance-write', () =>
-      applyTransactionBalanceAdjustments(created, 1, tx)
-    );
-    const { accountBalances, accountBalanceVersions } = await performanceStage(
-      'tx.balance-read',
-      () =>
-        TransactionsRepository.getAccountBalanceState(
-          [created.account_id, ...(created.to_account_id ? [created.to_account_id] : [])],
-          tx
-        )
+    const { accountBalances, accountBalanceVersions } = await applyCreatedTransactionBalances(
+      created,
+      tx
     );
     return { ...created, accountBalances, accountBalanceVersions };
   });

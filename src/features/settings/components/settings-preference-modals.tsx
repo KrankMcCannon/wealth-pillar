@@ -2,7 +2,6 @@
 
 import { withDeadline } from '@/lib/utils/with-deadline';
 
-import { useCurrency } from '@/providers/currency-provider';
 import { isCurrency } from '@/lib/currency/types';
 import { useCallback, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -20,7 +19,6 @@ import {
 } from '@/features/settings/utils/preference-options';
 
 function usePreferenceModalSave(preferenceKey: keyof UserPreferencesUpdate) {
-  const currency = useCurrency();
   const t = useTranslations('SettingsModals.PreferenceSelect');
   const { currentUser, onPreferenceUpdate } = useSettingsModalsContext();
   const { closeModal } = useModalState();
@@ -67,7 +65,6 @@ function usePreferenceModalSave(preferenceKey: keyof UserPreferencesUpdate) {
         });
         onPreferenceUpdate(preferenceKey, selectedValue);
         if (preferenceKey === 'currency' && isCurrency(selectedValue)) {
-          currency.setCurrency(selectedValue);
           router.refresh();
         }
         closeModal();
@@ -85,7 +82,7 @@ function usePreferenceModalSave(preferenceKey: keyof UserPreferencesUpdate) {
         setIsSaving(false);
       }
     },
-    [currency, closeModal, currentUser.id, onPreferenceUpdate, pathname, preferenceKey, router, t]
+    [closeModal, currentUser.id, onPreferenceUpdate, pathname, preferenceKey, router, t]
   );
 
   return { isSaving, onSave };

@@ -18,7 +18,6 @@ import {
   getAccountsByGroupDeduped,
   getAllCategoriesDeduped,
 } from '@/server/request-cache/services';
-import { getUsedCategoryKeysByGroupUseCase } from '@/server/use-cases/transactions/get-transactions.use-case';
 import { ModalProvider } from '@/providers/modal-provider';
 import { ReferenceDataUnavailable } from '@/providers/reference-data-unavailable';
 import { ReferenceDataInitializer } from '@/providers/reference-data-initializer';
@@ -170,9 +169,6 @@ async function ReferenceDataGate({
         performanceStage('categories', () =>
           withDeadline(getAllCategoriesDeduped(currentUser.group_id ?? undefined))
         ),
-        performanceStage('used-categories', () =>
-          withTimeout(getUsedCategoryKeysByGroupUseCase(groupId), 1500, [] as string[])
-        ),
       ]).catch(() => null),
     (result) => result === null
   );
@@ -180,7 +176,7 @@ async function ReferenceDataGate({
   if (!result) {
     return <ReferenceDataUnavailable>{children}</ReferenceDataUnavailable>;
   }
-  const [accounts, categories, usedCategoryKeys] = result;
+  const [accounts, categories] = result;
   const scopedAccounts = AccessScope.for(currentUser).filterShared(accounts || []);
 
   return (
@@ -188,7 +184,6 @@ async function ReferenceDataGate({
       data={{
         accounts: scopedAccounts,
         categories: categories || [],
-        usedCategoryKeys: usedCategoryKeys || [],
       }}
     >
       {children}

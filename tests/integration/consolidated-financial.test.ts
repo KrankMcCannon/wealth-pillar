@@ -4,6 +4,7 @@ import {
   setMemberTransferDestination,
 } from '@/server/use-cases/transactions/member-transfers';
 import { sendToMemberAction } from '@/features/transactions/actions/member-transfer-actions';
+import { getCategoryManagementAction } from '@/features/categories/actions/category-actions';
 import { getGroupUsersUseCase } from '@/server/use-cases/groups/groups.use-cases';
 import {
   createInvestmentAction,
@@ -287,6 +288,47 @@ it('persists one effect for concurrent submissions and replays the authoritative
     result: results[0],
   });
   expect((await createTransactionAction({ ...input(), amount: 1 }, operation)).error).toBeTruthy();
+});
+
+it('returns both trigger-updated balance revisions and keeps the original transfer receipt on replay', async () => {
+  const operationId = randomUUID();
+  const intent = {
+    ...input(),
+    type: 'transfer' as const,
+    to_account_id: destination,
+    amount: 0.03,
+  };
+  const created = await createTransactionAction(intent, operationId);
+  expect(created).toMatchObject({
+    error: null,
+    data: {
+      amount: 0.03,
+      accountBalances: { [account]: -0.03, [destination]: 0.03 },
+      accountBalanceVersions: { [account]: '1', [destination]: '1' },
+    },
+  });
+  const result = await createTransactionAction(
+    { ...intent, account_id: destination, to_account_id: account, amount: 0.01 },
+    randomUUID()
+  );
+  expect(result).toMatchObject({
+    error: null,
+    data: {
+      accountBalances: { [account]: -0.02, [destination]: 0.02 },
+      accountBalanceVersions: { [account]: '2', [destination]: '2' },
+    },
+  });
+  const persisted = await client`
+    select id, balance::text as balance, balance_version::text as version from accounts
+    where id in (${account}, ${destination})`;
+  expect(persisted).toEqual(
+    expect.arrayContaining([
+      { id: account, balance: '-0.02', version: '2' },
+      { id: destination, balance: '0.02', version: '2' },
+    ])
+  );
+  expect(await createTransactionAction(intent, operationId)).toEqual(created);
+  expect((await client`select count(*)::int as count from transactions`)[0]?.count).toBe(2);
 });
 
 const createInvestmentIntent = (operationId: string) =>
@@ -676,6 +718,26 @@ it('removes a group without leaving financial references or stale membership', a
   expect(await client`select id from accounts where group_id=${group}`).toHaveLength(0);
   expect(await client`select id from transactions where group_id=${group}`).toHaveLength(0);
   expect((await client`select group_id from users where id=${actorId}`)[0]?.group_id).toBeNull();
+});
+
+it('returns only the authenticated group category usage from the migrated database', async () => {
+  await client`insert into categories(key,label,icon,color,group_id)
+    values('foreign_food','Synthetic','Circle','#000000',${foreignGroup})`;
+  await client`insert into budgets(description,amount,type,categories,user_id,group_id)
+    values('Foreign synthetic budget',10,'monthly','["foreign_food"]'::jsonb,${otherId},${foreignGroup})`;
+  expect((await createTransactionAction(input(), randomUUID())).error).toBeNull();
+  const own = await getCategoryManagementAction();
+  expect(own.error).toBeNull();
+  expect(own.data?.usedCategoryKeys).toEqual(['synthetic_food']);
+  expect(own.data?.categories.some((category) => category.key === 'foreign_food')).toBe(false);
+  session.actor = { ...actor, id: otherId, group_id: foreignGroup, role: 'member' };
+  const foreign = await getCategoryManagementAction();
+  expect(foreign.data?.usedCategoryKeys).toEqual(['foreign_food']);
+  expect(foreign.data?.categories.some((category) => category.key === 'synthetic_food')).toBe(
+    false
+  );
+  session.actor = null;
+  expect((await getCategoryManagementAction()).data).toBeNull();
 });
 
 it('rejects a category owned by another group at the database boundary', async () => {

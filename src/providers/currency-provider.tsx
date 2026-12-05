@@ -2,7 +2,7 @@
 import { createContext, useContext, useMemo, useState } from 'react';
 import { formatCurrencyLocale } from '@/lib/utils/currency-formatter';
 import { useTranslations } from 'next-intl';
-import type { Currency, CurrencySnapshot } from '@/lib/currency/types';
+import type { Currency, CurrencySnapshot, ExchangeRate } from '@/lib/currency/types';
 
 const defaults = { currency: 'EUR' as Currency, rates: {} };
 const CurrencyContext = createContext<
@@ -31,9 +31,12 @@ export function CurrencyProvider({
     }),
     [snapshot, currency, locale]
   );
+  const rate = snapshot.rates[currency];
   return (
     <CurrencyContext.Provider value={value}>
-      {currency !== 'EUR' && !snapshot.rates[currency] ? <CurrencyFallbackNotice /> : null}
+      {currency !== 'EUR' && (!rate || rate.source === 'cache') ? (
+        <CurrencyRateNotice rate={rate} />
+      ) : null}
       {children}
     </CurrencyContext.Provider>
   );
@@ -65,11 +68,11 @@ export function useCurrency() {
   );
 }
 
-function CurrencyFallbackNotice() {
+function CurrencyRateNotice({ rate }: { rate: ExchangeRate | undefined }) {
   const t = useTranslations('Currency');
   return (
     <p role="status" className="bg-muted px-4 py-2 text-sm text-foreground">
-      {t('unavailable')}
+      {rate ? t('displayRateDate', { date: rate.date }) : t('unavailable')}
     </p>
   );
 }

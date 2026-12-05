@@ -33,12 +33,15 @@ vi.mock('@/components/form/selection-modal', () => ({
     <button onClick={() => onSave('USD')}>Save USD</button>
   ),
 }));
-function Setup() {
+function Setup({ currency = 'EUR' }: { currency?: 'EUR' | 'USD' }) {
   return (
     <CurrencyProvider
       snapshot={{
-        currency: 'EUR',
-        rates: { USD: { base: 'EUR', quote: 'USD', rate: 1.2, date: '2026-11-02' } },
+        currency,
+        rates:
+          currency === 'USD'
+            ? { USD: { base: 'EUR', quote: 'USD', rate: 1.2, date: '2026-11-02' } }
+            : {},
       }}
       locale="en-US"
     >
@@ -48,18 +51,20 @@ function Setup() {
   );
 }
 beforeEach(() => vi.clearAllMocks());
-it('changes the whole app currency only after persistence succeeds', async () => {
+it('updates the whole app only after persistence and the refreshed currency snapshot', async () => {
   let complete!: (value: Awaited<ReturnType<typeof updateUserPreferencesAction>>) => void;
   vi.mocked(updateUserPreferencesAction).mockReturnValue(
     new Promise((resolve) => {
       complete = resolve;
     })
   );
-  render(<Setup />);
+  const { rerender } = render(<Setup />);
   fireEvent.click(screen.getByText('Save USD'));
   expect(screen.getByText('€100.00')).toBeInTheDocument();
   expect(mocks.close).not.toHaveBeenCalled();
   await act(async () => complete({ data: { currency: 'USD' } as never, error: null }));
+  expect(screen.getByText('€100.00')).toBeInTheDocument();
+  rerender(<Setup currency="USD" />);
   expect(screen.getByText('$120.00')).toBeInTheDocument();
   expect(mocks.update).toHaveBeenCalledWith('currency', 'USD');
   expect(mocks.refresh).toHaveBeenCalled();

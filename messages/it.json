@@ -1028,6 +1028,8 @@
       "accountFallback": "conto"
     },
     "FormModal": {
+      "usageChecking": "Verifica dell’utilizzo della categoria…",
+      "usageUnavailable": "Non posso verificare l’utilizzo della categoria. Riapri il modulo per riprovare a eliminarla.",
       "validation": {
         "descriptionMin": "La descrizione deve contenere almeno 2 caratteri",
         "amountRequired": "L'importo è obbligatorio",
@@ -2472,6 +2474,7 @@
     "base": "Importi contabili in EUR. Cambi giornalieri gratuiti da Frankfurter.",
     "unavailable": "Cambio non disponibile: gli importi restano visibili in EUR. Riprova più tardi.",
     "rate": "1 EUR = {rate} {currency} · cambio del {date} · Frankfurter",
+    "displayRateDate": "Importi indicativi · cambio del {date}",
     "saveUnavailable": "Cambio alla data di acquisto non disponibile. I dati non sono stati salvati: riprova più tardi.",
     "investmentConflict": "Questo investimento è cambiato mentre lo modificavi. Riaprilo per vedere i dati aggiornati prima di riprovare."
   },
