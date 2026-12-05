@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { type DefaultValues, type FieldValues, type UseFormReturn, useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { withDeadline, ActionTimeoutError } from '@/lib/utils/with-deadline';
@@ -40,6 +40,7 @@ export type EntityFormDeletionOutcome =
   { status: 'confirmed' } | { status: 'rejected' } | { status: 'uncertain' };
 
 export interface EntityFormModalFooterActions {
+  requestClose: () => void;
   openDeleteDialog?: () => void;
 }
 
@@ -63,6 +64,8 @@ export interface EntityFormModalProps<
   ) => ReactNode;
   deletion?: EntityFormModalDeletionProps;
   disableOutsideClose?: boolean;
+  /** A user-initiated exit with a dirty, unsubmitted form needs an explicit discard. */
+  protectUnsavedChanges?: boolean;
   repositionInputs?: boolean;
   formClassName?: string;
   bodyClassName?: string;
@@ -95,6 +98,7 @@ export function EntityFormModal<TInput extends FieldValues, TOutput extends Fiel
   footer,
   deletion,
   disableOutsideClose = false,
+  protectUnsavedChanges = false,
   repositionInputs = false,
   formClassName = formModalStyles.formColumn,
   bodyClassName = formModalStyles.scrollBody,
@@ -108,6 +112,9 @@ export function EntityFormModal<TInput extends FieldValues, TOutput extends Fiel
 }: EntityFormModalProps<TInput, TOutput>) {
   const tStatus = useTranslations('FormStatus');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const keepEditingButton = useRef<HTMLButtonElement>(null);
+  const discardReturnFocus = useRef<HTMLElement | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteOutcomeUncertain, setDeleteOutcomeUncertain] = useState(false);
   const [canRetryDelete, setCanRetryDelete] = useState(false);
@@ -121,6 +128,39 @@ export function EntityFormModal<TInput extends FieldValues, TOutput extends Fiel
   const { isDirty, isSubmitting } = form.formState;
   const hasErrors = Object.keys(form.formState.errors).length > 0;
   const recoveryState = onSubmit.recoveryState ?? 'none';
+  const dirtyDraft = protectUnsavedChanges && isDirty && recoveryState === 'none';
+  const blockedClose = isSubmitting || isDeleting || deleteOutcomeUncertain;
+  const rootError = form.formState.errors.root?.message;
+
+  useEffect(() => {
+    if (discardOpen && isOpen) {
+      keepEditingButton.current?.focus();
+      return;
+    }
+    const previous = discardReturnFocus.current;
+    discardReturnFocus.current = null;
+    if (isOpen && previous?.isConnected) previous.focus();
+  }, [discardOpen, isOpen]);
+
+  function requestClose() {
+    if (blockedClose) return;
+    if (!dirtyDraft) {
+      onClose();
+      return;
+    }
+    if (discardOpen) return;
+    const active = document.activeElement;
+    discardReturnFocus.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+    setDiscardOpen(true);
+  }
+
+  function discardDraft() {
+    discardReturnFocus.current = null;
+    reset(resetValues ?? defaultValues);
+    setDiscardOpen(false);
+    onClose();
+  }
 
   useEffect(() => {
     if (isOpen && !isLoading && !isDirty && !isSubmitting && !hasErrors) {
@@ -183,38 +223,66 @@ export function EntityFormModal<TInput extends FieldValues, TOutput extends Fiel
     }
   });
 
-  const footerActions: EntityFormModalFooterActions = deletion?.enabled ? { openDeleteDialog } : {};
+  const footerActions: EntityFormModalFooterActions = {
+    requestClose,
+    ...(deletion?.enabled ? { openDeleteDialog } : {}),
+  };
   const formOpen = isOpen && !deleteOpen;
 
   return (
     <>
       <ModalWrapper
         isOpen={formOpen}
-        onOpenChange={onClose}
-        title={step?.title ?? title}
-        {...(description !== undefined ? { description } : {})}
+        onOpenChange={(open) => !open && requestClose()}
+        title={discardOpen ? tStatus('discardTitle') : (step?.title ?? title)}
+        {...(discardOpen
+          ? { description: tStatus('discardDescription') }
+          : description !== undefined
+            ? { description }
+            : {})}
         disableOutsideClose={
-          disableOutsideClose ||
-          isDeleting ||
-          deleteOutcomeUncertain ||
-          form.formState.isSubmitting ||
-          Boolean(step)
+          disableOutsideClose || blockedClose || Boolean(step) || dirtyDraft || discardOpen
         }
         repositionInputs={!step && repositionInputs}
         fitVisualViewport={Boolean(step)}
         isLoading={isLoading}
         {...wrapperProps}
-        showCloseButton={step ? false : (wrapperProps?.showCloseButton ?? true)}
+        showCloseButton={!step && (wrapperProps?.showCloseButton ?? true)}
+        drawerCloseClassName={cn(wrapperProps?.drawerCloseClassName, discardOpen && 'invisible')}
+        onCloseButtonClick={
+          dirtyDraft && !blockedClose ? requestClose : wrapperProps?.onCloseButtonClick
+        }
+        onPointerDownOutside={
+          dirtyDraft && !blockedClose && !step && !discardOpen && !disableOutsideClose
+            ? (event) => {
+                if (event.defaultPrevented) return;
+                event.preventDefault();
+                requestClose();
+              }
+            : wrapperProps?.onPointerDownOutside
+        }
         onEscapeKeyDown={
-          step
+          discardOpen
             ? (event) => {
                 event.preventDefault();
-                step.onBack();
+                setDiscardOpen(false);
               }
-            : wrapperProps?.onEscapeKeyDown
+            : step
+              ? (event) => {
+                  event.preventDefault();
+                  step.onBack();
+                }
+              : dirtyDraft && !blockedClose
+                ? (event) => {
+                    wrapperProps?.onEscapeKeyDown?.(event);
+                    if (event.defaultPrevented) return;
+                    event.preventDefault();
+                    requestClose();
+                  }
+                : wrapperProps?.onEscapeKeyDown
         }
         leadingAction={
-          step ? (
+          discardOpen ? undefined : step ? (
             <button
               type="button"
               onClick={step.onBack}
@@ -238,9 +306,14 @@ export function EntityFormModal<TInput extends FieldValues, TOutput extends Fiel
         }
       >
         <form
-          hidden={Boolean(step)}
+          hidden={Boolean(step) || discardOpen}
+          inert={Boolean(step) || discardOpen}
           onSubmit={handleSubmit}
-          className={cn('flex min-h-0 flex-1 flex-col', formClassName)}
+          className={cn(
+            'flex min-h-0 flex-1 flex-col',
+            formClassName,
+            (step || discardOpen) && 'hidden'
+          )}
         >
           <ModalBody className={bodyClassName}>
             <FieldGroup className={formModalStyles.fieldsColumn}>
@@ -252,8 +325,17 @@ export function EntityFormModal<TInput extends FieldValues, TOutput extends Fiel
                   </button>
                 </div>
               ) : null}
-              {autoRootError && form.formState.errors.root?.message ? (
-                <ModalRootError message={form.formState.errors.root.message} />
+              {autoRootError && rootError ? <ModalRootError message={rootError} /> : null}
+              {recoveryState !== 'none' && !(autoRootError && rootError) ? (
+                <p role="status" className={formModalStyles.errorBanner}>
+                  {tStatus(
+                    recoveryState === 'reenter'
+                      ? 'restoredPending'
+                      : recoveryState === 'identity_missing'
+                        ? 'checkStateBeforeRetry'
+                        : 'outcomeUnknown'
+                  )}
+                </p>
               ) : null}
               {deleteOutcomeUncertain || recoveryState === 'verify' || recoveryState === 'retry' ? (
                 <fieldset disabled className="min-w-0 border-0 p-0">
@@ -320,6 +402,27 @@ export function EntityFormModal<TInput extends FieldValues, TOutput extends Fiel
           ) : null}
         </form>
         {step?.render(form)}
+        {discardOpen ? (
+          <ModalFooter className={footerClassName}>
+            <div className={formModalStyles.footer.dualRow}>
+              <button
+                type="button"
+                className={formModalStyles.footer.dualCancel}
+                onClick={discardDraft}
+              >
+                {tStatus('discardConfirm')}
+              </button>
+              <button
+                ref={keepEditingButton}
+                type="button"
+                className={formModalStyles.footer.dualSubmit}
+                onClick={() => setDiscardOpen(false)}
+              >
+                {tStatus('continueEditing')}
+              </button>
+            </div>
+          </ModalFooter>
+        ) : null}
       </ModalWrapper>
 
       {deletion ? (

@@ -294,3 +294,96 @@ it('resets raw inputs and submits only the parsed output to the payload handler'
   expect(submit).toHaveBeenCalledExactlyOnceWith({ amount: 12, enabled: false });
   expect(screen.getByLabelText('Amount')).toHaveValue('012');
 });
+
+describe('dirty drafts', () => {
+  function DraftHarness({
+    onClose,
+    onSubmit = async () => {},
+  }: {
+    onClose: () => void;
+    onSubmit?: Parameters<typeof EntityFormModal<{ name: string }>>[0]['onSubmit'];
+  }) {
+    return (
+      <EntityFormModal
+        isOpen
+        protectUnsavedChanges
+        onClose={onClose}
+        title="Draft"
+        schema={schema}
+        defaultValues={{ name: 'Initial' }}
+        onSubmit={onSubmit}
+        footer={(_, pending, { requestClose }) => (
+          <>
+            <button type="button" onClick={requestClose}>
+              Cancel
+            </button>
+            <button type="submit" disabled={pending}>
+              Save
+            </button>
+          </>
+        )}
+      >
+        {(form) => <input aria-label="Draft description" {...form.register('name')} />}
+      </EntityFormModal>
+    );
+  }
+
+  it('lets a pristine form close immediately', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<DraftHarness onClose={onClose} />);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByText('discardTitle')).not.toBeInTheDocument();
+  });
+
+  it('keeps fields mounted, defaults to keep editing and only discards on explicit confirmation', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<DraftHarness onClose={onClose} />);
+
+    const draft = screen.getByRole('textbox', { name: 'Draft description' });
+    await user.type(draft, ' Edited');
+    await user.click(screen.getByRole('button', { name: 'closeDialog' }));
+
+    const keep = screen.getByRole('button', { name: 'continueEditing' });
+    expect(keep).toHaveFocus();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('discardTitle');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(draft).toHaveValue('Initial Edited');
+    expect(screen.getByRole('button', { name: 'closeDialog' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'discardConfirm' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('blocks exit while sending and never treats an uncertain operation as an unsaved draft', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const pending = new Promise<void>(() => {});
+    const onSubmit = vi.fn(() => pending);
+    const { rerender } = render(<DraftHarness onClose={onClose} onSubmit={onSubmit} />);
+    await user.type(screen.getByRole('textbox'), ' Edited');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('discardTitle')).not.toBeInTheDocument();
+
+    // A remount after a request may restore the operation without an inline error yet.
+    const restored = Object.assign(async () => {}, {
+      recoveryState: 'verify' as const,
+      verifyPending: vi.fn(async () => {}),
+    });
+    rerender(<DraftHarness key="restored" onClose={onClose} onSubmit={restored} />);
+    expect(screen.getByRole('status')).toHaveTextContent('outcomeUnknown');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'verifyOutcome' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'closeDialog' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByText('discardTitle')).not.toBeInTheDocument();
+  });
+});

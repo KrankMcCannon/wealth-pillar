@@ -29,6 +29,7 @@ interface EditClosingDateModalProps {
   isOpen: boolean;
   onClose: () => void;
   userId: string;
+  userName?: string;
   period?: Pick<BudgetPeriod, 'id' | 'start_date' | 'end_date'> | null;
   editStart?: boolean;
   editEnd?: boolean;
@@ -108,11 +109,13 @@ function EditClosingDateModal({
   isOpen,
   onClose,
   userId,
+  userName,
   period,
   editStart = false,
   editEnd = true,
 }: Readonly<EditClosingDateModalProps>) {
   const t = useTranslations('Budgets.PeriodManager');
+  const ux = useTranslations('Budgets.UX');
   const locale = useLocale();
   const router = useRouter();
   const today = todayDateString();
@@ -292,17 +295,27 @@ function EditClosingDateModal({
       )}
     >
       {(form) => (
-        <EditClosingDateFields
-          form={form}
-          periodStartDate={periodStartDate}
-          editStart={editStart}
-          editEnd={editEnd}
-          startDateLabel={t('fields.startDate.label')}
-          endDateLabel={t('fields.endDate.label')}
-          noClosedPeriodAlert={t('noClosedPeriodAlert')}
-          oldEnd={closedPeriod?.end_date ? toDateOnlyString(closedPeriod.end_date) : '—'}
-          oldStart={periodStartDate ?? ''}
-        />
+        <>
+          {userName ? (
+            <p className="text-sm font-medium">{ux('context', { name: userName })}</p>
+          ) : null}
+          {closedPeriod?.id ? (
+            <p className="text-sm text-modal-fg-muted">
+              {t(usesPeriodDatesAction ? 'editDatesHint' : 'editClosingDateHint')}
+            </p>
+          ) : null}
+          <EditClosingDateFields
+            form={form}
+            periodStartDate={periodStartDate}
+            editStart={editStart}
+            editEnd={editEnd}
+            startDateLabel={t('fields.startDate.label')}
+            endDateLabel={t('fields.endDate.label')}
+            noClosedPeriodAlert={t('noClosedPeriodAlert')}
+            oldEnd={closedPeriod?.end_date ? toDateOnlyString(closedPeriod.end_date) : '—'}
+            oldStart={periodStartDate ?? ''}
+          />
+        </>
       )}
     </EntityFormModal>
   );

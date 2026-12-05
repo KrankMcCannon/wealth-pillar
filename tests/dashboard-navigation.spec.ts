@@ -28,6 +28,28 @@ test.describe('Dashboard navigation', () => {
     const ledgerUrl = new URL(page.url());
     expect(ledgerUrl.searchParams.get('account')).toBe(fixture.accountId);
     expect(ledgerUrl.searchParams.get('user')).toBe(fixture.userId);
+    const view = page.getByRole('region', { name: 'Vista dei movimenti' });
+    await expect(view).toContainText('Movimenti del conto: E2E Account');
+    const originalAccount = ledgerUrl.searchParams.get('from');
+    expect(originalAccount).toBe(`/accounts/${fixture.accountId}?user=${fixture.userId}`);
+
+    await page.getByRole('searchbox').fill('nessun movimento sintetico corrispondente');
+    await expect(page.getByText('Nessun risultato con i filtri applicati.')).toBeVisible();
+    await page.getByRole('button', { name: 'Azzera filtri del conto' }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBeNull();
+    const reset = new URL(page.url()).searchParams;
+    expect(reset.get('account')).toBe(fixture.accountId);
+    expect(reset.get('user')).toBe(fixture.userId);
+    expect(reset.get('from')).toBe(originalAccount);
+    await expect(page.getByRole('button', { name: /E2E Seed/ }).first()).toBeVisible();
+    await view.getByRole('link', { name: 'Torna al conto' }).click();
+    await expect(page.locator('#main-account-detail')).toBeVisible();
+    await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
+    await expect(page).toHaveURL(new RegExp(`/accounts\\?user=${fixture.userId}`));
+
+    await page.getByTestId(`account-card-${fixture.accountId}`).click();
+    await page.getByRole('link', { name: 'Vedi tutti i movimenti', exact: true }).click();
+    await expect(page).toHaveURL(/\/transactions\?/);
     await page.goBack();
     await expect(page.locator('#main-account-detail')).toBeVisible();
     await page.goBack();
@@ -57,9 +79,12 @@ test.describe('Dashboard navigation', () => {
     }
     await page.setViewportSize({ width: 360, height: 800 });
     await main.getByRole('button', { name: 'Aggiungi movimento' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    const form = page.getByRole('dialog');
+    await expect(form).toBeVisible();
+    const context = form.getByRole('status').filter({ hasText: /Per .* · Da / });
+    await expect(context).toContainText('E2E Account');
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await expect(form).not.toBeVisible();
     await budget.click();
     await expect(page.locator('#main-budget-detail')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('from')).toBe(`/home?user=${userId}`);

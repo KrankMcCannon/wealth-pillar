@@ -1,6 +1,8 @@
 'use client';
 
+import { useTransition } from 'react';
 import { useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/routing';
 import { usePageHeader } from '@/hooks/use-page-header';
 import { HomeDashboardMain } from '@/components/layout';
 import { stitchSettings } from '@/styles/home-design-foundation';
@@ -19,7 +21,7 @@ import type { User, UserPreferences } from '@/lib/types';
 
 interface SettingsContentProps {
   currentUser: User;
-  initialPreferences: UserPreferences;
+  initialPreferences: UserPreferences | null;
   initialGroupName?: string;
 }
 
@@ -29,6 +31,8 @@ export default function SettingsContent({
   initialGroupName = '',
 }: SettingsContentProps) {
   const t = useTranslations('SettingsContent');
+  const router = useRouter();
+  const [isRetryingPreferences, startPreferencesRetry] = useTransition();
 
   const {
     displayUser,
@@ -84,6 +88,8 @@ export default function SettingsContent({
 
           <PreferencesSection
             preferences={preferences}
+            isRetrying={isRetryingPreferences}
+            onRetry={() => startPreferencesRetry(() => router.refresh())}
             onOpenCurrency={() => openSettingsModal('currency')}
             onOpenLanguage={() => openSettingsModal('language')}
             onOpenTimezone={() => openSettingsModal('timezone')}

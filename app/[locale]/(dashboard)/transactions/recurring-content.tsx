@@ -2,6 +2,9 @@
 
 import { use, useEffect, useTransition } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { HomeDashboardMain } from '@/components/layout';
+import { Button } from '@/components/ui';
 import UserSelector from '@/components/shared/user-selector';
 import type { User } from '@/lib/types';
 import { useRouter } from '@/i18n/routing';
@@ -17,12 +20,14 @@ export function RecurringContent({
   currentUser,
   groupUsers,
 }: Readonly<{
-  data: Promise<RecurringLedgerData>;
+  data: Promise<RecurringLedgerData | null>;
   selectedUserId: string | undefined;
   currentUser: Pick<User, 'role'>;
   groupUsers: Pick<User, 'id' | 'name'>[];
 }>) {
-  const { series, accountNames, day } = use(data);
+  const result = use(data);
+  const day = result?.day;
+  const t = useTranslations('TransactionsContent');
   const { openModal } = useModalState();
   const router = useRouter();
   const search = useSearchParams();
@@ -30,6 +35,7 @@ export function RecurringContent({
   const setSeed = useRecurringEditStore((state) => state.setSeed);
 
   useEffect(() => {
+    if (!day) return;
     const now = financialDateTime(new Date());
     const midnight = now.plus({ days: 1 }).startOf('day');
     let refreshed = false;
@@ -51,6 +57,26 @@ export function RecurringContent({
     };
   }, [day, router]);
 
+  if (!result) {
+    return (
+      <HomeDashboardMain id="main-transactions" ariaBusy={pending}>
+        <p role="alert" className="text-sm text-destructive">
+          {t('recurrentLoadError')}
+        </p>
+        <Button
+          className="min-h-11 self-start"
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={() => startTransition(() => router.refresh())}
+        >
+          {pending ? t('Ledger.recurringLoading') : t('retry')}
+        </Button>
+      </HomeDashboardMain>
+    );
+  }
+  const { series, accountNames } = result;
+
   return (
     <div aria-busy={pending || undefined}>
       {groupUsers.length > 1 && (
@@ -70,7 +96,7 @@ export function RecurringContent({
         </div>
       )}
       <RecurringLedger
-        referenceDay={day}
+        referenceDay={result.day}
         series={series}
         accountNames={accountNames}
         selectedUserId={selectedUserId}

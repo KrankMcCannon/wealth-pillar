@@ -46,7 +46,7 @@ export default function SettingsModalRenderer() {
     return null;
   }
 
-  const { currentUser, isAdmin, groupName } = ctx;
+  const { currentUser, isAdmin, groupName, preferences } = ctx;
 
   return (
     <Suspense fallback={null}>
@@ -60,9 +60,9 @@ export default function SettingsModalRenderer() {
         />
       ) : null}
 
-      {activeKind === 'currency' ? <CurrencyPreferenceModal /> : null}
-      {activeKind === 'language' ? <LanguagePreferenceModal /> : null}
-      {activeKind === 'timezone' ? <TimezonePreferenceModal /> : null}
+      {activeKind === 'currency' && preferences ? <CurrencyPreferenceModal /> : null}
+      {activeKind === 'language' && preferences ? <LanguagePreferenceModal /> : null}
+      {activeKind === 'timezone' && preferences ? <TimezonePreferenceModal /> : null}
 
       {activeKind === 'invite' && isAdmin ? (
         <InviteMemberModal

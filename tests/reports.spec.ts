@@ -71,7 +71,8 @@ test('shows custom dates and only fetches budget-period details after expansion'
   );
   expect(detailRequests).toBe(0);
   await page.screenshot({ path: test.info().outputPath('reports-custom-mobile.png') });
-  await page.locator('#main-reports:visible summary').click();
+  const cycles = page.locator('#budget-periods');
+  await cycles.locator('summary').click();
   await expect.poll(() => detailRequests).toBe(1);
   await expect(
     page.getByText('Caricamento dei periodi budget…', { exact: true })
@@ -79,8 +80,8 @@ test('shows custom dates and only fetches budget-period details after expansion'
   await expect(
     page.getByText('Periodi non disponibili. Riprova.', { exact: true })
   ).not.toBeVisible();
-  await page.locator('#main-reports:visible summary').click();
-  await expect(page.locator('#main-reports:visible details')).not.toHaveAttribute('open');
+  await cycles.locator('summary').click();
+  await expect(cycles).not.toHaveAttribute('open');
 });
 
 test('keeps report bounds on category drill-down and return', async ({ page }) => {
@@ -89,7 +90,14 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
     'aria-pressed',
     'true'
   );
-  await expect(page.getByRole('heading', { name: 'Dove spendi di più' })).toBeVisible();
+  const comparisonLink = page.getByRole('link', { name: 'Confronto spese per date' });
+  await expect(comparisonLink).toHaveAttribute('href', '#reports-spending-comparison');
+  await expect(page.locator('#budget-periods summary')).toHaveText('Cicli budget');
+  await expect(page.locator('#budget-periods')).not.toHaveAttribute('open');
+  const topExpenses = page.getByRole('region', { name: 'Dove spendi di più' });
+  await expect(topExpenses).toBeVisible();
+  await expect(topExpenses.getByText(/% delle spese/).first()).toBeVisible();
+  await expect(topExpenses.getByRole('progressbar')).toHaveCount(0);
   const changes = page.getByRole('region', { name: 'Come sono cambiate le spese' });
   await expect(changes).toBeVisible();
   await expect(page.getByText(/Confronto a pari giorni/)).toBeVisible();

@@ -30,18 +30,19 @@ export function PlainListRow({
 }: PlainListRowProps) {
   const content = (
     <>
-      <span className="min-w-0">
+      {/* Leave a readable title column when the value fits; otherwise wrap the whole value. */}
+      <span className="min-w-[min(100%,8ch)] flex-1">
         <span className={stitchHome.plainRowTitle}>{title}</span>
         {meta ? <span className={stitchHome.plainRowMeta}>{meta}</span> : null}
       </span>
-      <span className="flex max-w-[55%] items-center gap-1 text-right [overflow-wrap:anywhere]">
+      <span className="ml-auto flex shrink-0 items-center gap-1 text-right whitespace-nowrap">
         {children}
         {href && <ChevronRight className="size-4 shrink-0" aria-hidden />}
       </span>
     </>
   );
 
-  const rowClassName = cn(stitchHome.plainRow, className);
+  const rowClassName = cn(stitchHome.plainRow, 'flex-wrap gap-y-1', className);
 
   if (href) {
     return (

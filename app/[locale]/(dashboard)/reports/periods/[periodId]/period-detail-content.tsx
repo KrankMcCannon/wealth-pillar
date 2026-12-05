@@ -119,6 +119,11 @@ export default function PeriodDetailContent({
   const hereBase = pathWithoutReturnTo(`/reports/periods/${pageData.periodId}`, backQuery);
   const here = budgetReturnTo ? withReturnTo(hereBase, budgetReturnTo) : hereBase;
 
+  function previousCycleHref(periodId: string) {
+    const href = pathWithoutReturnTo(`/reports/periods/${periodId}`, backQuery);
+    return budgetReturnTo ? withReturnTo(href, budgetReturnTo) : href;
+  }
+
   const contributionHref = (category: string, cursor?: string | null) => {
     const params = new URLSearchParams(backQuery);
     if (budgetReturnTo) params.set('from', budgetReturnTo);
@@ -229,16 +234,24 @@ export default function PeriodDetailContent({
               <h2 id="period-metrics-heading" className={stitchHome.scanSectionTitle}>
                 {t('metricsTitle')}
               </h2>
-              <span
-                className={cn(
-                  'shrink-0 text-base font-semibold tabular-nums',
-                  remaining < 0 ? stitchHome.amountExpense : stitchHome.amountIncome
-                )}
-                aria-label={`${remaining < 0 ? tPeriods('badgeOverBudget') : tPeriods('badgeOnTrack')} ${remainingSigned}`}
-              >
-                {remainingSigned}
-              </span>
+              <div className="flex min-w-0 flex-col items-end gap-1 text-right">
+                <span className="text-sm text-muted-foreground">
+                  {t(pageData.summary.isOpen ? 'remainingActive' : 'remainingRecalculated')}
+                </span>
+                <span
+                  className={cn(
+                    'text-base font-semibold tabular-nums',
+                    remaining < 0 ? stitchHome.amountExpense : stitchHome.amountIncome
+                  )}
+                  aria-label={`${remaining < 0 ? tPeriods('badgeOverBudget') : tPeriods('badgeOnTrack')} ${remainingSigned}`}
+                >
+                  {remainingSigned}
+                </span>
+              </div>
             </div>
+            <p className="text-sm font-medium text-muted-foreground">
+              {tPeriods(pageData.summary.isOpen ? 'active' : 'closed')}
+            </p>
             <dl className="mt-2 grid grid-cols-2 gap-3">
               <div>
                 <dt className="text-sm text-muted-foreground">{t('allocatedLabel')}</dt>
@@ -301,6 +314,34 @@ export default function PeriodDetailContent({
             )}
           </section>
 
+          {!pageData.summary.isOpen && pageData.cycleComparisons?.length ? (
+            <SectionDisclosure
+              id="budget-cycle-comparison"
+              label={tHistory('comparePrevious')}
+              className="scroll-mt-24 rounded-xl border border-border/60 px-3"
+            >
+              <p className="pb-2 text-sm text-muted-foreground">
+                {tHistory('cycleComparisonBasis')}
+              </p>
+              <div className="flex flex-col gap-3">
+                {pageData.cycleComparisons.map((row) => (
+                  <div key={row.id}>
+                    <h3 className="py-2 font-semibold">{row.name}</h3>
+                    <EnvelopeCycleComparison
+                      comparison={row.comparison}
+                      currentIsClosed
+                      previousHref={
+                        row.comparison.kind === 'compared'
+                          ? previousCycleHref(row.comparison.data.previous.id)
+                          : undefined
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </SectionDisclosure>
+          ) : null}
+
           {!pageData.summary.isOpen ? (
             <section className={stitchHome.briefingPanel} aria-labelledby="frozen-envelope-heading">
               <h2 id="frozen-envelope-heading" className={stitchHome.scanSectionTitle}>
@@ -336,29 +377,6 @@ export default function PeriodDetailContent({
                   {tHistory(pageData.frozenEnvelopes ? 'emptyEnvelopes' : 'unverifiedEnvelopes')}
                 </p>
               )}
-              {pageData.cycleComparisons?.length ? (
-                <SectionDisclosure label={tHistory('comparePrevious')}>
-                  <div className="flex flex-col gap-3">
-                    {pageData.cycleComparisons.map((row) => (
-                      <div key={row.id}>
-                        <h3 className="py-2 font-semibold">{row.name}</h3>
-                        <EnvelopeCycleComparison
-                          comparison={row.comparison}
-                          currentIsClosed
-                          previousHref={
-                            row.comparison.kind === 'compared'
-                              ? withReturnTo(
-                                  `/reports/periods/${row.comparison.data.previous.id}`,
-                                  budgetReturnTo ?? `/budgets/history?user=${pageData.userId}`
-                                )
-                              : undefined
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </SectionDisclosure>
-              ) : null}
             </section>
           ) : null}
 

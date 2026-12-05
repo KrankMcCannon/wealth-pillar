@@ -46,7 +46,6 @@ export function RecurringLedger(props: RecurringLedgerProps) {
 
   const t = useTranslations('TransactionsContent.Ledger');
   const section = useTranslations('Recurring.Section');
-  const card = useTranslations('Recurring.SeriesCard');
   const locale = useLocale();
   const router = useRouter();
   const [status, setStatus] = useQueryState(
@@ -65,6 +64,7 @@ export function RecurringLedger(props: RecurringLedgerProps) {
   );
   const locks = useRef(new Set<string>());
   const [pending, setPending] = useState<string[]>([]);
+  const [actionIssues, setActionIssues] = useState<Record<string, 'failed' | 'unconfirmed'>>({});
   const [local, setLocal] = useState<{
     source: RecurringTransactionSeries[];
     overrides: Record<string, RecurringTransactionSeries>;
@@ -126,19 +126,26 @@ export function RecurringLedger(props: RecurringLedgerProps) {
     if (locks.current.has(item.id)) return;
     locks.current.add(item.id);
     setPending((ids) => [...ids, item.id]);
+    setActionIssues(({ [item.id]: _previous, ...remaining }) => remaining);
     try {
       const result = await financialCommand(
         'toggleRecurringSeriesActiveAction',
         [item.id, next],
         (operationId, args) => toggleRecurringSeriesActiveAction(...args, operationId)
       );
-      if (result.error || !result.data) throw new Error(result.error ?? t('updateError'));
+      if (result.error || !result.data) {
+        setActionIssues((issues) => ({
+          ...issues,
+          [item.id]: result.errorCode === 'OUTCOME_UNKNOWN' ? 'unconfirmed' : 'failed',
+        }));
+        return;
+      }
       setLocal((state) => ({
         ...state,
         overrides: { ...state.overrides, [item.id]: { ...item, ...result.data! } },
       }));
       toast({
-        title: card(next ? 'actions.resume' : 'actions.pause'),
+        title: t(next ? 'resumedNotice' : 'pausedNotice', { description: item.description }),
         variant: 'success',
         ...(withUndo
           ? {
@@ -153,7 +160,7 @@ export function RecurringLedger(props: RecurringLedgerProps) {
       });
       router.refresh();
     } catch {
-      toast({ title: t('updateError'), description: t('updateRetry'), variant: 'destructive' });
+      setActionIssues((issues) => ({ ...issues, [item.id]: 'unconfirmed' }));
     } finally {
       locks.current.delete(item.id);
       setPending((ids) => ids.filter((id) => id !== item.id));
@@ -170,6 +177,7 @@ export function RecurringLedger(props: RecurringLedgerProps) {
         toggle(item, !item.is_active);
       }}
       pending={pending}
+      actionIssues={actionIssues}
     />
   );
   return (
@@ -267,7 +275,9 @@ export function RecurringLedger(props: RecurringLedgerProps) {
         ) : null}
         {visible.length === 0 ? (
           <div className={cn(stitchTransactions.emptyState, 'px-4 py-5')} role="status">
-            <p className={stitchTransactions.emptyTitle}>{section('empty.title')}</p>
+            <p className={stitchTransactions.emptyTitle}>
+              {filtersActive ? t('emptyFilteredTitle') : section('empty.title')}
+            </p>
             <p className={stitchTransactions.emptyDescription}>
               {search || account !== 'all'
                 ? t('empty.search')
@@ -315,14 +325,19 @@ export function RecurringLedger(props: RecurringLedgerProps) {
         className="bottom-[calc(6rem+env(safe-area-inset-bottom))]"
         ariaLabel={section('empty.addButton')}
         testId="recurring-fab-add"
+        hidden={!filtersActive && props.series.length === 0}
       />
     </>
   );
 }
 
 export function RecurringLedgerFallback() {
+  const t = useTranslations('TransactionsContent.Ledger');
   return (
     <div className="px-4 pt-4">
+      <p className="sr-only" role="status">
+        {t('recurringLoading')}
+      </p>
       <RecurringSeriesSkeleton />
     </div>
   );
@@ -334,6 +349,7 @@ function SeriesGroup({
   onEdit,
   onToggle,
   pending,
+  actionIssues,
 }: {
   title: string;
   items: DecoratedRecurringSeries[];
@@ -341,8 +357,10 @@ function SeriesGroup({
   onEdit: (item: RecurringTransactionSeries) => void;
   onToggle: (item: RecurringTransactionSeries) => void;
   pending: string[];
+  actionIssues: Readonly<Record<string, 'failed' | 'unconfirmed'>>;
 }) {
   const t = useTranslations('Recurring.SeriesCard');
+  const ledger = useTranslations('TransactionsContent.Ledger');
   const heading = useId();
   if (!items.length) return null;
   return (
@@ -352,7 +370,10 @@ function SeriesGroup({
       </h3>
       <ul className={stitchHome.plainList}>
         {items.map((item) => (
-          <li key={item.id} className="flex min-w-0 items-center gap-1">
+          <li
+            key={item.id}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1"
+          >
             <div className="min-w-0 flex-1">
               <SeriesRow
                 item={item}
@@ -390,6 +411,12 @@ function SeriesGroup({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            {actionIssues[item.id] ? (
+              <p role="alert" className="col-span-2 pb-2 text-sm text-destructive">
+                {ledger(actionIssues[item.id] === 'unconfirmed' ? 'updateUnknown' : 'updateError')}{' '}
+                {ledger('updateRetry')}
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>

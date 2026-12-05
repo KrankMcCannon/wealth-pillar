@@ -119,14 +119,13 @@
       "languageFallback": "Italiano",
       "timezoneLabel": "Fuso orario",
       "timezoneFallback": "Roma (GMT+1)",
-      "darkModeLabel": "Modalità scura"
+      "darkModeLabel": "Modalità scura",
+      "savedPreferencesUnavailable": "Non riusciamo a leggere valuta, lingua e fuso salvati.",
+      "retrySavedPreferences": "Riprova",
+      "retryingSavedPreferences": "Caricamento delle preferenze salvate…"
     },
     "Support": {
-      "title": "Supporto",
-      "helpCenterLabel": "Centro assistenza",
-      "helpCenterHref": "https://support.example.com",
-      "legalLabel": "Note legali",
-      "legalHref": "https://example.com/legal",
+      "title": "Sessione",
       "logoutLabel": "Esci",
       "signingOutLabel": "Disconnessione in corso..."
     }
@@ -430,6 +429,11 @@
     "headerTitle": "Rapporti",
     "incompleteData": "Alcuni movimenti non rientrano nel calcolo. I totali possono essere parziali.",
     "insightsTitle": "Conti e periodi budget",
+    "accountDetailsTitle": "Dettaglio conti",
+    "dateComparisonEntry": "Confronto spese per date",
+    "dateComparisonUnavailable": "Non c’è un confronto disponibile per queste date.",
+    "budgetCyclesEntry": "Cicli budget",
+    "budgetCyclesDescription": "Sono elencati i cicli che toccano le date del rapporto. Apri un ciclo per vedere il suo intervallo completo; nei cicli chiusi puoi confrontare le buste con il ciclo precedente.",
     "insightsDescription": "Conti e periodi budget, quando ti serve più dettaglio.",
     "updating": "Aggiornamento del rapporto…",
     "previousData": "Dati ancora riferiti a {range}.",
@@ -511,7 +515,7 @@
     "TopExpenses": {
       "title": "Dove spendi di più",
       "empty": "Nessuna uscita in questo periodo.",
-      "percentOfExpenses": "{percent}%",
+      "percentOfExpenses": "{percent}% delle spese",
       "incomeOffset": "Riduce il budget",
       "remainingCategories": "{count, plural, one {# altra categoria} other {# altre categorie}}",
       "remainingSpending": "Altre spese",
@@ -543,11 +547,17 @@
       "empty": "Nessun periodo di budget in questo intervallo.",
       "badgeOnTrack": "In linea",
       "badgeOverBudget": "Fuori budget",
-      "openPeriodAria": "Apri il periodo {name}, {status} {remaining}",
+      "openPeriodAria": "Apri il ciclo {name}, {cycleState}, {status} {remaining}",
+      "active": "Attivo",
+      "closed": "Chiuso",
+      "provisional": "Provvisorio",
+      "provisionalHelp": "Non è un ciclo registrato: il dettaglio non è disponibile.",
       "toggleUserPeriodsAria": "Mostra o nascondi i periodi di {name}"
     },
     "PeriodDetail": {
       "metricsTitle": "Totali del periodo",
+      "remainingActive": "Rimanente attuale",
+      "remainingRecalculated": "Rimanente ricalcolato",
       "snapshotUpToDate": "I totali coincidono con le transazioni.",
       "snapshotOutOfDate": "I movimenti sono cambiati. Aggiorna i totali.",
       "savedColumn": "Salvato",
@@ -592,7 +602,7 @@
   "InvestmentsContent": {
     "headerTitle": "Investimenti",
     "mainLandmark": "Area investimenti",
-    "tabLoading": "Caricamento sezione…",
+    "tabLoading": "Caricamento del simulatore…",
     "newInvestment": "Nuovo Investimento",
     "tabs": {
       "personal": "Portafoglio",
@@ -782,6 +792,12 @@
     },
     "tabsAria": "Transazioni e serie ricorrenti",
     "Ledger": {
+      "contextAria": "Vista dei movimenti",
+      "accountContext": "Movimenti del conto: {name}",
+      "peopleContext": "Persona: {name}",
+      "backToAccount": "Torna al conto",
+      "showAllAccounts": "Mostra tutti i conti",
+      "allPeople": "Tutto il gruppo",
       "canSpend": "Puoi spendere",
       "asOf": "Al {date}",
       "importTransactions": "Importa movimenti",
@@ -811,16 +827,22 @@
       "searchSeries": "Cerca ricorrenze",
       "seriesAccount": "Conto",
       "allAccounts": "Tutti i conti",
-      "scheduleForecast": "Scadenze previste, da registrare nei movimenti.",
+      "scheduleForecast": "Prossime scadenze previste: non fanno ancora parte dei movimenti registrati.",
       "undo": "Annulla",
       "updateError": "Non siamo riusciti ad aggiornare la ricorrenza.",
-      "updateRetry": "La serie resta disponibile. Riprova dal menu.",
+      "updateRetry": "Riprova la stessa azione dal menu della ricorrenza.",
+      "updateUnknown": "Aggiornamento non ancora confermato.",
+      "emptyFilteredTitle": "Nessuna ricorrenza con questi filtri",
+      "pausedNotice": "{description} è in pausa",
+      "resumedNotice": "{description} è di nuovo attiva",
+      "recurringLoading": "Caricamento delle ricorrenze…",
       "needsReview": "Da verificare"
     },
     "empty": {
       "title": "Nessuna transazione",
       "forUser": "Nessuna transazione per l'utente selezionato",
       "noTransactionsYet": "Non ci sono ancora transazioni. Inizia aggiungendone una.",
+      "forAccount": "Non ci sono ancora movimenti nel conto {name}.",
       "noFilterResults": "Nessun risultato con i filtri applicati."
     },
     "recurrentLoadError": "Impossibile caricare le transazioni ricorrenti.",
@@ -946,6 +968,8 @@
       "searchPlaceholder": "Cerca transazioni...",
       "clearSearchAria": "Cancella ricerca",
       "clearFilterAria": "Rimuovi filtro {label}",
+      "activeSummary": "Filtri applicati",
+      "clearWithinAccount": "Azzera filtri del conto",
       "clearAll": "Cancella tutti i filtri",
       "clearAdvanced": "Reimposta filtri avanzati",
       "unavailable": {
@@ -1028,6 +1052,11 @@
       "accountFallback": "conto"
     },
     "FormModal": {
+      "contextSummary": "Per {person} · Da {source}",
+      "contextPersonFallback": "la persona selezionata",
+      "contextAccountFallback": "conto da scegliere",
+      "contextDestination": "A {account}",
+      "contextDestinationMissing": "Scegli un conto di destinazione compatibile con il conto di partenza.",
       "usageChecking": "Verifica dell’utilizzo della categoria…",
       "usageUnavailable": "Non posso verificare l’utilizzo della categoria. Riapri il modulo per riprovare a eliminarla.",
       "validation": {
@@ -1443,6 +1472,7 @@
     "recentActivitySubtitle": "{count, plural, one {# transazione} other {# transazioni}}",
     "recentActivityViewAll": "Vedi transazioni",
     "recentActivityEmpty": "Nessuna transazione recente.",
+    "addMovementContext": "Registri il movimento per {name}.",
     "addMovement": "Aggiungi movimento",
     "budgetEnds": "Fino al {date}",
     "sectionUnavailable": "Dati temporaneamente non disponibili.",
@@ -1544,9 +1574,11 @@
         "recalculateErrorTitle": "Ricalcolo non riuscito",
         "recalculateErrorDescription": "Impossibile ricalcolare il conto"
       },
+      "investmentHeading": "Portafoglio investimenti",
+      "investmentDescription": "Consulta le posizioni e le simulazioni, separate dal saldo dei conti.",
       "investmentLink": "Vai agli investimenti",
       "balanceCompositionLabel": "Come si compone il saldo",
-      "balanceCompositionDescription": "La disponibilità somma i conti spendibili. Le riserve sommano i conti classificati come riserva. Il totale comprende entrambe, anche quando un saldo è negativo."
+      "balanceCompositionDescription": "Il saldo totale comprende spendibile e riserve, non il valore del portafoglio investimenti."
     },
     "List": {
       "dailyHeading": "Conti quotidiani",
@@ -1696,6 +1728,7 @@
       "emptyEnvelopes": "Nessuna busta salvata per questo ciclo.",
       "unverifiedEnvelopes": "Gli importi delle buste non sono verificabili dai dati salvati.",
       "comparePrevious": "Confronta con il ciclo precedente",
+      "cycleComparisonBasis": "Usa le date dei due cicli budget, non l’intervallo selezionato nei Rapporti.",
       "manageCycle": "Gestisci ciclo",
       "manageNote": "Le modifiche alle date possono spostare i confini dei cicli vicini.",
       "correctHistory": "Correggi storico",
@@ -2093,6 +2126,10 @@
       "partialDay": "parziale · totale completo",
       "overLabel": "Limite superato",
       "previousPeriod": "Chiusura periodo",
+      "inclusiveRange": "{start} – {end}, date incluse",
+      "activeSince": "Ciclo attivo dal {start}",
+      "noActiveCycle": "Nessun ciclo attivo",
+      "cycleRecordedInHistory": "Ciclo chiuso nello storico",
       "nextPeriod": "Nuovo inizio",
       "dateChange": "{field}: {old} → {next}",
       "datesEffect": "I periodi adiacenti e i relativi totali verranno aggiornati."
@@ -2192,6 +2229,13 @@
     }
   },
   "OnboardingModal": {
+    "welcome": {
+      "title": "Il gruppo è pronto",
+      "description": "Inizia registrando la prima spesa. Puoi creare un budget anche più avanti.",
+      "record": "Registra una spesa",
+      "budgets": "Vai ai budget",
+      "dismiss": "Non ora"
+    },
     "steps": {
       "group": {
         "title": "Crea il gruppo",
@@ -2479,6 +2523,11 @@
     "investmentConflict": "Questo investimento è cambiato mentre lo modificavi. Riaprilo per vedere i dati aggiornati prima di riprovare."
   },
   "FormStatus": {
+    "discardTitle": "Scartare le modifiche?",
+    "discardDescription": "Le modifiche non sono salvate. Se esci, andranno perse.",
+    "discardConfirm": "Scarta modifiche",
+    "continueEditing": "Continua a modificare",
+    "outcomeUnknown": "La richiesta precedente non ha ancora un esito confermato. Verificalo prima di inviarla di nuovo.",
     "pending": "La richiesta è ancora in attesa di conferma. I dati sono conservati e un nuovo invio resta bloccato finché non arriva l’esito.",
     "recoveringTitle": "Verifica operazione",
     "recovering": "Sto controllando il tentativo precedente prima di inviare di nuovo.",

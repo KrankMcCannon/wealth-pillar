@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import userEvent from '@testing-library/user-event';
 import { toggleRecurringSeriesActiveAction } from '@/features/recurring/actions/recurring-actions';
-import { toast } from '@/hooks/use-toast';
-import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import type { RecurringTransactionSeries } from '@/lib/types';
 import { RecurringLedger } from './recurring-ledger';
 import { CompactSegments } from './filter-dock';
@@ -55,6 +54,7 @@ describe('Recurring ledger context', () => {
   it('distinguishes an empty paused filter from having no series and offers recovery', () => {
     render(<RecurringLedger {...props} series={[series]} />);
     fireEvent.click(screen.getByRole('radio', { name: 'statusPaused 0' }));
+    expect(screen.getByRole('status')).toHaveTextContent('emptyFilteredTitle');
     expect(screen.getByText('empty.paused')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'showAllSeries' }));
     expect(screen.getByText('Insurance')).toBeVisible();
@@ -95,12 +95,24 @@ describe('quick recurring actions', () => {
     render(<RecurringLedger {...props} series={[series]} />);
     await user.click(screen.getByRole('button', { name: 'actions.menuAria' }));
     await user.click(screen.getByRole('menuitem', { name: 'actions.pause' }));
-    await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'updateError', variant: 'destructive' })
-      )
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('updateError updateRetry');
     expect(screen.getByText('Insurance')).toBeVisible();
     expect(screen.getByRole('button', { name: 'actions.menuAria' })).toBeEnabled();
+  });
+
+  it('distinguishes an uncertain result and retains the same action for retry', async () => {
+    const user = userEvent.setup();
+    vi.mocked(toggleRecurringSeriesActiveAction).mockResolvedValueOnce({
+      data: null,
+      error: 'unconfirmed',
+      errorCode: 'OUTCOME_UNKNOWN',
+    });
+    render(<RecurringLedger {...props} series={[series]} />);
+    const menu = screen.getByRole('button', { name: 'actions.menuAria' });
+    await user.click(menu);
+    await user.click(screen.getByRole('menuitem', { name: 'actions.pause' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('updateUnknown updateRetry');
+    await user.click(menu);
+    expect(screen.getByRole('menuitem', { name: 'actions.pause' })).toBeEnabled();
   });
 });

@@ -74,6 +74,7 @@ function TransactionFormModalBody({
   categoryPickerStep: CategoryPickerStep;
 }>) {
   const { control, setValue, clearErrors } = form;
+  const t = useTranslations('Transactions.FormModal');
   const watchedUserId = useWatch({ control, name: 'user_id' });
   const watchedAccountId = useWatch({ control, name: 'account_id' });
   const watchedType = useWatch({ control, name: 'type' });
@@ -89,6 +90,11 @@ function TransactionFormModalBody({
     [accounts, watchedAccountId]
   );
   const previousUserIdRef = useRef<string | null>(null);
+  const person = groupUsers.find((user) => user.id === watchedUserId)?.name?.trim();
+  const source = filteredAccounts.find((account) => account.id === watchedAccountId)?.name;
+  const destination = destinationAccounts.find(
+    (account) => account.id === watchedToAccountId
+  )?.name;
 
   useEffect(() => {
     if (watchedType !== 'transfer') {
@@ -142,17 +148,38 @@ function TransactionFormModalBody({
   ]);
 
   return (
-    <TransactionFormFields
-      form={form}
-      groupUsers={groupUsers}
-      categories={categories}
-      filteredAccounts={filteredAccounts}
-      destinationAccounts={destinationAccounts}
-      shouldDisableUserField={shouldDisableUserField}
-      userFieldHelperText={userFieldHelperText}
-      isSubmitting={isSubmitting}
-      categoryPickerStep={categoryPickerStep}
-    />
+    <>
+      {person || source ? (
+        <p
+          role="status"
+          aria-atomic="true"
+          className="min-w-0 break-words px-4 pt-3 text-sm text-muted-foreground"
+        >
+          {t('contextSummary', {
+            person: person || t('contextPersonFallback'),
+            source: source || t('contextAccountFallback'),
+          })}
+          {watchedType === 'transfer' ? (
+            <span className="block">
+              {destination
+                ? t('contextDestination', { account: destination })
+                : t('contextDestinationMissing')}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      <TransactionFormFields
+        form={form}
+        groupUsers={groupUsers}
+        categories={categories}
+        filteredAccounts={filteredAccounts}
+        destinationAccounts={destinationAccounts}
+        shouldDisableUserField={shouldDisableUserField}
+        userFieldHelperText={userFieldHelperText}
+        isSubmitting={isSubmitting}
+        categoryPickerStep={categoryPickerStep}
+      />
+    </>
   );
 }
 
@@ -499,6 +526,7 @@ function TransactionFormModal({ isOpen, onClose, editId }: Readonly<TransactionF
       key={`${editId ?? 'create'}-${isReady ? 'ready' : 'pending'}`}
       isOpen={isOpen}
       onClose={handleClose}
+      protectUnsavedChanges
       title={title}
       formClassName="flex min-h-0 flex-1 flex-col [&_[data-slot=field-group]]:gap-1"
       wrapperProps={{
@@ -545,12 +573,12 @@ function TransactionFormModal({ isOpen, onClose, editId }: Readonly<TransactionF
       loadFailed={loadFailed}
       onRetryLoad={retryLoad}
       onSubmit={handleSubmit}
-      footer={(_, isSubmitting) => (
+      footer={(_, isSubmitting, { requestClose }) => (
         <EntityFormFooter
           isSubmitting={isSubmitting}
           disabled={loadFailed || !isReady}
           submitLabel={isEditMode ? t('buttons.saveTransaction') : t('buttons.create')}
-          onCancel={handleClose}
+          onCancel={requestClose}
         />
       )}
     >

@@ -134,7 +134,7 @@ export function useOnboardingSubmission(): {
 
       // Sincronizza RSC con il nuovo utente prima della navigazione client (fix refresh manuale).
       await router.refresh();
-      router.replace('/home');
+      router.replace('/home?welcome=1');
       return { ok: true };
     },
     [userId, user, router, t, locale]

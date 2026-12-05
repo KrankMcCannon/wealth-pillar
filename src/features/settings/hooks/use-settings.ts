@@ -8,7 +8,7 @@ import { useModalState, type SettingsModalKind } from '@/lib/navigation/url-stat
 
 export function useSettings(
   currentUser: User,
-  initialPreferences: UserPreferences,
+  initialPreferences: UserPreferences | null,
   initialGroupName = ''
 ) {
   const router = useRouter();
@@ -31,10 +31,8 @@ export function useSettings(
 
   const [preferences, setOptimisticPreferences] = useOptimistic(
     initialPreferences,
-    (state: UserPreferences, newPreferences: Partial<UserPreferences>) => ({
-      ...state,
-      ...newPreferences,
-    })
+    (state: UserPreferences | null, newPreferences: Partial<UserPreferences>) =>
+      state ? { ...state, ...newPreferences } : null
   );
 
   const [isSigningOut, setIsSigningOut] = useState(false);

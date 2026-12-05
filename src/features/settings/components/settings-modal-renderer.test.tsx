@@ -5,6 +5,7 @@ import SettingsModalRenderer from './settings-modal-renderer';
 const modalState = vi.hoisted(() => ({
   modal: null as string | null,
   closeModal: vi.fn(),
+  preferencesAvailable: true,
 }));
 
 vi.mock('@/lib/navigation/url-state', () => ({
@@ -20,11 +21,9 @@ vi.mock('@/features/settings/context/settings-modals-context', () => ({
       group_id: 'g1',
       role: 'admin',
     },
-    preferences: {
-      currency: 'EUR',
-      language: 'it-IT',
-      timezone: 'Europe/Rome',
-    },
+    preferences: modalState.preferencesAvailable
+      ? { currency: 'EUR', language: 'it-IT', timezone: 'Europe/Rome' }
+      : null,
     isAdmin: true,
     groupName: 'Famiglia Rossi',
     onPreferenceUpdate: vi.fn(),
@@ -62,6 +61,7 @@ vi.mock('./settings-preference-modals', () => ({
 describe('SettingsModalRenderer', () => {
   beforeEach(() => {
     modalState.modal = null;
+    modalState.preferencesAvailable = true;
     vi.clearAllMocks();
   });
 
@@ -74,6 +74,16 @@ describe('SettingsModalRenderer', () => {
     expect(screen.queryByTestId('edit-profile-modal')).not.toBeInTheDocument();
     expect(screen.queryByTestId('language-modal')).not.toBeInTheDocument();
   });
+
+  it.each(['currency', 'language', 'timezone'])(
+    'does not mount an editor for a deep-linked %s when preferences are unavailable',
+    (kind) => {
+      modalState.modal = `settings:${kind}`;
+      modalState.preferencesAvailable = false;
+      const { container } = render(<SettingsModalRenderer />);
+      expect(container).toBeEmptyDOMElement();
+    }
+  );
 
   it('returns null when no settings modal is active', () => {
     modalState.modal = 'transaction';

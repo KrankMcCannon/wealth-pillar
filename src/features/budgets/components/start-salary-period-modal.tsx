@@ -38,34 +38,40 @@ function CyclePreview({
 }) {
   const date = useWatch({ control: form.control, name: 'salary_date' });
   const t = useTranslations('Budgets.UX');
+  const salary = useTranslations('Budgets.SalaryPeriod');
   const locale = useLocale();
   const format = (value: string) => {
     const parsed = DateTime.fromISO(value, { zone: FINANCIAL_TIME_ZONE });
     return parsed.isValid ? parsed.setLocale(locale).toLocaleString(DateTime.DATE_MED) : '—';
   };
+  const parsedDate = DateTime.fromISO(date, { zone: FINANCIAL_TIME_ZONE });
+  const today = financialDateKey(new Date());
+  const valid = parsedDate.isValid && date <= today && (!start || date > start);
+  const end = valid && start ? parsedDate.minus({ days: 1 }).toISODate() : null;
+
   return (
-    <div role="status" className="space-y-3 border-t border-border/40 pt-3 text-sm">
-      {name ? <p className="font-medium">{name}</p> : null}
-      <dl className="space-y-2">
-        {start ? (
-          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-            <dt className="text-muted-foreground">{t('previousPeriod')}</dt>
-            <dd className="tabular-nums">
-              {start ? format(start) : '—'} –{' '}
-              {format(
-                DateTime.fromISO(date, { zone: FINANCIAL_TIME_ZONE })
-                  .minus({ days: 1 })
-                  .toISODate() ?? date
-              )}
-            </dd>
-          </div>
+    <div className="space-y-3 border-t border-border/40 pt-3 text-sm">
+      {name ? <p className="font-medium">{t('context', { name })}</p> : null}
+      <p>{salary('hint')}</p>
+      <div role="status" className="space-y-2">
+        {valid ? (
+          <dl className="space-y-2">
+            {start && end ? (
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                <dt className="text-muted-foreground">{t('cycleRecordedInHistory')}</dt>
+                <dd className="tabular-nums">
+                  {t('inclusiveRange', { start: format(start), end: format(end) })}
+                </dd>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+              <dt className="text-muted-foreground">{t('nextPeriod')}</dt>
+              <dd className="font-medium tabular-nums">{format(date)}</dd>
+            </div>
+          </dl>
         ) : null}
-        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-          <dt className="text-muted-foreground">{t('nextPeriod')}</dt>
-          <dd className="font-medium tabular-nums">{format(date)}</dd>
-        </div>
-      </dl>
-      {date < financialDateKey(new Date()) ? <p>{t('retro')}</p> : null}
+        {valid && date < today ? <p>{t('retro')}</p> : null}
+      </div>
     </div>
   );
 }

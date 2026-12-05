@@ -145,6 +145,7 @@ function renderLedger(
     onClearFilters?: () => void;
     onApplyAdvancedFilters?: (filters: TransactionFiltersState) => void;
     hasMore?: boolean;
+    accountOrigin?: import('./filters/ledger-origin').LedgerAccountOrigin;
   } = {}
 ) {
   const setFilters = extras.setFilters ?? mockSetFilters();
@@ -166,6 +167,7 @@ function renderLedger(
       emptyTitle="Empty"
       emptyDescription="None"
       selectedUserId={undefined}
+      accountOrigin={extras.accountOrigin}
       {...(extras.onApplyAdvancedFilters
         ? { onApplyAdvancedFilters: extras.onApplyAdvancedFilters }
         : {})}
@@ -214,6 +216,30 @@ describe('TransactionsLedger filter button', () => {
     renderLedger({ searchQuery: 'rent', type: 'expense' }, { onClearFilters });
     fireEvent.click(screen.getByRole('button', { name: 'clearAll' }));
     expect(onClearFilters).toHaveBeenCalledOnce();
+  });
+
+  it('separates the origin account from temporary filters and offers two distinct exits', () => {
+    const { setFilters } = renderLedger(
+      { searchQuery: 'rent', accountId: 'a1' },
+      { accountOrigin: { id: 'a1', name: 'Revolut', href: '/accounts/a1' } }
+    );
+    expect(screen.getByRole('region', { name: 'contextAria' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'backToAccount' })).toHaveAttribute(
+      'href',
+      '/accounts/a1'
+    );
+    expect(screen.queryByRole('button', { name: 'Remove Revolut' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'clearWithinAccount' }));
+    expect(setFilters).toHaveBeenLastCalledWith({
+      ...filters,
+      accountId: 'a1',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'showAllAccounts' }));
+    expect(setFilters).toHaveBeenLastCalledWith({
+      ...filters,
+      searchQuery: 'rent',
+      accountId: 'all',
+    });
   });
 
   it('renders a removable chip for every unresolved reference', () => {

@@ -10,6 +10,11 @@ export const smokeCases = [
     'member-transfers.spec.ts',
     'records an opted-in member transfer without publishing the private destination',
   ],
+  ['first-use-ux.spec.ts', 'keeps a main landmark and recovery link on 404 pages'],
+  [
+    'first-use-ux.spec.ts',
+    'offers first movement and budget guidance without requiring another onboarding step',
+  ],
   ['accessibility.spec.ts', 'keeps sign-in and sign-up accessible before authentication'],
   ['accessibility.spec.ts', 'opens Accounts from the keyboard and restores focus after editing'],
   ['accessibility.spec.ts', 'audits dashboard surfaces at phone, enlarged text and tablet widths'],
@@ -30,6 +35,10 @@ export const smokeCases = [
     'dashboard-navigation.spec.ts',
     'keeps the Home perspective when opening budget detail and works on phone and tablet',
   ],
+  [
+    'dashboard-navigation.spec.ts',
+    'opens account activity, filtered history and the existing edit form while preserving the member',
+  ],
   ['dashboard-navigation.spec.ts', 'keeps bottom navigation mounted while switching tabs'],
   [
     'modals.spec.ts',
@@ -41,6 +50,8 @@ export const smokeCases = [
     'pending-operations.spec.ts',
     'blocks a different command in the same slot after reload without persisting payloads',
   ],
+  ['transactions.spec.ts', 'protects an unsaved transaction and returns focus to the opener'],
+  ['transactions.spec.ts', 'keeps signed amounts indivisible on narrow ledger and Home rows'],
   ['transactions.spec.ts', 'creates a transaction and keeps it after a reload'],
   [
     'transactions.spec.ts',

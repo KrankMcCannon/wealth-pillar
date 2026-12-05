@@ -9,7 +9,8 @@ import { stitchHome } from '@/styles/home-design-foundation';
 import { useTransactionsContent, type UseTransactionsContentProps } from '@/features/transactions';
 import { TransactionsLedger } from '@/features/transactions/components/transactions-ledger';
 import type { TransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
-import { hasActiveFilters as hasActiveLedgerFilters } from '@/features/transactions/components/filters/filter-helpers';
+import { isAdmin } from '@/lib/utils/permissions';
+import { hasLedgerFiltersToReset } from '@/features/transactions/components/filters/ledger-origin';
 
 export default function TransactionsContent({
   showMemberTransfers = false,
@@ -59,6 +60,7 @@ export default function TransactionsContent({
     loadMore,
     listItems,
     accountNames,
+    accountOrigin,
     handleEditTransaction,
     openModal,
     isNavigatingFilters,
@@ -66,7 +68,14 @@ export default function TransactionsContent({
     applyAdvancedFilters,
   } = useTransactionsContent(props);
 
-  const hasActiveFilters = hasActiveLedgerFilters(filters);
+  const hasResettableFilters = hasLedgerFiltersToReset(filters, accountOrigin);
+  const selectedMemberName = groupUsers
+    .find((member) => member.id === selectedUserId)
+    ?.name?.trim();
+  const perspectiveLabel =
+    groupUsers.length > 1 && isAdmin(currentUser)
+      ? selectedMemberName || t('Ledger.allPeople')
+      : undefined;
 
   return (
     <>
@@ -105,14 +114,18 @@ export default function TransactionsContent({
           onEditTransaction: handleEditTransaction,
           onAddTransaction: () => openModal('transaction'),
           onImportTransactions: () => openModal('import'),
-          ...(hasActiveFilters ? { onClearFilters: handleClearFilters } : {}),
+          ...(hasResettableFilters ? { onClearFilters: handleClearFilters } : {}),
           emptyTitle: t('empty.title'),
-          emptyDescription: hasActiveFilters
+          emptyDescription: hasResettableFilters
             ? t('empty.noFilterResults')
-            : selectedUserId
-              ? t('empty.forUser')
-              : t('empty.noTransactionsYet'),
+            : accountOrigin
+              ? t('empty.forAccount', { name: accountOrigin.name })
+              : selectedUserId
+                ? t('empty.forUser')
+                : t('empty.noTransactionsYet'),
           selectedUserId,
+          accountOrigin,
+          perspectiveLabel,
           ...(selectedBudget?.description !== undefined
             ? { budgetName: selectedBudget.description }
             : {}),

@@ -3,7 +3,12 @@ import { useShallow } from 'zustand/react/shallow';
 import { useSearchParams } from 'next/navigation';
 import { useIdNameMap } from '@/hooks';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { clearAdvancedFilters, clearAllFilters } from '../components/filters/filter-helpers';
+import { clearAdvancedFilters } from '../components/filters/filter-helpers';
+import {
+  getLedgerAccountOrigin,
+  resetLedgerFilters,
+  type LedgerAccountOrigin,
+} from '../components/filters/ledger-origin';
 import type { TransactionFiltersState } from '@/server/use-cases/transactions/transaction.logic';
 import type { Transaction, Budget, Account } from '@/lib/types';
 import { parseReturnTo, withReturnTo } from '@/lib/navigation/return-to';
@@ -61,6 +66,7 @@ export interface UseTransactionsContentReturn {
   loadMore: () => Promise<void>;
   listItems: Transaction[];
   accountNames: Record<string, string>;
+  accountOrigin: LedgerAccountOrigin | undefined;
   handleEditTransaction: (transaction: Transaction) => void;
   openModal: (type: ModalType, id?: string) => void;
   isNavigatingFilters: boolean;
@@ -313,9 +319,15 @@ export function useTransactionsContent({
     pushQuery(clearAdvancedFilters(filters), selectedUserId, null);
   }, [pushQuery, selectedUserId, filters]);
 
+  const accountNames = useIdNameMap(accounts);
+  const accountOrigin = useMemo(
+    () => getLedgerAccountOrigin(searchParams, filters.accountId, accountNames),
+    [searchParams, filters.accountId, accountNames]
+  );
+
   const handleClearFilters = useCallback(() => {
-    pushQuery(clearAllFilters(filters), selectedUserId, null);
-  }, [filters, selectedUserId, pushQuery]);
+    pushQuery(resetLedgerFilters(filters, accountOrigin), selectedUserId, null);
+  }, [accountOrigin, filters, selectedUserId, pushQuery]);
 
   const applyAdvancedFilters = useCallback(
     (next: TransactionFiltersState) => {
@@ -324,7 +336,6 @@ export function useTransactionsContent({
     [pushQuery, selectedUserId]
   );
 
-  const accountNames = useIdNameMap(accounts);
   const setTransactionEditSeed = useTransactionEditStore((state) => state.setSeed);
 
   const handleEditTransaction = useCallback(
@@ -349,6 +360,7 @@ export function useTransactionsContent({
     loadMore,
     listItems,
     accountNames,
+    accountOrigin,
     handleEditTransaction,
     openModal,
     isNavigatingFilters: isNavigating || searchDraft.trim() !== (appliedQuery.q ?? '').trim(),

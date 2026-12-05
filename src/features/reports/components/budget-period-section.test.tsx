@@ -195,8 +195,12 @@ describe('BudgetPeriodSection', () => {
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute('href', '/reports/periods/closed-1');
     expect(links[0]).toContainElement(screen.getByText('1 Aug – 30 Aug'));
+    expect(links[0]).toContainElement(screen.getByText('closed'));
     expect(links[1]).toHaveAttribute('href', '/reports/periods/open-1');
     expect(links[1]).toContainElement(screen.getByText('1 Sep – Ongoing'));
+    expect(links[1]).toContainElement(screen.getByText('active'));
+    expect(screen.getByText('provisional')).toBeVisible();
+    expect(screen.getByText('provisionalHelp')).toBeVisible();
     expect(screen.queryByRole('link', { name: '1 Oct – Ongoing' })).toBeNull();
     expect(screen.getByText('1 Oct – Ongoing')).toBeTruthy();
   });

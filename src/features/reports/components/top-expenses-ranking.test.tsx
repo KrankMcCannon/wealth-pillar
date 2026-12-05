@@ -102,17 +102,17 @@ describe('TopExpensesRanking', () => {
     expect(screen.queryByText('empty')).not.toBeInTheDocument();
   });
 
-  it('sizes bars as percent of period expenses, not of the max row', () => {
+  it('shows static spending shares, not task progress or percentages of the max row', () => {
     render(<TopExpensesRanking items={[food, housing, transport]} periodExpenses={100} />);
 
     expect(screen.getByText('40% of spend')).toBeTruthy();
     expect(screen.getByText('30% of spend')).toBeTruthy();
     expect(screen.getByText('20% of spend')).toBeTruthy();
     expect(screen.queryByText('100% of spend')).toBeNull();
-    expect(screen.getByRole('progressbar', { name: /Food/ })).toHaveAttribute(
-      'aria-valuenow',
-      '40'
-    );
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    const foodRow = screen.getByText('Food').closest('div')?.parentElement;
+    const bar = foodRow?.querySelector('[aria-hidden="true"] > div[style*="width"]');
+    expect(bar).toHaveStyle({ width: '40%' });
   });
 
   it('folds named rows after three into remaining categories', () => {
