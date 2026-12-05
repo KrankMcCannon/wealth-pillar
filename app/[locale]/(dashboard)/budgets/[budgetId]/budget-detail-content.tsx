@@ -5,8 +5,9 @@ import { use } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout/home-dashboard-layout';
 import { useSearchParams } from 'next/navigation';
-import { parseHomeReturnTo } from '@/lib/navigation/return-to';
+import { parseHomeReturnTo, withReturnTo } from '@/lib/navigation/return-to';
 import { usePageHeader } from '@/hooks/use-page-header';
+import { EnvelopeCycleComparison } from '@/features/budgets/components/envelope-cycle-comparison';
 import { BudgetIncludedCategories } from '@/features/budgets/components/budget-included-categories';
 import { Wallet } from 'lucide-react';
 import { BudgetCategoryLucideIcon } from '@/features/budgets/components/budget-category-lucide-icon';
@@ -131,6 +132,20 @@ export default function BudgetDetailContent({ pageDataPromise }: BudgetDetailCon
               )}
             />
           </section>
+
+          {pageData.cycleComparison ? (
+            <EnvelopeCycleComparison
+              comparison={pageData.cycleComparison}
+              previousHref={
+                pageData.cycleComparison.kind === 'compared'
+                  ? withReturnTo(
+                      `/reports/periods/${pageData.cycleComparison.data.previous.id}`,
+                      `/budgets/${budget.id}`
+                    )
+                  : undefined
+              }
+            />
+          ) : null}
 
           <BudgetIncludedCategories keys={budget.categories} categories={categories} />
           {categoryBreakdown.length > 0 ? (

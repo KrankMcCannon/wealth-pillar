@@ -12,6 +12,8 @@ import {
 } from './period-amounts.logic';
 import { loadPeriodLiquidityData } from './load-period-liquidity-data';
 import { categoryKeysFromBudgets, toBudgetsSnapshot } from './period-budgets.logic';
+import { assertBudgetCycleBoundaries } from './budget-cycle-boundaries';
+import { financialDateKey } from '@/lib/utils/financial-date';
 import { withBudgetPeriodTransaction } from './budget-period-transaction';
 
 export class CloseBudgetPeriodError extends Error {
@@ -44,6 +46,12 @@ export const closeBudgetPeriodUseCase = async (
     }
 
     const endDateStr = endDt.toISODate() as string;
+    await assertBudgetCycleBoundaries(
+      userId,
+      [{ start: financialDateKey(period.start_date), end: endDateStr }],
+      [period.id],
+      tx
+    );
     const closingPeriod: BudgetPeriod = { ...period, end_date: endDateStr, is_active: false };
     const window = periodToDateWindow(closingPeriod);
 

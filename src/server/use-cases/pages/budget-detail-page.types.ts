@@ -1,9 +1,11 @@
+import type { BudgetCycleComparison } from '../budget-periods/frozen-budget-snapshot';
 import type { BudgetContributionRow } from '../budgets/budget-contributions.logic';
 import type { BudgetCategoryBreakdownItem } from '../budgets/budget.logic';
 import type { GroupedBudgetTransaction } from '../budgets/budget-chart.logic';
 import type { Account, Budget, BudgetPeriod, BudgetProgress, Category } from '@/lib/types';
 
 export interface BudgetDetailPageData {
+  cycleComparison?: BudgetCycleComparison;
   transactionCount?: number;
   contributionRows?: BudgetContributionRow[];
   contributionNet?: number;

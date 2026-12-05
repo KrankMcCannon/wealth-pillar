@@ -1,5 +1,6 @@
 import { financialDateKey as toDateOnlyString } from '@/lib/utils/financial-date';
 import type { BudgetPeriod } from '@/lib/types';
+import { assertBudgetCycleBoundaries } from './budget-cycle-boundaries';
 import { withBudgetPeriodTransaction } from './budget-period-transaction';
 import { BudgetPeriodsRepository } from '@/server/repositories/budget-periods.repository';
 import { isSyntheticBudgetPeriodId } from './synthetic-active-period.logic';
@@ -83,10 +84,21 @@ export async function rewindClosedPeriodUseCase(
 
       const periods = await BudgetPeriodsRepository.findByUser(userId, tx);
       const previous = findPreviousPeriod(periods, period);
-      if (!previous || previous.is_active || !previous.end_date) {
+      if (
+        !previous ||
+        previous.is_active ||
+        !previous.end_date ||
+        previous.group_id !== period.group_id
+      ) {
         throw new RewindClosedPeriodError('noPreviousPeriod');
       }
 
+      await assertBudgetCycleBoundaries(
+        userId,
+        [{ start: toDateOnlyString(previous.start_date), end: null }],
+        [period.id, previous.id],
+        tx
+      );
       await BudgetPeriodsRepository.delete(periodId, tx);
       const previousPeriod = await BudgetPeriodsRepository.update(
         previous.id,

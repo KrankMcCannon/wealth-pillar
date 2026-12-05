@@ -437,14 +437,29 @@
   },
   "Reports": {
     "Changes": {
-      "netDelta": "Net change: {delta}",
-      "otherDelta": "Other changes and adjustments: {delta}",
-      "title": "What changed",
-      "expenseComparison": "Spending: {current} versus {previous}",
-      "expenseDelta": "Difference: {delta}",
-      "previous": "Before {amount}",
-      "current": "Now {amount}",
-      "unchanged": "No spending changes by category."
+      "title": "How spending changed",
+      "period": {
+        "current": "Selected period",
+        "previous": "Previous period"
+      },
+      "spending": {
+        "up": "{amount} more spent",
+        "down": "{amount} less spent",
+        "same": "Spending unchanged"
+      },
+      "net": {
+        "up": "Net cash flow rose by {amount}",
+        "down": "Net cash flow fell by {amount}",
+        "same": "Net cash flow unchanged"
+      },
+      "driverTitle": "Categories with the largest changes",
+      "detailLink": "{category} transactions, {range}: {amount}",
+      "unchanged": "No spending changes by category.",
+      "other": {
+        "up": "Other categories and adjustments: {amount} more spent",
+        "down": "Other categories and adjustments: {amount} less spent",
+        "same": "No other changes"
+      }
     },
     "TimeFilter": {
       "ariaLabel": "Report period",
@@ -1584,6 +1599,45 @@
     }
   },
   "Budgets": {
+    "CycleComparison": {
+      "title": "Compare with the previous cycle",
+      "active": "Current cycle · to date",
+      "closed": "Closed cycle · saved",
+      "previous": "Previous cycle · saved",
+      "spent": "Spent: {amount}",
+      "limit": "Limit: {amount}",
+      "openPrevious": "Open previous cycle",
+      "previousName": "Previously named: {name}",
+      "categorySetChanged": "The categories changed: the amounts are not directly comparable.",
+      "differentLengths": "The cycles span different numbers of days, so no spending difference is shown.",
+      "activeBasis": "The current cycle is still open. The previous figures were saved at close.",
+      "spendDelta": "Spending difference: {amount}",
+      "limitDelta": "Limit change: {amount}",
+      "noActive": "Start a budget cycle to compare it with the previous one.",
+      "noPrevious": "No earlier cycle is recorded.",
+      "missing": "Saved data is missing from the previous cycle.",
+      "unverified": "The comparison cannot be verified from the saved data.",
+      "differentEnvelope": "The same envelope was not recorded in the previous cycle."
+    },
+    "History": {
+      "title": "Budget history",
+      "closedFor": "Closed cycles for {name}",
+      "empty": "No closed cycles available.",
+      "latest": "Most recent cycles",
+      "older": "Older cycles",
+      "savedEnvelopes": "Saved envelopes",
+      "savedOn": "Last saved calculation: {date}",
+      "spentAndLimit": "{spent} spent out of {limit}",
+      "emptyEnvelopes": "No envelopes were saved in this cycle.",
+      "unverifiedEnvelopes": "The envelope amounts cannot be verified from the saved data.",
+      "comparePrevious": "Compare with the previous cycle",
+      "manageCycle": "Manage cycle",
+      "manageNote": "Date corrections can change the boundaries of neighboring cycles.",
+      "correctHistory": "Correct history",
+      "correctionNote": "These actions change history. The current calculation and the saved figures remain separate.",
+      "confirmCorrection": "Update the saved results?",
+      "confirmCorrectionNote": "Recalculation uses the current ledger for this cycle and replaces the saved amounts."
+    },
     "HomeSection": {
       "title": "Budget",
       "monthlyBudgetEyebrow": "Monthly budget",
@@ -1666,8 +1720,8 @@
       },
       "closePeriod": "Close period",
       "editClosingDate": "Adjust last closing date",
-      "startSalaryPeriod": "New period",
-      "salaryPeriodSuccess": "New period started from the salary credit date.",
+      "startSalaryPeriod": "New cycle",
+      "salaryPeriodSuccess": "New budget cycle started.",
       "periodActionsAria": "Period actions",
       "periodCloseSuccess": "Period closed. The next period has started.",
       "fabAddBudget": "Add budget",
@@ -1699,17 +1753,17 @@
       }
     },
     "SalaryPeriod": {
-      "title": "New period",
-      "description": "Start a new period when your salary has actually been credited.",
-      "hint": "Confirm the actual credit date. The current period will close on the previous day and the new period will start from this date. Nothing renews automatically.",
-      "dateLabel": "Payday",
-      "submit": "Start period",
+      "title": "New cycle",
+      "description": "Start a new cycle by choosing its opening date.",
+      "hint": "If a previous cycle is open, it ends the day before. Cycles never renew automatically.",
+      "dateLabel": "Start date",
+      "submit": "Start cycle",
       "cancel": "Cancel",
       "successTitle": "New cycle started",
-      "successDescription": "Your budget is now aligned with the new salary credit.",
+      "successDescription": "The new budget cycle began on the selected date.",
       "errors": {
-        "dateRequired": "Select the credit date.",
-        "futureDate": "The credit date cannot be in the future.",
+        "dateRequired": "Choose the start date.",
+        "futureDate": "The start date cannot be in the future.",
         "afterCurrentStart": "The new date must be after the current period start.",
         "operationFailed": "Could not start the new period",
         "unknown": "An unexpected error occurred."
@@ -1902,6 +1956,7 @@
         "unauthenticatedShort": "Not authenticated",
         "noPermissionManageOthers": "You do not have permission to manage other users' periods.",
         "noPermissionUserData": "You do not have permission to access this user's data.",
+        "periodOverlap": "These dates overlap another budget cycle.",
         "startFailed": "Failed to start budget period",
         "noPermissionClose": "You do not have permission to close this period.",
         "closeFailed": "Failed to close budget period",

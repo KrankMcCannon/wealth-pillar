@@ -23,13 +23,20 @@ import {
   categoryKeysFromBudgets,
   resolvePeriodBudgets,
 } from '../budget-periods/period-budgets.logic';
-import { findPreviousPeriod } from '../budget-periods/rewind-closed-period.use-case';
 import { isSyntheticBudgetPeriodId } from '../budget-periods/synthetic-active-period.logic';
 import { calculatePeriodBudgetRollup } from '../budgets/budget.logic';
 import { getBudgetsByUserUseCase } from '../budgets/get-budgets.use-case';
 import type { ReportsTopExpenseRow } from '../reports/report.logic';
 import type { ReportPeriodSummary } from '../reports/reports.use-cases';
-import { getProcessedUserPeriodsUseCase } from '../reports/reports.use-cases';
+import {
+  budgetCycleWindow,
+  compareEnvelopeCycles,
+  isPreviousCycle,
+  readFrozenBudgetSnapshot,
+  type BudgetCycleComparison,
+  type SavedEnvelope,
+} from '../budget-periods/frozen-budget-snapshot';
+import { financialDateKey } from '@/lib/utils/financial-date';
 import { parsePeriodDates } from '../shared/period.logic';
 import {
   readBudgetContributionPage,
@@ -55,6 +62,9 @@ export interface ReportPeriodDetailPageData {
   categoryRows: ReportsTopExpenseRow[];
   periodBudgets: Budget[];
   budgetProgress: BudgetProgress[];
+  frozenEnvelopes?: SavedEnvelope[] | null;
+  cycleComparisons?: Array<{ id: string; name: string; comparison: BudgetCycleComparison }>;
+  snapshotRecordedAt?: string | null;
   categories: Category[];
   /** ponytail: category labels/colors come from the current catalog, not a historical snapshot. */
 }
@@ -123,7 +133,9 @@ export async function getReportPeriodDetailPageData(
     const owner = ownerRow as unknown as User;
     const [accounts, budgets] = await Promise.all([
       AccountsRepository.findByGroup(groupId, executor),
-      getBudgetsByUserUseCase(period.user_id, executor),
+      period.end_date == null
+        ? getBudgetsByUserUseCase(period.user_id, executor)
+        : Promise.resolve([]),
     ]);
 
     const periodBudgets = resolvePeriodBudgets(period, budgets);
@@ -201,9 +213,60 @@ export async function getReportPeriodDetailPageData(
             cursorScope,
             executor,
           });
+    const previousRows = await BudgetPeriodsRepository.findPredecessors(
+      period.user_id,
+      groupId,
+      periodStart.toISODate()!,
+      period.id,
+      executor
+    );
+    const [previous, second] = previousRows;
+    const active = period.is_active
+      ? period
+      : await BudgetPeriodsRepository.findActiveByUser(period.user_id, executor);
+    const saved = readFrozenBudgetSnapshot(period, groupId);
+    const priorSaved = previous ? readFrozenBudgetSnapshot(previous, groupId) : null;
+    const previousWindow = previous ? budgetCycleWindow(previous) : null;
+    const previousUnambiguous =
+      previousWindow &&
+      (!second || financialDateKey(second.start_date) !== previousWindow.start) &&
+      previousWindow.end < periodStart.toISODate()!;
+    const cycleComparisons =
+      saved.kind === 'saved'
+        ? saved.rows.map(
+            (
+              row
+            ): {
+              id: string;
+              name: string;
+              comparison: BudgetCycleComparison;
+            } => {
+              const current = { id: row.id, name: row.name };
+              if (!priorSaved) return { ...current, comparison: { kind: 'noPrevious' } };
+              if (!previousUnambiguous) return { ...current, comparison: { kind: 'unverified' } };
+              if (priorSaved.kind !== 'saved')
+                return { ...current, comparison: { kind: priorSaved.kind } };
+              if (!isPreviousCycle(saved.window, priorSaved.window))
+                return { ...current, comparison: { kind: 'unverified' } };
+              const prior = priorSaved.rows.find(({ id }) => id === row.id);
+              if (!prior) return { ...current, comparison: { kind: 'differentEnvelope' } };
+              return {
+                ...current,
+                comparison: {
+                  kind: 'compared',
+                  data: compareEnvelopeCycles(saved.window, priorSaved.window, row, prior),
+                },
+              };
+            }
+          )
+        : [];
     return {
       period,
-      owner,
+      active,
+      previous,
+      previousUnambiguous,
+      saved,
+      cycleComparisons,
       summary,
       liveAmounts,
       storedAmounts,
@@ -216,25 +279,31 @@ export async function getReportPeriodDetailPageData(
   // Presentation metadata does not change financial values from the read transaction.
   const {
     period,
-    owner,
     summary,
     liveAmounts,
     storedAmounts,
     rollup,
     periodBudgets,
     liveContributions,
+    active,
+    previous,
+    previousUnambiguous,
+    saved,
+    cycleComparisons,
   } = data;
-  const [categories, periods] = await Promise.all([
-    getAllCategoriesDeduped(groupId),
-    getProcessedUserPeriodsUseCase(owner),
-  ]);
-  const active = periods.find((row) => row.is_active) ?? null;
-  const latestClosed = findLatestClosedPeriod(periods, active);
+  const categories = await getAllCategoriesDeduped(groupId);
   const isOpen = period.end_date == null;
-  const isLatestClosed = !isOpen && latestClosed?.id === period.id;
-  const previous = findPreviousPeriod(periods, period);
+  const isLatestClosed =
+    !isOpen &&
+    active?.group_id === groupId &&
+    findLatestClosedPeriod([period], active)?.id === period.id;
   const canRewind = Boolean(
-    isOpen && period.is_active && previous && !previous.is_active && previous.end_date
+    isOpen &&
+    period.is_active &&
+    previousUnambiguous &&
+    previous &&
+    !previous.is_active &&
+    previous.end_date
   );
 
   return {
@@ -257,6 +326,12 @@ export async function getReportPeriodDetailPageData(
     categoryRows: categoryRowsFromSpending(rollup.categorySpending, categories),
     periodBudgets,
     budgetProgress: rollup.budgetProgress,
+    frozenEnvelopes: saved.kind === 'saved' ? saved.rows : null,
+    cycleComparisons,
+    snapshotRecordedAt:
+      periodHasFrozenSnapshot(period) && period.snapshot_at
+        ? new Date(period.snapshot_at).toISOString()
+        : null,
     categories,
   };
 }

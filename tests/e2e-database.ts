@@ -39,20 +39,24 @@ export async function seedE2EDatabase(clerkId: string, email: string) {
     const groupId = randomUUID();
     const userId = randomUUID();
     const accountId = randomUUID();
+    const budgetId = randomUUID();
     await db`insert into groups (id, name, user_ids) values (${groupId}, 'E2E Household', ${[userId]})`;
     await db`insert into users (id, clerk_id, name, email, group_id, role, budget_start_date) values (${userId}, ${clerkId}, 'E2E User', ${email}, ${groupId}, 'admin', 1)`;
     await db`insert into accounts (id,name,type,user_ids,group_id,balance,liquidity) values (${accountId},'E2E Account','payroll',${[userId]},${groupId},10000,'spendable')`;
     await db`update users set default_account_id = ${accountId} where id = ${userId}`;
     await db`insert into user_preferences (user_id) values (${userId})`;
     await db`insert into categories (id,key,label,icon,color,group_id) values (${randomUUID()},'e2e_food','E2E Food','ShoppingCart','#555555',${groupId})`;
-    await db`insert into budgets (id,description,amount,type,categories,user_id,group_id) values (${randomUUID()},'E2E Food Budget',500,'monthly',${db.json(['e2e_food'])},${userId},${groupId})`;
+    await db`insert into budgets (id,description,amount,type,categories,user_id,group_id) values (${budgetId},'E2E Food Budget',500,'monthly',${db.json(['e2e_food'])},${userId},${groupId})`;
     await db`insert into transactions (id,description,amount,type,category,date,account_id,user_id,group_id)
       select gen_random_uuid(), 'E2E Seed ' || n, 1, 'expense', 'e2e_food', (now() at time zone 'Europe/Rome')::date, ${accountId}, ${userId}, ${groupId} from generate_series(1, 120) n`;
     await db`insert into recurring_transactions (id,description,amount,type,category,account_id,user_ids,start_date,frequency,transaction_ids)
       values (${randomUUID()},'E2E Recurring',10,'expense','e2e_food',${accountId},${[userId]},CURRENT_DATE,'monthly',${[]})`;
-    await db`insert into budget_periods (id,user_id,start_date,end_date,is_active,budgets_snapshot)
-      values (${randomUUID()},${userId},CURRENT_DATE - 60,CURRENT_DATE - 31,false,'[]'::jsonb),
-      (${randomUUID()},${userId},CURRENT_DATE - 30,NULL,true,NULL)`;
+    await db`insert into budget_periods
+      (id,user_id,group_id,start_date,end_date,is_active,budgets_snapshot,spendable_spent,category_spending,snapshot_at)
+      values (${randomUUID()},${userId},${groupId},CURRENT_DATE - 60,CURRENT_DATE - 31,false,
+        (select jsonb_agg(to_jsonb(b) || '{"description":"E2E Previous Food","amount":450}'::jsonb) from budgets b where b.id=${budgetId}),
+        18,'{"e2e_food":18}'::jsonb,now()),
+      (${randomUUID()},${userId},${groupId},CURRENT_DATE - 30,NULL,true,NULL,NULL,NULL,NULL)`;
     await db`insert into market_data_cache (symbol,data,last_updated) values ('IVV',${db.json([{ datetime: new Date().toISOString().slice(0, 10), close: '100' }])},now())`;
     return { groupId, userId, accountId, email };
   } catch (error) {

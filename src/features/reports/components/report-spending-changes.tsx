@@ -1,5 +1,7 @@
 'use client';
 
+import { useId } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { stitchHome } from '@/styles/home-design-foundation';
@@ -9,73 +11,102 @@ import type {
   ReportsComparison,
 } from '@/server/use-cases/reports/report.logic';
 
+const sides = ['current', 'previous'] as const;
+type Side = (typeof sides)[number];
+
 export function ReportSpendingChanges({
   comparison,
+  periods,
   href,
 }: {
   comparison: ReportsComparison;
-  href: (driver: ReportSpendingDriver, side: 'current' | 'previous') => string;
+  periods: Record<Side, string>;
+  href: (driver: ReportSpendingDriver, side: Side) => string;
 }) {
+  const titleId = useId();
   const t = useTranslations('Reports.Changes');
   const { format } = useFormatCurrency();
-  const signed = (amount: number) => `${amount > 0 ? '+' : ''}${format(amount)}`;
+  const amount = (value: number) => format(Math.abs(value));
+  const direction = (value: number) => (value > 0 ? 'up' : value < 0 ? 'down' : 'same');
+
   return (
-    <section className={stitchHome.briefingPanel} aria-labelledby="reports-changes-heading">
-      <h2 className={stitchHome.scanSectionTitle} id="reports-changes-heading">
+    <section className={stitchHome.briefingPanel} aria-labelledby={titleId}>
+      <h2 className={stitchHome.scanSectionTitle} id={titleId}>
         {t('title')}
       </h2>
-      <p className="text-sm text-muted-foreground">
-        {t('expenseComparison', {
-          current: format(comparison.currentExpenses),
-          previous: format(comparison.previousExpenses),
+      <p className="text-lg font-semibold tabular-nums text-foreground">
+        {t(`spending.${direction(comparison.expenseDelta)}`, {
+          amount: amount(comparison.expenseDelta),
         })}
       </p>
-      <p className="text-sm font-semibold tabular-nums">
-        {t('expenseDelta', { delta: signed(comparison.expenseDelta) })}
-      </p>
-      <p className="text-sm text-muted-foreground">
-        {t('netDelta', { delta: signed(comparison.netDelta) })}
+      <dl className="grid gap-3 min-[360px]:grid-cols-2">
+        {sides.map((side) => (
+          <div key={side} className="min-w-0">
+            <dt className="text-sm text-muted-foreground">
+              <span className="block font-medium text-foreground">{t(`period.${side}`)}</span>
+              <span className="block break-words">{periods[side]}</span>
+            </dt>
+            <dd className="mt-1 break-words font-semibold tabular-nums text-foreground">
+              {amount(
+                side === 'current' ? comparison.currentExpenses : comparison.previousExpenses
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="border-t border-border/60 pt-3 text-sm text-muted-foreground">
+        {t(`net.${direction(comparison.netDelta)}`, { amount: amount(comparison.netDelta) })}
       </p>
       {comparison.drivers.length ? (
-        <ul className="divide-y divide-border/60">
-          {comparison.drivers.map((row) => (
-            <li key={row.id} className="py-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span className="font-medium break-words">{row.name}</span>
-                <span className="font-semibold tabular-nums">{signed(row.delta)}</span>
-              </div>
-              <div className="flex flex-wrap gap-x-4 text-sm">
-                {(['previous', 'current'] as const).map((side) => {
-                  const value = t(side, { amount: format(row[side]) });
-                  return row[side] > 0 ? (
-                    <Link
-                      key={side}
-                      href={href(row, side)}
-                      prefetch={false}
-                      className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-ring"
-                      aria-label={`${row.name}: ${value}`}
-                    >
-                      {value}
-                    </Link>
-                  ) : (
-                    <span
-                      key={side}
-                      className="inline-flex min-h-11 items-center text-muted-foreground"
-                    >
-                      {value}
-                    </span>
-                  );
-                })}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-2">
+          <h3 className="text-base font-semibold">{t('driverTitle')}</h3>
+          <ul className="divide-y divide-border/60">
+            {comparison.drivers.map((row) => (
+              <li key={row.id} className="py-2">
+                <h4 className="break-words font-medium">{row.name}</h4>
+                <p className="text-sm font-semibold tabular-nums text-foreground">
+                  {t(`spending.${direction(row.delta)}`, { amount: amount(row.delta) })}
+                </p>
+                <dl className="mt-1 grid grid-cols-2 gap-3 text-sm">
+                  {sides.map((side) => (
+                    <div className="min-w-0" key={side}>
+                      <dt className="text-muted-foreground">{t(`period.${side}`)}</dt>
+                      <dd className="min-h-11 break-words tabular-nums text-foreground">
+                        {row[side] > 0 ? (
+                          <Link
+                            href={href(row, side)}
+                            prefetch={false}
+                            className="inline-flex min-h-11 min-w-11 max-w-full items-center gap-1 rounded-sm text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            aria-label={t('detailLink', {
+                              category: row.name,
+                              range: periods[side],
+                              amount: amount(row[side]),
+                            })}
+                          >
+                            <span className="min-w-0 break-words">{amount(row[side])}</span>
+                            <ChevronRight size={14} className="shrink-0" aria-hidden />
+                          </Link>
+                        ) : (
+                          <span className="inline-flex min-h-11 items-center">
+                            {amount(row[side])}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground">{t('unchanged')}</p>
       )}
       {comparison.otherExpenseDelta !== 0 ? (
         <p className="text-sm text-muted-foreground">
-          {t('otherDelta', { delta: signed(comparison.otherExpenseDelta) })}
+          {t(`other.${direction(comparison.otherExpenseDelta)}`, {
+            amount: amount(comparison.otherExpenseDelta),
+          })}
         </p>
       ) : null}
     </section>

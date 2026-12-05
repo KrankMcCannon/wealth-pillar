@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
 import { PageFab, HomeDashboardMain } from '@/components/layout';
 import { Link } from '@/i18n/routing';
 import { useSearchParams } from 'next/navigation';
+import { financialDateKey } from '@/lib/utils/financial-date';
 import { parseHomeReturnTo } from '@/lib/navigation/return-to';
 import { usePageHeader } from '@/hooks/use-page-header';
 import UserSelector from '@/components/shared/user-selector';
@@ -112,8 +113,12 @@ export default function BudgetsContent({
                 })}
               </h2>
               <BudgetPeriodHeader
-                periodStart={userBudgetSummary.periodStart}
-                periodEnd={userBudgetSummary.periodEnd}
+                periodStart={userBudgetSummary.activePeriod ? userBudgetSummary.periodStart : null}
+                periodEnd={
+                  userBudgetSummary.activePeriod?.end_date
+                    ? financialDateKey(userBudgetSummary.activePeriod.end_date)
+                    : null
+                }
                 onStartSalaryPeriod={() => setIsStartSalaryPeriodOpen(true)}
                 onEditClosingDate={() => setIsEditClosingDateModalOpen(true)}
               />
@@ -133,7 +138,8 @@ export default function BudgetsContent({
                 <h2 className="text-lg font-semibold">{ux('envelopes')}</h2>
                 <Link
                   className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  href={`/reports?member=${encodeURIComponent(budgetContextUserId)}&periods=open#budget-periods`}
+                  href={`/budgets/history?user=${encodeURIComponent(budgetContextUserId)}`}
+                  prefetch={false}
                 >
                   {ux('history')}
                 </Link>
@@ -171,7 +177,11 @@ export default function BudgetsContent({
                   currentUser.name ??
                   ''
                 }
-                periodStart={userBudgetSummary.periodStart}
+                periodStart={
+                  userBudgetSummary.activePeriod
+                    ? financialDateKey(userBudgetSummary.activePeriod.start_date)
+                    : null
+                }
               />
 
               <EditClosingDateModal

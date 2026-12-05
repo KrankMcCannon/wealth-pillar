@@ -1,16 +1,24 @@
 'use client';
 
-import { use, useCallback, useState } from 'react';
+import { use, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout';
 import { ConfirmationDialog } from '@/components/shared/confirmation-dialog';
+import { useSearchParams } from 'next/navigation';
+import { SectionDisclosure } from '@/components/shared/section-disclosure';
+import { EnvelopeCycleComparison } from '@/features/budgets/components/envelope-cycle-comparison';
+import { useFinancialCommand } from '@/hooks/use-financial-command';
 import { usePageHeader } from '@/hooks/use-page-header';
 import { toast } from '@/hooks/use-toast';
 import { useRouter } from '@/i18n/routing';
 import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
-import { pathWithoutReturnTo, withReturnTo } from '@/lib/navigation/return-to';
+import {
+  parseBudgetCycleReturnTo,
+  pathWithoutReturnTo,
+  withReturnTo,
+} from '@/lib/navigation/return-to';
 import { stitchHome, stitchReports, stitchSurface } from '@/styles/home-design-foundation';
 import { useFormatCurrency } from '@/features/reports/hooks/use-format-currency';
 import { formatPeriodLabel } from '@/features/reports/utils/format-period-label';
@@ -81,11 +89,15 @@ export default function PeriodDetailContent({
   const pageData = use(pageDataPromise);
   const t = useTranslations('Reports.PeriodDetail');
   const tPeriods = useTranslations('Reports.BudgetPeriods');
+  const tStatus = useTranslations('FormStatus');
+  const financialCommand = useFinancialCommand();
+  const tHistory = useTranslations('Budgets.History');
   const tHome = useTranslations('Budgets.HomeSection');
   const locale = useLocale();
   const router = useRouter();
   const { format: formatMoney } = useFormatCurrency();
 
+  const [recalculateOpen, setRecalculateOpen] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -102,11 +114,14 @@ export default function PeriodDetailContent({
     scope: backScope,
     periodsOpen: true,
   });
-  const backHref = backQuery ? `/reports?${backQuery}` : '/reports';
-  const here = pathWithoutReturnTo(`/reports/periods/${pageData.periodId}`, backQuery);
+  const budgetReturnTo = parseBudgetCycleReturnTo(useSearchParams().get('from'));
+  const backHref = budgetReturnTo ?? (backQuery ? `/reports?${backQuery}` : '/reports');
+  const hereBase = pathWithoutReturnTo(`/reports/periods/${pageData.periodId}`, backQuery);
+  const here = budgetReturnTo ? withReturnTo(hereBase, budgetReturnTo) : hereBase;
 
   const contributionHref = (category: string, cursor?: string | null) => {
     const params = new URLSearchParams(backQuery);
+    if (budgetReturnTo) params.set('from', budgetReturnTo);
     params.set('category', category);
     if (cursor) params.set('cursor', cursor);
     return `/reports/periods/${pageData.periodId}?${params}#budget-contributions`;
@@ -128,43 +143,60 @@ export default function PeriodDetailContent({
   const remaining = pageData.summary.remaining;
   const remainingSigned = `${remaining > 0 ? '+' : ''}${formatMoney(remaining)}`;
 
-  const handleRecalculate = useCallback(async () => {
+  const handleRecalculate = async () => {
     if (isRecalculating) return;
     setIsRecalculating(true);
     try {
-      const result = await recalculateClosedPeriodAction(
-        pageData.userId,
-        pageData.periodId,
-        locale
+      const result = await financialCommand(
+        'recalculateClosedPeriodAction',
+        [pageData.userId, pageData.periodId, locale],
+        (operationId, args) => recalculateClosedPeriodAction(...args, operationId)
       );
       if (result.error || !result.data) {
         toast({
           title: t('toast.recalculateErrorTitle'),
-          description: result.error ?? t('toast.recalculateErrorDescription'),
+          description:
+            result.errorCode === 'OUTCOME_UNKNOWN'
+              ? tStatus('pending')
+              : (result.error ?? t('toast.recalculateErrorDescription')),
           variant: 'destructive',
         });
         return;
       }
+      setRecalculateOpen(false);
       router.refresh();
       toast({
         title: t('toast.recalculateSuccessTitle'),
         description: t('toast.recalculateSuccessDescription'),
         variant: 'success',
       });
+    } catch {
+      toast({
+        title: t('toast.recalculateErrorTitle'),
+        description: tStatus('pending'),
+        variant: 'destructive',
+      });
     } finally {
       setIsRecalculating(false);
     }
-  }, [isRecalculating, locale, pageData.periodId, pageData.userId, router, t]);
+  };
 
-  const handleRewind = useCallback(async () => {
+  const handleRewind = async () => {
     if (isDeleting) return;
     setIsDeleting(true);
     try {
-      const result = await rewindClosedPeriodAction(pageData.userId, pageData.periodId, locale);
+      const result = await financialCommand(
+        'rewindClosedPeriodAction',
+        [pageData.userId, pageData.periodId, locale],
+        (operationId, args) => rewindClosedPeriodAction(...args, operationId)
+      );
       if (result.error || !result.data) {
         toast({
           title: t('toast.deleteErrorTitle'),
-          description: result.error ?? t('toast.deleteErrorDescription'),
+          description:
+            result.errorCode === 'OUTCOME_UNKNOWN'
+              ? tStatus('pending')
+              : (result.error ?? t('toast.deleteErrorDescription')),
           variant: 'destructive',
         });
         return;
@@ -177,10 +209,16 @@ export default function PeriodDetailContent({
       });
       router.push(backHref, { scroll: false });
       router.refresh();
+    } catch {
+      toast({
+        title: t('toast.deleteErrorTitle'),
+        description: tStatus('pending'),
+        variant: 'destructive',
+      });
     } finally {
       setIsDeleting(false);
     }
-  }, [backHref, isDeleting, locale, pageData.periodId, pageData.userId, router, t]);
+  };
 
   return (
     <>
@@ -263,6 +301,67 @@ export default function PeriodDetailContent({
             )}
           </section>
 
+          {!pageData.summary.isOpen ? (
+            <section className={stitchHome.briefingPanel} aria-labelledby="frozen-envelope-heading">
+              <h2 id="frozen-envelope-heading" className={stitchHome.scanSectionTitle}>
+                {tHistory('savedEnvelopes')}
+              </h2>
+              {pageData.snapshotRecordedAt ? (
+                <p className="text-sm text-muted-foreground">
+                  {tHistory('savedOn', {
+                    date: new Intl.DateTimeFormat(locale, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: 'Europe/Rome',
+                    }).format(new Date(pageData.snapshotRecordedAt)),
+                  })}
+                </p>
+              ) : null}
+              {pageData.frozenEnvelopes?.length ? (
+                <ul className="divide-y divide-border/60">
+                  {pageData.frozenEnvelopes.map((row) => (
+                    <li key={row.id} className={stitchHome.plainRow}>
+                      <span className="min-w-0 break-words">{row.name}</span>
+                      <span className="text-right text-sm tabular-nums">
+                        {tHistory('spentAndLimit', {
+                          spent: formatMoney(row.spent),
+                          limit: formatMoney(row.allocated),
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {tHistory(pageData.frozenEnvelopes ? 'emptyEnvelopes' : 'unverifiedEnvelopes')}
+                </p>
+              )}
+              {pageData.cycleComparisons?.length ? (
+                <SectionDisclosure label={tHistory('comparePrevious')}>
+                  <div className="flex flex-col gap-3">
+                    {pageData.cycleComparisons.map((row) => (
+                      <div key={row.id}>
+                        <h3 className="py-2 font-semibold">{row.name}</h3>
+                        <EnvelopeCycleComparison
+                          comparison={row.comparison}
+                          currentIsClosed
+                          previousHref={
+                            row.comparison.kind === 'compared'
+                              ? withReturnTo(
+                                  `/reports/periods/${row.comparison.data.previous.id}`,
+                                  budgetReturnTo ?? `/budgets/history?user=${pageData.userId}`
+                                )
+                              : undefined
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </SectionDisclosure>
+              ) : null}
+            </section>
+          ) : null}
+
           <section className={stitchHome.scanSection} aria-labelledby="period-live-categories">
             <h2 className={stitchHome.scanSectionTitle} id="period-live-categories">
               {t('liveCategories')}
@@ -304,49 +403,30 @@ export default function PeriodDetailContent({
             />
           ) : null}
 
-          {!pageData.summary.isOpen ? (
-            <section className={stitchHome.scanSection} aria-labelledby="period-budgets-heading">
-              <h2 id="period-budgets-heading" className={stitchHome.scanSectionTitle}>
-                {t('budgetsTitle')}
-              </h2>
-              {pageData.budgetProgress.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('budgetsEmpty')}</p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {pageData.budgetProgress.map((progress) => (
-                    <BudgetCategoryCard
-                      key={progress.id}
-                      progress={progress}
-                      categories={pageData.categories}
-                      isSelected={false}
-                      onPress={() => {
-                        setBudgetEditId(progress.id);
-                        setBudgetFormOpen(true);
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          ) : null}
-
           <div className={stitchReports.periodActions}>
-            {!pageData.summary.isOpen && !pageData.snapshotMatchesLive ? (
-              <button
-                type="button"
-                className={stitchSurface.primaryCta}
-                onClick={handleRecalculate}
-                disabled={isRecalculating}
-                aria-describedby="period-snapshot-status"
-              >
-                {isRecalculating ? t('recalculating') : t('recalculate')}
-              </button>
-            ) : null}
-            <div className={stitchReports.periodActionGroup}>
-              <Link href={transactionsHref} className={stitchReports.periodActionRow}>
-                <span>{t('viewTransactions')}</span>
-                <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
-              </Link>
+            <Link href={transactionsHref} className={stitchReports.periodActionRow}>
+              <span>{t('viewTransactions')}</span>
+              <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
+            </Link>
+            <SectionDisclosure
+              label={tHistory(pageData.summary.isOpen ? 'manageCycle' : 'correctHistory')}
+            >
+              <p className="mb-2 text-sm text-muted-foreground">
+                {tHistory(pageData.summary.isOpen ? 'manageNote' : 'correctionNote')}
+              </p>
+              {!pageData.summary.isOpen &&
+              pageData.periodBudgets.length > 0 &&
+              (!pageData.snapshotMatchesLive || !pageData.frozenEnvelopes) ? (
+                <button
+                  type="button"
+                  className={stitchSurface.primaryCta}
+                  onClick={() => setRecalculateOpen(true)}
+                  disabled={isRecalculating}
+                  aria-describedby="period-snapshot-status"
+                >
+                  {isRecalculating ? t('recalculating') : t('recalculate')}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={stitchReports.periodActionRow}
@@ -368,7 +448,35 @@ export default function PeriodDetailContent({
                   <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
                 </button>
               ) : null}
-            </div>
+              {!pageData.summary.isOpen ? (
+                <section
+                  className={stitchHome.scanSection}
+                  aria-labelledby="period-budgets-heading"
+                >
+                  <h2 id="period-budgets-heading" className={stitchHome.scanSectionTitle}>
+                    {t('budgetsTitle')}
+                  </h2>
+                  {pageData.budgetProgress.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t('budgetsEmpty')}</p>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {pageData.budgetProgress.map((progress) => (
+                        <BudgetCategoryCard
+                          key={progress.id}
+                          progress={progress}
+                          categories={pageData.categories}
+                          isSelected={false}
+                          onPress={() => {
+                            setBudgetEditId(progress.id);
+                            setBudgetFormOpen(true);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ) : null}
+            </SectionDisclosure>
             {pageData.summary.isOpen ? (
               <div className={stitchReports.periodDangerWrap}>
                 {pageData.canRewind ? (
@@ -415,6 +523,15 @@ export default function PeriodDetailContent({
         />
       ) : null}
 
+      <ConfirmationDialog
+        isOpen={recalculateOpen}
+        onCancel={() => setRecalculateOpen(false)}
+        onConfirm={handleRecalculate}
+        title={tHistory('confirmCorrection')}
+        message={tHistory('confirmCorrectionNote')}
+        confirmText={t('recalculate')}
+        isLoading={isRecalculating}
+      />
       <ConfirmationDialog
         isOpen={deleteOpen}
         onCancel={() => setDeleteOpen(false)}

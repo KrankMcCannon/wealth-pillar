@@ -6,7 +6,9 @@ import type { DbExecutor } from '@/server/repositories/db-executor';
 import { UsersRepository } from '@/server/repositories/users.repository';
 import { BudgetPeriodsRepository } from '@/server/repositories/budget-periods.repository';
 import { invalidateBudgetPeriodCaches } from '@/lib/utils/cache-utils';
-import { DateTime } from 'luxon';
+import type { DateTime } from 'luxon';
+import { financialDateTime } from '@/lib/utils/financial-date';
+import { assertBudgetCycleBoundaries, BudgetCycleOverlapError } from './budget-cycle-boundaries';
 import {
   computePeriodLiquidityAmounts,
   periodToDateWindow,
@@ -20,10 +22,11 @@ const validateNewPeriod = (userId: string, startDate: string | Date): DateTime =
   if (!userId) throw new Error('User ID is required');
   if (!startDate) throw new Error('Start date is required');
 
-  const startDt = toDateTime(startDate);
-  if (!startDt) throw new Error('Invalid start date format');
+  const startDt = financialDateTime(startDate);
+  if (typeof startDate === 'string' && startDt.toISODate() !== startDate)
+    throw new Error('Invalid start date format');
 
-  const today = DateTime.now().startOf('day');
+  const today = financialDateTime(new Date()).startOf('day');
 
   if (startDt.startOf('day') > today) {
     throw new Error('Budget period cannot start in the future');
@@ -75,13 +78,24 @@ export const createBudgetPeriodUseCase = async (
 ): Promise<BudgetPeriod> => {
   const startDt = validateNewPeriod(userId, startDate);
 
-  const user = await UsersRepository.findById(userId);
-
-  if (!user) throw new Error('User not found');
-  if (!user.group_id) throw new Error('User has no group');
-
   const newPeriod = await withBudgetPeriodTransaction(userId, async (tx) => {
+    const user = await UsersRepository.findById(userId, tx);
+    if (!user) throw new Error('User not found');
+    if (!user.group_id) throw new Error('User has no group');
     const active = await BudgetPeriodsRepository.findActiveByUser(userId, tx);
+    if (active?.group_id && active.group_id !== user.group_id) throw new BudgetCycleOverlapError();
+
+    await assertBudgetCycleBoundaries(
+      userId,
+      [
+        {
+          start: active ? financialDateTime(active.start_date).toISODate()! : startDt.toISODate()!,
+          end: null,
+        },
+      ],
+      active ? [active.id] : [],
+      tx
+    );
 
     if (active) {
       const activeStart = toDateTime(active.start_date);
@@ -100,7 +114,9 @@ export const createBudgetPeriodUseCase = async (
         throw new Error('Invalid budget period closing date');
       }
 
-      const budgets = await getBudgetsByUserUseCase(userId, tx);
+      const budgets = (await getBudgetsByUserUseCase(userId, tx)).filter(
+        (budget) => budget.group_id === user.group_id
+      );
       const { transactions, accounts } = await loadPeriodLiquidityData(
         user.group_id,
         userId,

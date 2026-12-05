@@ -18,6 +18,10 @@ import {
 } from '../budgets/budget-contributions.logic';
 import { calculateBudgetProgress } from '../budgets/budget.logic';
 import { getCategoryColor, getCategoryLabel } from '../categories/category.logic';
+import {
+  readActiveEnvelopeComparison,
+  type BudgetCycleComparison,
+} from '../budget-periods/frozen-budget-snapshot';
 import { parsePeriodDates } from '../shared/period.logic';
 import type { BudgetDetailPageData } from './budget-detail-page.types';
 
@@ -86,6 +90,25 @@ export async function getBudgetDetailPageData(
       percentage: base.amount > 0 ? (spent / base.amount) * 100 : 0,
       transactionCount: metrics.count,
     };
+    const cycleComparison: BudgetCycleComparison =
+      activePeriod?.is_active && activePeriod.end_date == null && activePeriod.group_id === groupId
+        ? readActiveEnvelopeComparison(
+            budget,
+            spent,
+            {
+              id: activePeriod.id,
+              start: periodStart.toISODate()!,
+              end: periodEnd.toISODate()!,
+            },
+            await BudgetPeriodsRepository.findPredecessors(
+              budget.user_id,
+              groupId,
+              periodStart.toISODate()!,
+              activePeriod.id,
+              executor
+            )
+          )
+        : { kind: 'noActive' };
     const page = await readBudgetContributionPage({
       groupId,
       ownerId: budget.user_id,
@@ -105,6 +128,7 @@ export async function getBudgetDetailPageData(
       periodEnd: periodEnd.toISO(),
       metrics,
       page,
+      cycleComparison,
     };
   });
 
@@ -122,6 +146,7 @@ export async function getBudgetDetailPageData(
   })).sort((a, b) => b.spent - a.spent);
 
   return {
+    cycleComparison: data.cycleComparison,
     transactionCount: data.metrics.count,
     budget: data.budget,
     progress: data.progress,
