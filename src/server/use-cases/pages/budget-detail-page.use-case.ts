@@ -43,18 +43,27 @@ export async function getBudgetDetailPageData(
     if (selection.category !== undefined && !saved.categories.includes(selection.category))
       notFound();
 
-    const cursorScope = ['budget', groupId, scope.viewerId, saved.id, selection.category ?? ''];
-    const cursor = selection.cursor
-      ? readContributionCursor(selection.cursor, cursorScope)
-      : undefined;
-    if (selection.cursor && !cursor) notFound();
-
     const budget = { ...saved, amount: Number(saved.amount) };
     const [activePeriod, accounts] = await Promise.all([
       BudgetPeriodsRepository.findActiveByUser(budget.user_id, executor),
       AccountsRepository.findByGroup(groupId, executor),
     ]);
     const [periodStart, periodEnd] = parsePeriodDates(activePeriod);
+    const cursorScope = [
+      'budget',
+      groupId,
+      scope.viewerId,
+      saved.id,
+      activePeriod?.id ?? '',
+      periodStart.toISODate()!,
+      periodEnd.toISODate()!,
+      selection.category ?? '',
+    ];
+    const cursor = selection.cursor
+      ? readContributionCursor(selection.cursor, cursorScope)
+      : undefined;
+    if (selection.cursor && !cursor) notFound();
+
     if (cursor && (cursor.date < periodStart.toISODate()! || cursor.date > periodEnd.toISODate()!))
       notFound();
 

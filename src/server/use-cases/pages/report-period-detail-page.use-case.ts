@@ -121,12 +121,6 @@ export async function getReportPeriodDetailPageData(
       notFound();
     }
     const owner = ownerRow as unknown as User;
-    const cursorScope = ['period', groupId, scope.viewerId, period.id, selection.category ?? ''];
-    const cursor = selection.cursor
-      ? readContributionCursor(selection.cursor, cursorScope)
-      : undefined;
-    if (selection.cursor && !cursor) notFound();
-
     const [accounts, budgets] = await Promise.all([
       AccountsRepository.findByGroup(groupId, executor),
       getBudgetsByUserUseCase(period.user_id, executor),
@@ -138,6 +132,20 @@ export async function getReportPeriodDetailPageData(
     );
     const [periodStart, periodEnd] = parsePeriodDates(period);
     if (selection.category !== undefined && !envelopeKeys.has(selection.category)) notFound();
+    const cursorScope = [
+      'period',
+      groupId,
+      scope.viewerId,
+      period.id,
+      periodStart.toISODate()!,
+      periodEnd.toISODate()!,
+      selection.category ?? '',
+    ];
+    const cursor = selection.cursor
+      ? readContributionCursor(selection.cursor, cursorScope)
+      : undefined;
+    if (selection.cursor && !cursor) notFound();
+
     if (cursor && (cursor.date < periodStart.toISODate()! || cursor.date > periodEnd.toISODate()!))
       notFound();
     const dateWindow = { startDate: periodStart.toJSDate(), endDate: periodEnd.toJSDate() };

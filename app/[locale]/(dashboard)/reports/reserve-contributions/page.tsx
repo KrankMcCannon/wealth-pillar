@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { ReportsSkeleton } from '@/components/ui/primitives/skeletons/reports-skeleton';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { requireUserAuth } from '@/lib/auth/page-auth';
@@ -5,13 +7,12 @@ import { parseReturnTo } from '@/lib/navigation/return-to';
 import { getReserveContributions } from '@/server/use-cases/pages/reserve-contributions-page.use-case';
 import { ReserveContributionsView } from './reserve-contributions-view';
 
-export default async function ReserveContributions({
-  params,
-  searchParams,
-}: {
+type Props = Readonly<{
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+}>;
+
+async function Data({ params, searchParams }: Props) {
   const [{ currentUser }, query] = await Promise.all([requireUserAuth(params), searchParams]);
   const startDate = typeof query.startDate === 'string' ? query.startDate : '';
   const endDate = typeof query.endDate === 'string' ? query.endDate : '';
@@ -47,5 +48,13 @@ export default async function ReserveContributions({
       first={cursor ? first : null}
       next={result.next ? '/reports/reserve-contributions?' + base : null}
     />
+  );
+}
+
+export default function ReserveContributionsPage(props: Props) {
+  return (
+    <Suspense fallback={<ReportsSkeleton />}>
+      <Data {...props} />
+    </Suspense>
   );
 }
