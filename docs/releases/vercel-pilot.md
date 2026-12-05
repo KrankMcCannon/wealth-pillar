@@ -6,6 +6,9 @@ webhook destinations, or scheduled jobs until the cutover decision.
 ## Vercel project
 
 - Git repository: `KrankMcCannon/wealth-pillar`; production branch: `master`.
+  Release via the connected GitHub integration, with the production commit
+  associated with the GitHub account `KrankMcCannon`. Do not redeploy the
+  network-only uploads; they do not contain the application or its build script.
 - Next.js, Node 24, pnpm from packageManager, one Functions region: `fra1`.
 - Expose the Vercel system environment variables to the build. Production builds
   need the provider's branch and SHA; unlinked uploads cannot release the app.
@@ -52,3 +55,8 @@ Never add financial data, scope IDs or search terms as event properties.
 Analytics measures traffic, not the database or app latency. After publication,
 visit a dashboard root on the Vercel app and verify a page view in the Vercel
 Analytics dashboard; keep the P0 instrumentation for server timings.
+
+Speed Insights uses the same Vercel Production dashboard gate and URL whitelist.
+It collects browser Web Vitals only, with query strings and fragments stripped
+and the reported route normalized to the exact allowed root. It does not
+replace P0 for identifying slow server actions and Postgres round trips.

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isVercelAnalyticsEnabled, sanitizeVercelPageView } from './vercel-page-view';
+import {
+  isVercelAnalyticsEnabled,
+  sanitizeVercelPageView,
+  sanitizeVercelVital,
+} from './vercel-page-view';
 
 const origin = 'https://wealth.example.com';
 const page = (path: string) => ({ type: 'pageview' as const, url: origin + path });
@@ -46,4 +50,23 @@ describe('Vercel dashboard analytics', () => {
       sanitizeVercelPageView({ type: 'pageview', url: 'https://other.example/it/home' }, origin)
     ).toBeNull();
   });
+});
+
+it('strips filter data and a raw route from Speed Insights events', () => {
+  const vital = {
+    type: 'vital' as const,
+    url: origin + '/it/transactions?q=private#item',
+    route: '/it/transactions?user=private',
+    metric: 'LCP',
+    value: 130,
+  };
+  expect(sanitizeVercelVital(vital, origin)).toEqual({
+    ...vital,
+    url: origin + '/it/transactions',
+    route: '/it/transactions',
+  });
+  expect(
+    sanitizeVercelVital({ ...vital, url: origin + '/it/accounts/private-id' }, origin)
+  ).toBeNull();
+  expect(sanitizeVercelVital({ ...vital, url: origin + '/it/sign-in' }, origin)).toBeNull();
 });

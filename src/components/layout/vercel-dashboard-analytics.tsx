@@ -1,14 +1,29 @@
 'use client';
 
 import { Analytics, type BeforeSendEvent } from '@vercel/analytics/next';
-import { sanitizeVercelPageView } from '@/lib/analytics/vercel-page-view';
+import { SpeedInsights } from '@vercel/speed-insights/next';
+import type { ComponentProps } from 'react';
+import { sanitizeVercelPageView, sanitizeVercelVital } from '@/lib/analytics/vercel-page-view';
 
-function beforeSend(event: BeforeSendEvent) {
+type Vital = Parameters<NonNullable<ComponentProps<typeof SpeedInsights>['beforeSend']>>[0];
+
+function trackingAllowed() {
   const agent = navigator as Navigator & { globalPrivacyControl?: boolean };
-  if (agent.globalPrivacyControl === true || agent.doNotTrack === '1') return null;
-  return sanitizeVercelPageView(event, window.location.origin);
+  return agent.globalPrivacyControl !== true && agent.doNotTrack !== '1';
+}
+
+function beforeSendPageView(event: BeforeSendEvent) {
+  return trackingAllowed() ? sanitizeVercelPageView(event, window.location.origin) : null;
+}
+function beforeSendVital(event: Vital) {
+  return trackingAllowed() ? sanitizeVercelVital(event, window.location.origin) : null;
 }
 
 export function VercelDashboardAnalytics() {
-  return <Analytics beforeSend={beforeSend} debug={false} />;
+  return (
+    <>
+      <Analytics beforeSend={beforeSendPageView} debug={false} />
+      <SpeedInsights beforeSend={beforeSendVital} debug={false} />
+    </>
+  );
 }

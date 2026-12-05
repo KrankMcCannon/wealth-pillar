@@ -3,16 +3,37 @@
   "framework": "nextjs",
   "regions": ["fra1"],
   "buildCommand": "node scripts/release/vercel-build.mjs",
-  "git": { "deploymentEnabled": { "*": false, "master": true } },
+  "git": {
+    "deploymentEnabled": {
+      "*": false,
+      "master": true
+    }
+  },
   "headers": [
-    { "source": "/(.*)", "headers": [{ "key": "Referrer-Policy", "value": "strict-origin" }] },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin"
+        }
+      ]
+    },
     {
       "source": "/wealth-pillar-release.json",
       "headers": [
-        { "source": "/(.*)", "headers": [{ "key": "Referrer-Policy", "value": "strict-origin" }] },
-        { "key": "Cache-Control", "value": "no-store, max-age=0, must-revalidate" },
-        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" },
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
       ]
     }
   ]

@@ -10,6 +10,16 @@ export function resolveVercelRelease(env) {
   ) {
     throw new Error('Vercel application releases require opt-in Git production on master.');
   }
+  if (
+    env.VERCEL_GIT_PROVIDER !== 'github' ||
+    env.VERCEL_GIT_REPO_OWNER?.toLowerCase() !== 'krankmccannon' ||
+    env.VERCEL_GIT_REPO_SLUG?.toLowerCase() !== 'wealth-pillar' ||
+    env.VERCEL_GIT_COMMIT_AUTHOR_LOGIN?.toLowerCase() !== 'krankmccannon'
+  ) {
+    throw new Error(
+      'Release from GitHub KrankMcCannon/wealth-pillar master as KrankMcCannon; do not redeploy uploaded snapshots.'
+    );
+  }
   const sha = env.VERCEL_GIT_COMMIT_SHA;
   if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha)) {
     throw new Error('Vercel production needs a valid Git commit SHA.');
