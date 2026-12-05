@@ -62,6 +62,9 @@ until each shard owns its database and Clerk identity. Browser binaries, session
 files, fetch caches, logs containing auth, full builds and test results are not
 cached. pnpm's store and the ESLint, TypeScript and Webpack compiler caches use
 separate namespaces. The synthetic and Clerk builds have distinct Webpack keys.
+The source fingerprint includes `proxy.ts` for Webpack. Dependency fingerprints
+also include the pnpm workspace, vendored inputs and the local minimatch shim, so
+these changes cannot reuse a cache under the old dependency prefix.
 A cache miss never skips validation.
 
 Baseline: [PR #106 run 47296712497](https://github.com/KrankMcCannon/wealth-pillar/actions/runs/47296712497):

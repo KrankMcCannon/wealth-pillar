@@ -12,24 +12,24 @@ function digest(paths) {
   return hash.digest('hex').slice(0, 24);
 }
 const runtime = `${process.env.RUNNER_OS || process.platform}-${process.arch}-node${process.versions.node}`;
-const dependencies = digest([
-  'package.json',
-  'pnpm-lock.yaml',
-  '.nvmrc',
-  '.npmrc',
-  'pnpm-workspace.yaml',
-  'vendor/xlsx-0.20.3.tgz',
-]);
+// Include local packages and vendored archives as well as registry resolutions.
+const dependencies = digest(
+  files.filter((file) =>
+    /^(?:package\.json|pnpm-(?:lock|workspace)\.yaml|\.npmrc|\.nvmrc|vendor\/.+|tools\/minimatch-compat\/.+)$/.test(
+      file
+    )
+  )
+);
 const definitions = {
-  eslint: { config: /(^eslint\.config\.|prettier|tsconfig)/, source: /\.(tsx?|[cm]?jsx?|json)$/ },
-  types: { config: /(^tsconfig|^next\.config)/, source: /\.(tsx?|[cm]?jsx?|json)$/ },
+  eslint: { config: /(^eslint\.config\.|prettier|tsconfig)/, source: /\.(?:[cm]?[jt]sx?|json)$/ },
+  types: { config: /(^tsconfig|^next\.config)/, source: /\.(?:[cm]?[jt]sx?|json)$/ },
   next: {
     config: /(^next\.config|^tsconfig|^postcss\.config|^babel\.)/,
-    source: /^(src\/|app\/|messages\/|public\/)/,
+    source: /^(?:src\/|app\/|messages\/|public\/|proxy\.ts$)/,
   },
 };
 for (const [name, { config, source }] of Object.entries(definitions)) {
-  const prefix = `v3-${runtime}-${name}-${dependencies}-${digest(files.filter((file) => config.test(file)))}-`;
+  const prefix = `v4-${runtime}-${name}-${dependencies}-${digest(files.filter((file) => config.test(file)))}-`;
   const key = prefix + digest(files.filter((file) => source.test(file)));
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(process.env.GITHUB_OUTPUT, `${name}_prefix=${prefix}\n${name}_key=${key}\n`);
