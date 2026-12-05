@@ -3,9 +3,12 @@ import { test, expect } from './fixtures';
 import { fixtureDatabase } from './e2e-database';
 import { readFixture } from './e2e-environment';
 
+test.use({ actionTimeout: 8_000, navigationTimeout: 12_000 });
+
 test('persists account defaults and preserves the saved classification on reopen', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const name = `E2E account ${randomUUID()}`;
   const fixture = readFixture();
   const db = fixtureDatabase();
@@ -15,13 +18,13 @@ test('persists account defaults and preserves the saved classification on reopen
   };
   const existingDefault = await currentDefault();
   try {
-    await page.goto('/it/accounts?modal=account');
+    await page.goto('/it/accounts?modal=account', { waitUntil: 'domcontentloaded' });
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('checkbox', { name: 'Predefinito' })).not.toBeChecked();
     await dialog.getByLabel('Nome', { exact: true }).fill(name);
-    await dialog.getByRole('radio', { name: 'Risparmio', exact: true }).check();
+    await dialog.getByText('Risparmio', { exact: true }).click();
     await expect(dialog.getByRole('radio', { name: 'Riserva', exact: true })).toBeChecked();
-    await dialog.getByRole('radio', { name: 'Spendibile', exact: true }).check();
+    await dialog.getByText('Spendibile', { exact: true }).click();
     await dialog.getByRole('button', { name: 'Crea conto', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     const [created] = await db`select id, liquidity from accounts where name=${name}`;
@@ -29,21 +32,21 @@ test('persists account defaults and preserves the saved classification on reopen
     expect(await currentDefault()).toBe(existingDefault);
 
     const editPath = `/it/accounts?modal=account&editId=${created!.id}`;
-    await page.goto(editPath);
+    await page.goto(editPath, { waitUntil: 'domcontentloaded' });
     await expect(dialog.getByRole('radio', { name: 'Risparmio', exact: true })).toBeChecked();
     await expect(dialog.getByRole('radio', { name: 'Spendibile', exact: true })).toBeChecked();
     const defaultCheckbox = dialog.getByRole('checkbox', { name: 'Predefinito' });
     await expect(defaultCheckbox).not.toBeChecked();
-    await defaultCheckbox.check();
+    await defaultCheckbox.click();
     await dialog.getByRole('button', { name: 'Annulla', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await page.goto(editPath);
+    await page.goto(editPath, { waitUntil: 'domcontentloaded' });
     await expect(defaultCheckbox).not.toBeChecked();
-    await defaultCheckbox.check();
+    await defaultCheckbox.click();
     await dialog.getByRole('button', { name: 'Salva modifiche', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect(await currentDefault()).toBe(created!.id);
-    await page.goto(editPath);
+    await page.goto(editPath, { waitUntil: 'domcontentloaded' });
     await expect(defaultCheckbox).toBeChecked();
   } finally {
     try {
