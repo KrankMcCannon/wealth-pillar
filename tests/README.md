@@ -81,3 +81,37 @@ any detected WCAG A/AA violation and reports the state, rule and DOM target.
 Do not disable a rule or add a blanket exclusion to get a green run. Review
 findings axe cannot decide manually. This scan does not replace keyboard,
 focus, reflow or VoiceOver checks and is not a WCAG conformance assessment.
+
+
+## U5: WebKit qualification and physical-device checklist
+
+Use the same isolated database and dedicated Clerk development user as above.
+The optional qualification does not replace the required Chromium CI smoke:
+
+```sh
+pnpm exec playwright install chromium webkit
+pnpm run test:e2e:webkit
+```
+
+The phone project reuses the Home/form/Reports axe scan, narrow signed amounts,
+draft protection/focus, and report drill-down. It also checks the decimal input
+hint, Italian comma entry, category selection and discard by emulated touch.
+The tablet project uses the iPad profile and checks report entry points at 200%
+root text with dark theme and reduced motion. WebKit runs in local Playwright,
+not the installed iOS Safari app. A successful run does not verify the native
+keyboard, VoiceOver narration or tap ergonomics.
+
+For a real-device pass, use an authorized test build with a disposable dataset;
+do not create fake financial activity in the user's live household:
+
+| Device | Check | Pass condition |
+| --- | --- | --- |
+| iPhone, Safari, portrait | Home → new transaction; amount with comma, category sheet, cancel with draft | Native decimal keyboard is usable, focus/scroll leave the field and the action visible, the draft survives Keep editing and short/long amounts are not split. |
+| iPhone, Safari + VoiceOver | Landmarks and five tabs, category, draft confirmation, report period disclosure | Labels and states are announced once; focus stays in the active sheet, returns to its opener, and navigation works without seeing color or icons. |
+| iPad, Safari, portrait and landscape | Home and Reports in IT/EN; larger text, dark theme and reduced motion | No horizontal page scroll; date comparison, budget cycles and return paths remain visible and understandable independently. |
+| iPhone or iPad, slow/offline test network | An interrupted edit or save, empty result and reload | Unconfirmed is not displayed as saved; recovery does not offer a blind second submission. Pause/resume status is distinguishable from a recorded transaction. |
+
+Record device, iOS/iPadOS version, locale, scenario and outcome. Keep physical
+device results separate from automated WebKit/axe results. The global 404 is
+readable and has a main landmark, but fallback language for unmatched English
+URLs is a separate follow-up; a fallback must retain real HTTP 404 semantics.

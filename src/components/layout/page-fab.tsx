@@ -1,5 +1,6 @@
 'use client';
 
+import { focusModalOpener } from '@/lib/navigation/focus-modal-opener';
 import { Plus } from 'lucide-react';
 import { stitchFab } from '@/styles/home-design-foundation';
 import { cn } from '@/lib';
@@ -19,7 +20,10 @@ export function PageFab({ onClick, ariaLabel, testId, className, hidden }: Reado
     <button
       type="button"
       data-testid={testId}
-      onClick={onClick}
+      onClick={(event) => {
+        focusModalOpener(event.currentTarget);
+        onClick();
+      }}
       className={cn(stitchFab.pageAdd, className)}
       aria-label={ariaLabel}
     >

@@ -1,5 +1,6 @@
 'use client';
 
+import { focusModalOpener } from '@/lib/navigation/focus-modal-opener';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { parseAsString, useQueryState } from 'nuqs';
@@ -40,7 +41,10 @@ export function OnboardingWelcome({ fallback }: { fallback?: ReactNode }) {
         <button
           type="button"
           className={stitchSurface.primaryCta}
-          onClick={() => openModal('transaction')}
+          onClick={(event) => {
+            focusModalOpener(event.currentTarget);
+            openModal('transaction');
+          }}
         >
           {t('record')}
         </button>
