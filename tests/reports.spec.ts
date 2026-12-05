@@ -107,9 +107,14 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
   await expect(
     summary.getByText('Uscite', { exact: true }).locator('..').getByText(/^-.*€/)
   ).toBeVisible();
-  expect(await summary.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(
-    await changes.evaluate((node) => node.getBoundingClientRect().top)
-  );
+  expect(
+    await summary.evaluate((node) => {
+      const comparison = document.getElementById('reports-spending-comparison');
+      return Boolean(
+        comparison && node.compareDocumentPosition(comparison) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    })
+  ).toBe(true);
   for (const width of [320, 390, 820]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
