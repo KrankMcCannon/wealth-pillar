@@ -9,8 +9,8 @@ import { formModalStyles as s } from '@/components/form/form-modal-styles';
 import { ModalFormField } from './modal-form-field';
 import { ModalFieldError } from './modal-field-error';
 
-export interface ModalAmountFieldProps<T extends FieldValues> {
-  control: Control<T>;
+export interface ModalAmountFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
+  control: Control<T, unknown, TOutput>;
   name: FieldPath<T>;
   label?: string;
   currency?: string;
@@ -22,7 +22,7 @@ export interface ModalAmountFieldProps<T extends FieldValues> {
   decimals?: number;
 }
 
-export function ModalAmountField<T extends FieldValues>({
+export function ModalAmountField<T extends FieldValues, TOutput extends FieldValues = T>({
   control,
   name,
   label,
@@ -32,7 +32,7 @@ export function ModalAmountField<T extends FieldValues>({
   disabled,
   placeholder,
   decimals,
-}: Readonly<ModalAmountFieldProps<T>>) {
+}: Readonly<ModalAmountFieldProps<T, TOutput>>) {
   const preferred = useCurrency();
   const {
     field,

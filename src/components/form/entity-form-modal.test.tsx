@@ -263,3 +263,34 @@ it('shows recovery instead of editable defaults when loading the original entity
   fireEvent.click(screen.getByRole('button', { name: 'retry' }));
   expect(retry).toHaveBeenCalledOnce();
 });
+
+it('resets raw inputs and submits only the parsed output to the payload handler', async () => {
+  const user = userEvent.setup();
+  const converted = z.object({
+    amount: z.string().regex(/^\d+$/).transform(Number),
+    enabled: z.boolean().default(false),
+  });
+  const submit = vi.fn<(value: z.output<typeof converted>) => void>();
+  const defaults = { amount: '003' };
+  const show = (amount: string) => (
+    <EntityFormModal
+      isOpen
+      onClose={() => {}}
+      title="Transformed form"
+      schema={converted}
+      defaultValues={defaults}
+      resetValues={{ amount }}
+      onSubmit={async (valid) => submit(valid)}
+      footer={() => <button type="submit">Save</button>}
+    >
+      {(form) => <input aria-label="Amount" {...form.register('amount')} />}
+    </EntityFormModal>
+  );
+  const { rerender } = render(show('007'));
+  expect(screen.getByLabelText('Amount')).toHaveValue('007');
+  rerender(show('012'));
+  expect(screen.getByLabelText('Amount')).toHaveValue('012');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(submit).toHaveBeenCalledExactlyOnceWith({ amount: 12, enabled: false });
+  expect(screen.getByLabelText('Amount')).toHaveValue('012');
+});

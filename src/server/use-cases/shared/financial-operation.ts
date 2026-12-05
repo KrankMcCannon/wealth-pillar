@@ -113,14 +113,23 @@ export async function executeFinancialOperation<T>(options: {
 }
 
 /** Absence is unknown: the original transaction may still be executing. */
-export async function readFinancialOperation(actor: User, kind: string, operationId: string) {
+export async function readFinancialOperation(
+  actor: User,
+  kind: string,
+  operationId: string,
+  expected?: { payload: unknown }
+) {
   if (!actor.group_id) throw new Error('UNAUTHORIZED');
   const executor = resolveDb();
   const [member] = await executor.select().from(users).where(eq(users.id, actor.id));
   if (!member || member.group_id !== actor.group_id || member.role !== actor.role)
     throw new Error('AUTHORIZATION_CHANGED');
   const [operation] = await executor
-    .select({ result: financialOperations.result, committed_at: financialOperations.committed_at })
+    .select({
+      result: financialOperations.result,
+      committed_at: financialOperations.committed_at,
+      payload_hash: financialOperations.payload_hash,
+    })
     .from(financialOperations)
     .where(
       and(
@@ -130,7 +139,15 @@ export async function readFinancialOperation(actor: User, kind: string, operatio
         eq(financialOperations.operation_id, operationId)
       )
     );
-  if (operation?.committed_at) await assertReceiptVisibility(actor, operation.result);
+  if (operation?.committed_at) {
+    if (
+      expected &&
+      operation.payload_hash !==
+        createHash('sha256').update(canonicalPayload(expected.payload)).digest('hex')
+    )
+      throw new Error('OPERATION_PAYLOAD_MISMATCH');
+    await assertReceiptVisibility(actor, operation.result);
+  }
   return operation?.committed_at
     ? { status: 'committed' as const, result: operation.result }
     : { status: 'unknown' as const };

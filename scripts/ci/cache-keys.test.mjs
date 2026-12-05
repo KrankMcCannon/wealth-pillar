@@ -24,10 +24,14 @@ test('content cache keys survive docs-only commits and invalidate on source/conf
   try {
     git('init');
     mkdirSync(path.join(root, 'src'));
+    mkdirSync(path.join(root, 'vendor'));
     for (const [file, value] of Object.entries({
       'package.json': '{}',
       'pnpm-lock.yaml': 'lockfileVersion: 9',
       '.nvmrc': '22.14.0',
+      '.npmrc': 'engine-strict=true',
+      'pnpm-workspace.yaml': 'packages: []',
+      'vendor/xlsx-0.20.3.tgz': 'synthetic tarball bytes',
       'src/a.ts': 'export const a=1;',
       'eslint.config.mjs': 'export default [];',
       'tsconfig.json': '{}',
@@ -46,7 +50,10 @@ test('content cache keys survive docs-only commits and invalidate on source/conf
     const deps = keys();
     for (const name of ['eslint', 'types', 'next']) assert.notEqual(deps[name], source[name]);
     writeFileSync(path.join(root, 'eslint.config.mjs'), 'export default [{rules:{}}];');
-    assert.notEqual(keys().eslint, deps.eslint);
+    const configured = keys();
+    assert.notEqual(configured.eslint, deps.eslint);
+    writeFileSync(path.join(root, '.npmrc'), 'engine-strict=false');
+    for (const name of ['eslint', 'types', 'next']) assert.notEqual(keys()[name], configured[name]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

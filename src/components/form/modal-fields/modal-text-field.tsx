@@ -4,8 +4,8 @@ import { useController, type Control, type FieldPath, type FieldValues } from 'r
 import { formModalStyles as s } from '@/components/form/form-modal-styles';
 import { ModalFieldError } from './modal-field-error';
 
-export interface ModalTextFieldProps<T extends FieldValues> {
-  control: Control<T>;
+export interface ModalTextFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
+  control: Control<T, unknown, TOutput>;
   name: FieldPath<T>;
   label?: string;
   type?: 'text' | 'email' | 'tel' | 'number';
@@ -17,7 +17,7 @@ export interface ModalTextFieldProps<T extends FieldValues> {
   layout?: 'split' | 'plain';
 }
 
-export function ModalTextField<T extends FieldValues>({
+export function ModalTextField<T extends FieldValues, TOutput extends FieldValues = T>({
   control,
   name,
   label,
@@ -27,7 +27,7 @@ export function ModalTextField<T extends FieldValues>({
   disabled,
   hint,
   layout = 'split',
-}: Readonly<ModalTextFieldProps<T>>) {
+}: Readonly<ModalTextFieldProps<T, TOutput>>) {
   const {
     field,
     fieldState: { error },

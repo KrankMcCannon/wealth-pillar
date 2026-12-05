@@ -4,21 +4,21 @@ import { useController, type Control, type FieldPath, type FieldValues } from 'r
 import { IconPicker } from '@/components/ui/icon-picker';
 import { ModalFormField } from './modal-form-field';
 
-export interface ModalIconFieldProps<T extends FieldValues> {
-  control: Control<T>;
+export interface ModalIconFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
+  control: Control<T, unknown, TOutput>;
   name: FieldPath<T>;
   label?: string;
   disabled?: boolean;
   color?: string | undefined;
 }
 
-export function ModalIconField<T extends FieldValues>({
+export function ModalIconField<T extends FieldValues, TOutput extends FieldValues = T>({
   control,
   name,
   label,
   disabled,
   color,
-}: Readonly<ModalIconFieldProps<T>>) {
+}: Readonly<ModalIconFieldProps<T, TOutput>>) {
   const {
     field,
     fieldState: { error },

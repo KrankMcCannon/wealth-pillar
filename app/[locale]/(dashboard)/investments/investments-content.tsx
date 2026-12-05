@@ -37,7 +37,8 @@ export default function InvestmentsContent({
   const pageData = use(pageDataPromise);
   const {
     summary,
-    assetAllocation,
+    investedAllocation,
+    marketValueAllocation,
     portfolioHistory,
     marketDataUpdatedAt,
     indexData,
@@ -108,7 +109,8 @@ export default function InvestmentsContent({
           <div className={stitchInvestments.mainStack}>
             <PersonalInvestmentTab
               summary={summary}
-              assetAllocation={assetAllocation}
+              investedAllocation={investedAllocation}
+              marketValueAllocation={marketValueAllocation}
               portfolioHistory={portfolioHistory}
               marketDataUpdatedAt={marketDataUpdatedAt}
               indexData={indexData}

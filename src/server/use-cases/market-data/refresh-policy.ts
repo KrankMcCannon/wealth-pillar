@@ -1,0 +1,1 @@
+export const SCHEDULED_CHECK_INTERVAL_MS = 20 * 60 * 60 * 1000;

@@ -9,8 +9,12 @@ export type ModalSelectOption<V extends string = string> = SelectOption & {
   color?: string | null;
 };
 
-export interface ModalSelectFieldProps<T extends FieldValues, V extends string = string> {
-  control: Control<T>;
+export interface ModalSelectFieldProps<
+  T extends FieldValues,
+  V extends string = string,
+  TOutput extends FieldValues = T,
+> {
+  control: Control<T, unknown, TOutput>;
   name: FieldPath<T>;
   label: string;
   options: ModalSelectOption<V>[];
@@ -20,7 +24,11 @@ export interface ModalSelectFieldProps<T extends FieldValues, V extends string =
   hint?: string;
 }
 
-export function ModalSelectField<T extends FieldValues, V extends string = string>({
+export function ModalSelectField<
+  T extends FieldValues,
+  V extends string = string,
+  TOutput extends FieldValues = T,
+>({
   control,
   name,
   label,
@@ -29,7 +37,7 @@ export function ModalSelectField<T extends FieldValues, V extends string = strin
   disabled,
   searchable,
   hint,
-}: Readonly<ModalSelectFieldProps<T, V>>) {
+}: Readonly<ModalSelectFieldProps<T, V, TOutput>>) {
   const {
     field,
     fieldState: { error },

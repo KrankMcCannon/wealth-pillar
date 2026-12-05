@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { db } from '@/server/db/drizzle';
 import { createPostgresClient } from '@/server/db/postgres-client';
+import { getGroupUsersUseCase } from '@/server/use-cases/groups/groups.use-cases';
 import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { RecentActivityRepository } from '@/server/repositories/recent-activity.repository';
 import { TransactionsRepository } from '@/server/repositories/transactions.repository';
@@ -170,6 +171,10 @@ it('measures the synthetic load matrix and reconciles every account against the 
       await measure(rows, concurrency, 'recentActivity', () =>
         RecentActivityRepository.byGroupScopes(group, users, accountRows)
       );
+      await measure(rows, concurrency, 'authoritativeGroupMembers', async () => {
+        const members = await getGroupUsersUseCase(group);
+        if (members.length !== users.length) throw new Error('Membership count mismatch');
+      });
       await measure(rows, concurrency, 'periodsBatch', () =>
         BudgetPeriodsRepository.findByUserIds(users)
       );

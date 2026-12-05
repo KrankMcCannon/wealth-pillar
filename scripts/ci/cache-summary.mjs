@@ -10,7 +10,7 @@ const rows = [];
 for (const [name, file] of [
   ['ESLint', '.eslintcache'],
   ['Types', 'tsconfig.tsbuildinfo'],
-  ['Next', '.next/cache'],
+  ['Next', '.next/cache/webpack'],
 ]) {
   const hit = process.env[`${name.toUpperCase()}_HIT`];
   if (hit === undefined) continue;

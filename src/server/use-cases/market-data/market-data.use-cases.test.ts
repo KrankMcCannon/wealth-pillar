@@ -1,15 +1,26 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import { twelveData } from '@/lib/twelve-data';
-import { getBatchMarketDataUseCase } from './market-data.use-cases';
+import { getBatchMarketDataUseCase, refreshMarketSymbol } from './market-data.use-cases';
 vi.mock('@/server/repositories/market-data.repository', () => ({
-  MarketDataRepository: { findBySymbols: vi.fn(), upsert: vi.fn() },
+  MarketDataRepository: {
+    findBySymbol: vi.fn(),
+    findBySymbols: vi.fn(),
+    tryClaimRefresh: vi.fn(),
+    completeRefresh: vi.fn(),
+  },
 }));
 vi.mock('@/lib/twelve-data', () => ({ twelveData: { getTimeSeries: vi.fn(), getQuote: vi.fn() } }));
 const providerValues = [
   { time: '2026-10-30', open: '12', high: '12', low: '12', close: '12', volume: '0' },
 ];
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(MarketDataRepository.tryClaimRefresh).mockResolvedValue('token');
+  vi.mocked(MarketDataRepository.completeRefresh).mockImplementation(
+    async (symbol, _token, data) => ({ symbol, data })
+  );
+});
 it('shows quote dates even when a cache was fetched much later', async () => {
   vi.mocked(MarketDataRepository.findBySymbols).mockResolvedValue([
     {
@@ -34,7 +45,7 @@ it('does not treat an empty, recently fetched cache as usable market data', asyn
   ]);
   expect(twelveData.getTimeSeries).toHaveBeenCalled();
   // A quote with no provider date must never be stamped with today's date.
-  expect(MarketDataRepository.upsert).not.toHaveBeenCalled();
+  expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
 });
 
 it('fetches ten missing symbols concurrently with a limit of three, preserving order and failures', async () => {
@@ -72,7 +83,7 @@ it('fetches ten missing symbols concurrently with a limit of three, preserving o
     expect(results[1]).toEqual({ symbol: 'ASSET1', data: [], lastUpdated: null });
     expect(results.filter((result) => result.data.length)).toHaveLength(9);
     expect(MarketDataRepository.findBySymbols).toHaveBeenCalledExactlyOnceWith(symbols);
-    expect(MarketDataRepository.upsert).toHaveBeenCalledTimes(9);
+    expect(MarketDataRepository.completeRefresh).toHaveBeenCalledTimes(9);
   } finally {
     for (const release of releases.values()) release();
     log.mockRestore();
@@ -103,5 +114,21 @@ it('mixes fresh, stale and missing quotes without refetching fresh data', async 
       .mocked(twelveData.getTimeSeries)
       .mock.calls.map(([symbol]) => symbol)
       .sort()
-  ).toEqual(['MISSING', 'STALE']);
+  ).toEqual(['MISSING']);
+});
+
+it('passes the same scheduled attempt throttle to series and quote fallback', async () => {
+  const beforeTwelveDataRequest = vi.fn(async () => {});
+  vi.mocked(twelveData.getTimeSeries).mockResolvedValue([]);
+  vi.mocked(twelveData.getQuote).mockResolvedValue({
+    close: '12',
+    datetime: '2026-10-30',
+  } as Awaited<ReturnType<typeof twelveData.getQuote>>);
+  expect(await refreshMarketSymbol('AAA', 'scheduled', { beforeTwelveDataRequest })).toMatchObject({
+    outcome: 'refreshed',
+    data: [{ close: '12', datetime: '2026-10-30' }],
+  });
+  const seriesPolicy = vi.mocked(twelveData.getTimeSeries).mock.calls[0]?.[3];
+  expect(seriesPolicy).toMatchObject({ beforeRequest: beforeTwelveDataRequest, retries: 2 });
+  expect(twelveData.getQuote).toHaveBeenCalledExactlyOnceWith('AAA', seriesPolicy);
 });

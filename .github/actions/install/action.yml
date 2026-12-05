@@ -1,0 +1,14 @@
+name: Install verified Node dependencies
+description: Use the repository toolchain and a frozen install; never cache node_modules.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3 # v6
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - shell: bash
+      run: node scripts/verify-sheetjs-tarball.mjs
+    - shell: bash
+      run: pnpm install --frozen-lockfile

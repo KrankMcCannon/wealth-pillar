@@ -35,6 +35,7 @@
     "db:check-ca": "tsx scripts/check-supabase-ca.ts",
     "db:prepare-indexes": "node --import tsx scripts/db/prepare-indexes.ts",
     "db:verify": "node --import tsx scripts/db/migrate.ts verify",
+    "db:verify:release": "node --import tsx scripts/db/migrate.ts verify --require-current",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

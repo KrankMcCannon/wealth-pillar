@@ -1,3 +1,14 @@
+import { getGroupUsersUseCase } from '@/server/use-cases/groups/groups.use-cases';
+import {
+  createInvestmentAction,
+  updateInvestmentAction,
+} from '@/features/investments/actions/investment-actions';
+import { InvestmentRepository } from '@/server/repositories/investment.repository';
+import { MarketDataRepository } from '@/server/repositories/market-data.repository';
+import {
+  addInvestmentUseCase,
+  getInvestmentsOverviewUseCase,
+} from '@/server/use-cases/investments/investment.use-cases';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -39,6 +50,7 @@ import {
 const session = vi.hoisted(() => ({ actor: null as User | null }));
 const cache = vi.hoisted(() => ({ invalidate: vi.fn() }));
 vi.mock('@/lib/auth/cached-auth', () => ({ getCurrentUser: vi.fn(async () => session.actor) }));
+vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
 vi.mock('next/cache', () => ({
   revalidateTag: cache.invalidate,
   unstable_cache: (fn: unknown) => fn,
@@ -268,6 +280,67 @@ it('persists one effect for concurrent submissions and replays the authoritative
   expect((await createTransactionAction({ ...input(), amount: 1 }, operation)).error).toBeTruthy();
 });
 
+const createInvestmentIntent = (operationId: string) =>
+  createInvestmentAction(
+    {
+      name: 'Synthetic lot',
+      symbol: 'AAA',
+      currency: 'EUR',
+      amount: 100,
+      shares_acquired: 2,
+      created_at: '2026-11-01',
+    },
+    operationId
+  );
+
+// Both the plain and prepared durable-action paths must deduplicate by intent,
+// never by payload. A retry of either intent must return its original receipt.
+it.each([
+  {
+    resource: 'transaction',
+    kind: 'createTransactionAction',
+    submit: (operationId: string) => createTransactionAction(input(), operationId),
+    persistedIds: async () => (await client`select id from transactions`).map((row) => row.id),
+    expectedBalance: '-0.02',
+  },
+  {
+    resource: 'investment',
+    kind: 'createInvestmentAction',
+    submit: createInvestmentIntent,
+    persistedIds: async () => (await client`select id from investments`).map((row) => row.id),
+    expectedBalance: '0.00',
+  },
+])(
+  'preserves distinct $resource intents with identical payloads',
+  async ({ kind, submit, persistedIds, expectedBalance }) => {
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    const [first, second, firstRetry, secondRetry] = await Promise.all([
+      submit(firstId),
+      submit(secondId),
+      submit(firstId),
+      submit(secondId),
+    ]);
+    expect(first).toMatchObject({ error: null, data: { id: expect.any(String) } });
+    expect(second).toMatchObject({ error: null, data: { id: expect.any(String) } });
+    expect(first.data?.id).not.toBe(second.data?.id);
+    expect(firstRetry).toEqual(first);
+    expect(secondRetry).toEqual(second);
+    expect((await persistedIds()).sort()).toEqual([first.data?.id, second.data?.id].sort());
+    const [persistedAccount] =
+      await client`select balance::text as balance from accounts where id=${account}`;
+    expect(persistedAccount?.balance).toBe(expectedBalance);
+    expect(await readFinancialOperation(actor, kind, firstId)).toEqual({
+      status: 'committed',
+      result: first,
+    });
+    expect(await readFinancialOperation(actor, kind, secondId)).toEqual({
+      status: 'committed',
+      result: second,
+    });
+  }
+);
+
 it('does not disclose a stored receipt after account visibility is revoked', async () => {
   const operationId = randomUUID();
   const created = await createTransactionAction(input(), operationId);
@@ -363,10 +436,14 @@ it('keeps the legacy group membership usable across concurrent joins, moves and 
     );
     let [legacy] = await client`select user_ids from groups where id=${group}`;
     expect(new Set(legacy?.user_ids)).toEqual(new Set([actorId, ...ids]));
+    expect(new Set((await getGroupUsersUseCase(group)).map((user) => user.id))).toEqual(
+      new Set([actorId, ...ids])
+    );
     await client`update users set group_id=${foreignGroup} where id=${ids[0]}`;
     await client`delete from users where id=${ids[1]}`;
     [legacy] = await client`select user_ids from groups where id=${group}`;
     expect(legacy?.user_ids).toEqual([actorId]);
+    expect((await getGroupUsersUseCase(group)).map((user) => user.id)).toEqual([actorId]);
     const [other] = await client`select user_ids from groups where id=${foreignGroup}`;
     expect(new Set(other?.user_ids)).toEqual(new Set([otherId, ids[0]]));
   } finally {
@@ -529,4 +606,126 @@ it('rejects a category owned by another group at the database boundary', async (
     (await createTransactionAction({ ...input(), category: 'foreign_food' }, randomUUID())).error
   ).toBeTruthy();
   expect(await client`select id from transactions`).toHaveLength(0);
+});
+
+it('uses a repeatable portfolio read when a write changes positions and invalidates history', async () => {
+  const lot = await addInvestmentUseCase({
+    user_id: actorId,
+    name: 'Synthetic lot',
+    symbol: 'AAA',
+    currency: 'EUR',
+    amount: 100,
+    shares_acquired: 2,
+    created_at: '2026-11-01',
+  });
+  await PortfolioSnapshotRepository.upsertMany(
+    [{ user_id: actorId, snapshot_date: '2026-11-02', value: '90' }],
+    db
+  );
+  await MarketDataRepository.upsert('AAA', [{ datetime: '2026-11-03', close: '60' }]);
+  const find = InvestmentRepository.findByUser.bind(InvestmentRepository);
+  const spy = vi
+    .spyOn(InvestmentRepository, 'findByUser')
+    .mockImplementationOnce(async (...args) => {
+      const rows = await find(...args);
+      // Client has its own PostgreSQL connection. It commits before the overview reads history.
+      await client.begin(async (other) => {
+        await other`update investments set amount=500, shares_acquired=3 where id=${lot!.id}`;
+        await other`delete from portfolio_value_snapshots where user_id=${actorId}`;
+      });
+      return rows;
+    });
+  try {
+    const overview = await getInvestmentsOverviewUseCase(actorId);
+    expect(overview.summary).toMatchObject({
+      totalInvested: 100,
+      totalCurrentValue: 120,
+      totalReturn: 20,
+    });
+    expect(overview.portfolioHistory).toContainEqual({ date: '2026-11-02', value: 90 });
+    const after = await getInvestmentsOverviewUseCase(actorId);
+    expect(after.summary).toMatchObject({
+      totalInvested: 500,
+      totalCurrentValue: 180,
+      totalReturn: -320,
+    });
+    expect(after.portfolioHistory.some((point) => point.date === '2026-11-02')).toBe(false);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it('prepares FX outside the command lock, rejects a competing stale edit and replays without FX', async () => {
+  const lot = await addInvestmentUseCase({
+    user_id: actorId,
+    name: 'Synthetic lot',
+    symbol: 'AAA',
+    currency: 'EUR',
+    amount: 100,
+    shares_acquired: 2,
+    created_at: '2026-11-01',
+  });
+  const base = {
+    id: lot!.id,
+    name: 'Synthetic lot',
+    symbol: 'AAA',
+    amount: 120,
+    shares_acquired: 2,
+    tax_paid: 0,
+    expectedVersion: lot!.updated_at?.toISOString() ?? null,
+    created_at: '2026-11-01',
+  };
+  const missingVersion = await updateInvestmentAction(
+    { ...base, currency: 'EUR', expectedVersion: undefined },
+    randomUUID()
+  );
+  expect(missingVersion.errorCode).toBe('INVESTMENT_VERSION_CONFLICT');
+  let release!: () => void;
+  let entered!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reached = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const fetcher = vi.fn(async () => {
+    entered();
+    await waiting;
+    return Response.json([{ base: 'USD', quote: 'EUR', date: '2026-10-30', rate: 0.86 }]);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const operation = randomUUID();
+  const early = updateInvestmentAction({ ...base, currency: 'USD' }, operation);
+  try {
+    await reached;
+    const winnerId = randomUUID();
+    const winner = await updateInvestmentAction({ ...base, currency: 'EUR' }, winnerId);
+    expect(winner.data?.currency).toBe('EUR');
+    release();
+    expect((await early).errorCode).toBe('INVESTMENT_VERSION_CONFLICT');
+    expect(await readFinancialOperation(actor, 'updateInvestmentAction', operation)).toMatchObject({
+      status: 'committed',
+      result: { data: null, errorCode: 'INVESTMENT_VERSION_CONFLICT' },
+    });
+    expect(
+      Number((await InvestmentRepository.findByIdAndUser(base.id, actorId))?.currency_rate)
+    ).toBe(1);
+    // A replay of this successful FX change must not call the provider again.
+    const fx = {
+      ...base,
+      expectedVersion: new Date(winner.data!.updated_at!).toISOString(),
+      currency: 'USD',
+    };
+    const fxId = randomUUID();
+    const amended = await updateInvestmentAction(fx, fxId);
+    expect(amended.data?.currency).toBe('USD');
+    expect(Number(amended.data?.currency_rate)).toBe(0.86);
+    fetcher.mockRejectedValue(new Error('offline'));
+    expect(await updateInvestmentAction(fx, fxId)).toEqual(amended);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {
+    release();
+    await early;
+    vi.unstubAllGlobals();
+  }
 });

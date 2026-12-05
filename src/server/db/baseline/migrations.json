@@ -18,5 +18,9 @@
   {
     "name": "0004_budget_category_exclusivity",
     "catalog": "0004_catalog.json"
+  },
+  {
+    "name": "0005_market_refresh_state",
+    "catalog": "0005_catalog.json"
   }
 ]

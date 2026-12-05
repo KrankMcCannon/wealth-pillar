@@ -24,3 +24,9 @@ export async function financialTransaction<T>(
   runCommittedEffects(afterCommit);
   return result;
 }
+
+/** A projection must not silently inherit a weaker isolation level. */
+export function consistentFinancialRead<T>(work: (executor: DbExecutor) => Promise<T>) {
+  if (transactionContext.getStore()) throw new Error('CONSISTENT_READ_REQUIRES_OWN_TRANSACTION');
+  return db.transaction(work, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+}

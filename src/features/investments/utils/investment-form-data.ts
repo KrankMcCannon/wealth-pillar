@@ -18,6 +18,7 @@ export function mapInvestmentToFormData(row: InvestmentRow): InvestmentFormData 
     shares: String(row.shares_acquired),
     currency,
     created_at: dateStr,
+    expectedVersion: row.updated_at ? new Date(row.updated_at).toISOString() : null,
   };
 }
 
@@ -31,5 +32,6 @@ export function buildInvestmentPayload(data: InvestmentFormData) {
     created_at: data.created_at,
     tax_paid: parseDecimal(data.tax_paid) || 0,
     net_earn: 0,
+    ...(data.expectedVersion !== undefined ? { expectedVersion: data.expectedVersion } : {}),
   };
 }

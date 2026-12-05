@@ -12,9 +12,18 @@ import type { AllocationChartSlice } from '@/features/investments/utils/allocati
 interface AssetAllocationCardProps {
   data: AllocationChartSlice[];
   className?: string;
+  invested: boolean;
+  incomplete: boolean;
+  onToggle: () => void;
 }
 
-export function AssetAllocationCard({ data, className }: AssetAllocationCardProps) {
+export function AssetAllocationCard({
+  data,
+  className,
+  invested,
+  incomplete,
+  onToggle,
+}: AssetAllocationCardProps) {
   const { format: formatMoney } = useCurrency();
   const t = useTranslations('Investments.PersonalTab');
   const locale = useLocale();
@@ -29,7 +38,16 @@ export function AssetAllocationCard({ data, className }: AssetAllocationCardProp
   return (
     <section className={cn(stitchInvestments.chartCard, className)}>
       <div className={stitchInvestments.chartCardHeader}>
-        <h2 className={stitchInvestments.chartCardTitle}>{t('assetAllocation')}</h2>
+        <h2 className={stitchInvestments.chartCardTitle}>
+          {t(invested ? 'allocationInvested' : 'allocationMarket')}
+        </h2>
+        {incomplete ? (
+          <p className="text-sm text-muted-foreground">{t('allocationIncomplete')}</p>
+        ) : (
+          <button type="button" className="min-h-11 text-sm underline" onClick={onToggle}>
+            {t(invested ? 'allocationMarket' : 'allocationInvested')}
+          </button>
+        )}
       </div>
       <div className={stitchInvestments.chartCardContent}>
         <div className="relative h-[225px] w-full">
@@ -79,7 +97,9 @@ export function AssetAllocationCard({ data, className }: AssetAllocationCardProp
           </InvestmentChartContainer>
 
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className={stitchInvestments.chartCardTitle}>{t('totalPaidLabel')}</span>
+            <span className={stitchInvestments.chartCardTitle}>
+              {t(invested ? 'totalPaidLabel' : 'allocationMarketTotal')}
+            </span>
             <span className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-foreground">
               {formatMoney(totalValue, locale)}
             </span>

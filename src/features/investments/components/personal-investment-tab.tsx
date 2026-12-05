@@ -47,7 +47,8 @@ interface PersonalInvestmentTabProps {
     totalReturn: number | null;
     totalReturnPercent: number | null;
   };
-  assetAllocation: AssetAllocationSlice[];
+  investedAllocation: AssetAllocationSlice[];
+  marketValueAllocation: AssetAllocationSlice[] | null;
   portfolioHistory: { date: string; value: number }[];
   marketDataUpdatedAt: string | null;
   indexData?:
@@ -64,7 +65,8 @@ interface PersonalInvestmentTabProps {
 
 export function PersonalInvestmentTab({
   summary,
-  assetAllocation,
+  investedAllocation,
+  marketValueAllocation,
   portfolioHistory,
   marketDataUpdatedAt,
   indexData,
@@ -87,7 +89,12 @@ export function PersonalInvestmentTab({
     router.replace(`${pathname}?${qs}#${benchmarkAnchorId}`, { scroll: false });
   };
 
-  const allocationData = buildAllocationChartData(assetAllocation, t('fallback.others'));
+  const [investedView, setInvestedView] = useState(false);
+  const showInvested = investedView || marketValueAllocation === null;
+  const allocationData = buildAllocationChartData(
+    (showInvested ? investedAllocation : marketValueAllocation) ?? [],
+    t('fallback.others')
+  );
   const hasAnalytics =
     allocationData.length > 0 || portfolioHistory.length > 0 || (indexData?.length ?? 0) > 0;
 
@@ -113,7 +120,14 @@ export function PersonalInvestmentTab({
         >
           {analyticsOpen ? (
             <div className="mt-4 flex min-w-0 flex-col gap-4">
-              {allocationData.length > 0 ? <AssetAllocationCard data={allocationData} /> : null}
+              {allocationData.length > 0 ? (
+                <AssetAllocationCard
+                  data={allocationData}
+                  invested={showInvested}
+                  incomplete={marketValueAllocation === null}
+                  onToggle={() => setInvestedView((value) => !value)}
+                />
+              ) : null}
 
               <InvestmentHistoryChart data={portfolioHistory} />
 

@@ -1,10 +1,13 @@
 [build]
-  command = "pnpm run build"
+  command = "node --import tsx scripts/db/verify-deployment.ts && pnpm run build"
   publish = ".next"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
-[build.environment]
-  # Allineato a package.json engines e .nvmrc (engine-strict in .npmrc)
-  NODE_VERSION = "26.13.0"
+# Functional previews run on short-lived GitHub runners, never against Supabase.
+[context.deploy-preview]
+  ignore = "exit 0"
+
+[context.branch-deploy]
+  ignore = "exit 0"

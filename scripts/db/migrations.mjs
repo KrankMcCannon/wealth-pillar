@@ -73,11 +73,18 @@ export async function migrateDatabase(
 ) {
   if (!['migrate', 'adopt', 'verify'].includes(mode))
     throw new Error('Expected migrate, adopt or verify');
+  // Catalog deparsing depends on search_path (e.g. extensions.uuid_generate_v4).
+  // Use the baseline path for both fresh installs and later standalone verification.
+  await executor`set local search_path = public, extensions`;
   const [version] = await executor`select current_setting('server_version_num')::int as version`;
   if (version.version < 170000) throw new Error('PostgreSQL 17 or newer is required');
-  await executor`select pg_advisory_xact_lock(hashtextextended('wealth-pillar:migrations', 0))`;
   await executor`set local lock_timeout = '5s'`;
   await executor`set local statement_timeout = '60s'`;
+  if (mode === 'verify') {
+    await executor`select pg_advisory_xact_lock_shared(hashtextextended('wealth-pillar:migrations', 0))`;
+  } else {
+    await executor`select pg_advisory_xact_lock(hashtextextended('wealth-pillar:migrations', 0))`;
+  }
   await assertLegacyJournal(executor);
   const files = migrationFiles().filter((file) => file.version <= targetVersion);
   const [journal] =

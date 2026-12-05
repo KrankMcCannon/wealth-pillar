@@ -7,12 +7,24 @@ export const authFile = 'playwright/.auth/user.json';
 export const fixtureFile = 'playwright/.auth/fixture.json';
 export const e2eBaseURL = 'http://localhost:3100';
 export function requireE2EEnvironment() {
-  const url = new URL(process.env.DATABASE_URL || 'postgres://invalid/invalid');
+  const runtime = new URL(process.env.DATABASE_URL || 'postgres://invalid/invalid');
+  const admin = new URL(process.env.E2E_DATABASE_ADMIN_URL || 'postgres://invalid/invalid');
   if (
-    !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-    url.pathname !== '/wealth_pillar_e2e'
+    !['localhost', '127.0.0.1', '[::1]'].includes(runtime.hostname) ||
+    !['postgres:', 'postgresql:'].includes(runtime.protocol) ||
+    !['postgres:', 'postgresql:'].includes(admin.protocol) ||
+    runtime.pathname !== '/wealth_pillar_e2e' ||
+    runtime.host !== admin.host ||
+    runtime.pathname !== admin.pathname ||
+    runtime.username !== 'pool_user' ||
+    !runtime.password ||
+    admin.username !== 'postgres' ||
+    runtime.search ||
+    admin.search
   )
-    throw new Error('E2E requires a local PostgreSQL database named wealth_pillar_e2e in .env.e2e');
+    throw new Error(
+      'E2E requires pool_user runtime and postgres fixture URLs on the same isolated loopback database'
+    );
   if (
     !process.env.CLERK_SECRET_KEY?.startsWith('sk_test_') ||
     !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_')

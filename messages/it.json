@@ -562,7 +562,10 @@
       "totalPortfolioValue": "Valore del portafoglio",
       "totalReturn": "Rendimento totale",
       "today": "Oggi",
-      "assetAllocation": "Ripartizione asset",
+      "allocationInvested": "Ripartizione del capitale versato",
+      "allocationMarket": "Ripartizione per valore di mercato",
+      "allocationIncomplete": "Valore di mercato incompleto: mostro il capitale versato.",
+      "allocationMarketTotal": "Valore di mercato",
       "marketDataFreshness": "Prezzi al {date}",
       "marketDataFreshnessUnknown": "Prezzi non disponibili",
       "analyticsTitle": "Analisi del portafoglio",
@@ -2313,12 +2316,15 @@
     "base": "Importi contabili in EUR. Cambi giornalieri gratuiti da Frankfurter.",
     "unavailable": "Cambio non disponibile: gli importi restano visibili in EUR. Riprova più tardi.",
     "rate": "1 EUR = {rate} {currency} · cambio del {date} · Frankfurter",
-    "saveUnavailable": "Cambio alla data di acquisto non disponibile. I dati non sono stati salvati: riprova più tardi."
+    "saveUnavailable": "Cambio alla data di acquisto non disponibile. I dati non sono stati salvati: riprova più tardi.",
+    "investmentConflict": "Questo investimento è cambiato mentre lo modificavi. Riaprilo per vedere i dati aggiornati prima di riprovare."
   },
   "FormStatus": {
     "pending": "La richiesta è ancora in attesa di conferma. I dati sono conservati e un nuovo invio resta bloccato finché non arriva l’esito.",
     "recoveringTitle": "Verifica operazione",
     "recovering": "Sto controllando il tentativo precedente prima di inviare di nuovo.",
+    "restoredPending": "Non c’è ancora un esito. Puoi verificarlo di nuovo oppure reinserire gli stessi dati e confermare la richiesta originale.",
+    "recoveryPayloadMismatch": "I dati non corrispondono alla richiesta originale. Non è stato inviato nulla.",
     "checkStateBeforeRetry": "Non è disponibile un identificativo locale per recuperare il tentativo. Aggiorna i dati e controlla lo stato prima di decidere se inviare di nuovo.",
     "retryOperation": "Riprova l’operazione",
     "timeout": "La risposta non è arrivata in tempo. I dati compilati sono conservati. Verifica se il salvataggio è riuscito prima di riprovare, per evitare duplicati.",
