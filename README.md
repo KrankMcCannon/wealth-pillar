@@ -93,7 +93,7 @@
 
 ### Prerequisites
 
-- **Node.js** ≥ 22.13.0 (see `.nvmrc`, currently 26.13.0)
+- **Node.js** 24 LTS (run `nvm use` to match the exact version in `.nvmrc`; Vercel manages updates within Node 24)
 - **pnpm** 10.x (used in CI and Netlify)
 - **Supabase** account (PostgreSQL database)
 - **Clerk** account (authentication)
@@ -106,8 +106,10 @@
 git clone <repository-url>
 cd wealth-pillar
 
-# Install dependencies
-pnpm install
+# Use the repo toolchain and install dependencies
+nvm install
+nvm use
+pnpm install --frozen-lockfile
 
 # Configure environment (create .env from your secrets)
 # See Environment Variables below
