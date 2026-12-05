@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Budget, Account, User } from '@/lib/types';
 import type { LedgerEntry } from '@/server/ledger/aggregate';
 import { financialDateKey } from '@/lib/utils/financial-date';
-import { readContributionCursor } from '@/server/ledger/contribution-cursor';
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -206,15 +205,20 @@ describe('budget detail financial parity and access', () => {
     });
     const page = await getBudgetDetailPageData('group', budget.id, owner);
     expect(page.contributionRows).toHaveLength(8);
-    const scope = ['budget', 'group', owner.id, budget.id, ''];
-    expect(readContributionCursor(page.nextCursor!, scope)).toEqual({
-      date: now,
-      createdAt: rows[7]?.created_at,
-      id: rows[7]?.id,
-    });
-    expect(
-      readContributionCursor(page.nextCursor!, [...scope.slice(0, -1), 'food'])
-    ).toBeUndefined();
+    await getBudgetDetailPageData('group', budget.id, owner, { cursor: page.nextCursor! });
+    expect(TransactionsRepository.getByGroup).toHaveBeenLastCalledWith(
+      'group',
+      expect.objectContaining({
+        cursorAfter: { date: now, createdAt: rows[7]?.created_at, id: rows[7]?.id },
+      }),
+      expect.anything()
+    );
+    await expect(
+      getBudgetDetailPageData('group', budget.id, owner, {
+        cursor: page.nextCursor!,
+        category: 'food',
+      })
+    ).rejects.toThrow('NOT_FOUND');
   });
 
   it('batches at most eight times and offers continuation through non-contributors', async () => {
