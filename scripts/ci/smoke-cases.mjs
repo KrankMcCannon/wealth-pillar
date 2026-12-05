@@ -1,6 +1,9 @@
 /** @type {Array<[string, string]>} */
 // One contract for selecting the core browser flows and checking the report.
 export const smokeCases = [
+  ['accessibility.spec.ts', 'keeps sign-in and sign-up accessible before authentication'],
+  ['accessibility.spec.ts', 'opens Accounts from the keyboard and restores focus after editing'],
+  ['accessibility.spec.ts', 'audits dashboard surfaces at phone, enlarged text and tablet widths'],
   [
     'accounts.spec.ts',
     'persists account defaults and preserves the saved classification on reopen',

@@ -1,4 +1,5 @@
 'use client';
+import { ChartDataTable } from '@/components/ui/chart-data-table';
 import { useCurrency } from '@/providers/currency-provider';
 
 import { useId } from 'react';
@@ -32,6 +33,7 @@ export function InvestmentHistoryChart({ data }: Readonly<InvestmentHistoryChart
   const { format: formatMoney } = useCurrency();
   const t = useTranslations('Investments.HistoryChart');
   const locale = useLocale();
+  const common = useTranslations('Common');
   const titleId = useId();
   const summaryId = useId();
   const hasData = data && data.length > 0;
@@ -55,9 +57,9 @@ export function InvestmentHistoryChart({ data }: Readonly<InvestmentHistoryChart
       className={stitchInvestments.chartCard}
     >
       <div className={stitchInvestments.chartCardHeader}>
-        <p id={titleId} className={stitchInvestments.chartCardTitle}>
+        <h2 id={titleId} className={stitchInvestments.chartCardTitle}>
           {t('title')}
-        </p>
+        </h2>
       </div>
       <div className={stitchInvestments.chartCardContent}>
         {srSummary ? (
@@ -66,79 +68,93 @@ export function InvestmentHistoryChart({ data }: Readonly<InvestmentHistoryChart
           </p>
         ) : null}
         {hasData ? (
-          <InvestmentChartContainer className={investmentsStyles.charts.container} aria-hidden>
-            <ResponsiveContainer
-              width="100%"
-              height="100%"
-              minWidth={0}
-              initialDimension={rechartsInitialDimension}
-            >
-              <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorHistory" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="5%"
-                      stopColor={investmentChartColors.linePrimary}
-                      stopOpacity={0.3}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor={investmentChartColors.linePrimary}
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke={investmentChartColors.grid}
-                />
-                <XAxis
-                  dataKey="date"
-                  stroke={investmentChartColors.axis}
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(val) => formatHistoryAxisDate(val)}
-                  minTickGap={30}
-                  dy={10}
-                />
-                <YAxis
-                  stroke={investmentChartColors.axis}
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(value) => {
-                    const n = Number(value);
-                    if (!Number.isFinite(n)) return '';
-                    return formatMoney(n, locale, {
-                      notation: 'compact',
-                      maximumFractionDigits: 1,
-                    });
-                  }}
-                  width={60}
-                />
-                <Tooltip
-                  contentStyle={rechartsTooltipContentStyle()}
-                  itemStyle={rechartsTooltipItemStyle}
-                  formatter={(value) => [
-                    formatMoney(Number(value) || 0, locale),
-                    t('valueSeriesLabel'),
-                  ]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke={investmentChartColors.linePrimary}
-                  strokeWidth={3}
-                  fillOpacity={1}
-                  fill="url(#colorHistory)"
-                  activeDot={{ r: 6, strokeWidth: 0 }}
-                  {...rechartsAnimationOff}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </InvestmentChartContainer>
+          <>
+            <InvestmentChartContainer className={investmentsStyles.charts.container} aria-hidden>
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                initialDimension={rechartsInitialDimension}
+              >
+                <AreaChart
+                  accessibilityLayer={false}
+                  data={data}
+                  margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="colorHistory" x1="0" y1="0" x2="0" y2="1">
+                      <stop
+                        offset="5%"
+                        stopColor={investmentChartColors.linePrimary}
+                        stopOpacity={0.3}
+                      />
+                      <stop
+                        offset="95%"
+                        stopColor={investmentChartColors.linePrimary}
+                        stopOpacity={0}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={investmentChartColors.grid}
+                  />
+                  <XAxis
+                    dataKey="date"
+                    stroke={investmentChartColors.axis}
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(val) => formatHistoryAxisDate(val)}
+                    minTickGap={30}
+                    dy={10}
+                  />
+                  <YAxis
+                    stroke={investmentChartColors.axis}
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(value) => {
+                      const n = Number(value);
+                      if (!Number.isFinite(n)) return '';
+                      return formatMoney(n, locale, {
+                        notation: 'compact',
+                        maximumFractionDigits: 1,
+                      });
+                    }}
+                    width={60}
+                  />
+                  <Tooltip
+                    contentStyle={rechartsTooltipContentStyle()}
+                    itemStyle={rechartsTooltipItemStyle}
+                    formatter={(value) => [
+                      formatMoney(Number(value) || 0, locale),
+                      t('valueSeriesLabel'),
+                    ]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="value"
+                    stroke={investmentChartColors.linePrimary}
+                    strokeWidth={3}
+                    fillOpacity={1}
+                    fill="url(#colorHistory)"
+                    activeDot={{ r: 6, strokeWidth: 0 }}
+                    {...rechartsAnimationOff}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </InvestmentChartContainer>
+            <ChartDataTable
+              caption={t('title')}
+              columns={[common('chartDate'), t('valueSeriesLabel')]}
+              rows={data}
+              rowKey={(row, i) => row.date + i}
+              label={(row) => formatLocaleMediumDate(row.date, locale)}
+              value={(row) => formatMoney(row.value, locale)}
+            />
+          </>
         ) : (
           <div className={investmentsStyles.charts.fallback}>{t('fallback')}</div>
         )}

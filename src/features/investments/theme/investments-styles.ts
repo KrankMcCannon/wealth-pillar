@@ -28,8 +28,8 @@ export const investmentsStyles = {
     groupTitle: 'text-[10px] font-bold uppercase tracking-widest text-muted-foreground',
     item: 'relative flex w-full cursor-pointer select-none items-center rounded-lg px-3 py-2 text-sm font-medium outline-none transition-colors hover:bg-accent focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[state=checked]:bg-border/30 data-[state=checked]:text-primary',
     itemLabel: 'block truncate',
-    itemSublabel: 'mt-0.5 text-[11px] text-muted-foreground/70',
-    empty: 'py-8 text-center text-sm text-muted-foreground/50',
+    itemSublabel: 'mt-0.5 text-[11px] text-muted-foreground',
+    empty: 'py-8 text-center text-sm text-muted-foreground',
     assetTypeButton: (isActive: boolean) =>
       `rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-all ${
         isActive

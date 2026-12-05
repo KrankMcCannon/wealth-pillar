@@ -48,7 +48,7 @@ export const stitchHome = {
   listRowInteractiveMinTouch:
     'flex min-h-11 items-center justify-between gap-3 rounded-xl bg-muted/90 px-3 py-2 ring-1 ring-inset ring-border/40 transition-colors hover:bg-accent motion-reduce:transition-none',
   viewAllLink:
-    'inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-sm font-semibold text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:rounded-md',
+    'inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-sm font-semibold text-foreground underline underline-offset-4 hover:decoration-2 focus-visible:rounded-md',
   budgetRowAvatar:
     'flex size-9 shrink-0 items-center justify-center rounded-full border border-border/30 bg-muted text-sm font-bold text-foreground',
   fab: stitchFab.pageAdd,
@@ -65,8 +65,8 @@ export const stitchHome = {
   plainList: 'm-0 flex list-none flex-col p-0',
   plainRow:
     'flex min-h-12 w-full items-center justify-between gap-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45',
-  plainRowTitle: 'block truncate text-base font-medium text-foreground',
-  plainRowMeta: 'block truncate text-sm text-muted-foreground',
+  plainRowTitle: 'block [overflow-wrap:anywhere] text-base font-medium text-foreground',
+  plainRowMeta: 'block [overflow-wrap:anywhere] text-sm text-muted-foreground',
   amountIncome: 'text-income',
   amountExpense: 'text-expense',
   budgetUserCard:
@@ -143,7 +143,7 @@ export const stitchBudgets = {
   heroAmountRow: 'mt-0.5 flex flex-wrap items-baseline gap-x-1 gap-y-0.5',
   heroAmount:
     'font-display text-[36px] font-semibold tabular-nums leading-tight tracking-[-0.03em] text-foreground [overflow-wrap:anywhere]',
-  heroAmountCents: 'text-sm font-medium tabular-nums text-income/80',
+  heroAmountCents: 'text-sm font-medium tabular-nums text-foreground',
   heroAmountBudget: 'text-sm font-medium tabular-nums text-primary',
   heroSpentBlock:
     'flex shrink-0 flex-col items-end gap-0.5 border-l border-border/25 pl-3 text-right',
@@ -235,10 +235,10 @@ export const stitchInvestments = {
   heroAmountRow: 'flex flex-wrap items-baseline gap-x-1 gap-y-0.5',
   heroAmount:
     'font-display text-[36px] font-semibold tabular-nums leading-tight tracking-[-0.03em] text-foreground [overflow-wrap:anywhere]',
-  heroAmountCents: 'text-sm font-medium tabular-nums text-primary/80',
+  heroAmountCents: 'text-sm font-medium tabular-nums text-foreground',
   heroReturnValueRow: 'flex items-center justify-start gap-1',
-  heroReturnValue: 'text-[15px] font-semibold tabular-nums leading-tight text-income',
-  heroReturnValueNegative: 'text-[15px] font-semibold tabular-nums leading-tight text-expense',
+  heroReturnValue:
+    'text-[15px] font-semibold tabular-nums leading-tight text-foreground [overflow-wrap:anywhere]',
   chartCard: stitchSurface.card,
   chartCardHeader: 'border-b border-border/25 px-4 pb-3 pt-4',
   chartCardTitle: 'text-[11px] font-semibold uppercase tracking-wide text-muted-foreground',
@@ -407,8 +407,8 @@ export const stitchReports = {
   heroSmallAmount:
     'shrink-0 text-right text-base font-semibold tabular-nums text-foreground sm:text-left sm:text-lg',
   trendRow: 'mt-1 flex items-center gap-1 text-sm font-medium',
-  trendPositive: 'text-income',
-  trendNegative: 'text-expense',
+  trendPositive: 'text-foreground',
+  trendNegative: 'text-foreground',
   rankingCard: `${stitchSurface.card} p-3`,
   rankingRow: 'relative space-y-1 py-1',
   rankingRowLink:

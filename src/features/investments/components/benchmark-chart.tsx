@@ -1,4 +1,5 @@
 'use client';
+import { ChartDataTable } from '@/components/ui/chart-data-table';
 import { useCurrency } from '@/providers/currency-provider';
 
 import { useId } from 'react';
@@ -56,6 +57,7 @@ export function BenchmarkChart({
   const { format: formatMoney } = useCurrency();
   const t = useTranslations('Investments.BenchmarkChart');
   const locale = useLocale();
+  const common = useTranslations('Common');
   const titleId = useId();
   const summaryId = useId();
   const hasData = indexData && indexData.length > 0;
@@ -82,9 +84,9 @@ export function BenchmarkChart({
     >
       <div className={`${stitchInvestments.chartCardHeader} flex flex-col gap-3`}>
         <div className="min-w-0">
-          <p id={titleId} className={stitchInvestments.chartCardTitle}>
+          <h2 id={titleId} className={stitchInvestments.chartCardTitle}>
             {t('title')}
-          </p>
+          </h2>
         </div>
         <ShareSelector value={currentIndex} onChange={onBenchmarkChange} />
       </div>
@@ -95,62 +97,80 @@ export function BenchmarkChart({
           </p>
         ) : null}
         {hasData ? (
-          <InvestmentChartContainer className={investmentsStyles.charts.container} aria-hidden>
-            <ResponsiveContainer
-              width="100%"
-              height="100%"
-              minWidth={0}
-              initialDimension={rechartsBenchmarkInitialDimension}
-            >
-              <LineChart data={sortedData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke={investmentChartColors.grid}
-                />
-                <XAxis
-                  dataKey="datetime"
-                  minTickGap={40}
-                  tickFormatter={(val) => formatBenchmarkAxisHead(val)}
-                  stroke={investmentChartColors.axis}
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  dy={10}
-                />
-                <YAxis
-                  domain={['auto', 'auto']}
-                  stroke={investmentChartColors.axis}
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(value) => {
-                    const n = Number(value);
-                    if (!Number.isFinite(n)) return '';
-                    return formatMoney(n, locale, {
-                      notation: 'compact',
-                      maximumFractionDigits: 1,
-                    });
-                  }}
-                  width={60}
-                />
-                <Tooltip
-                  contentStyle={rechartsTooltipContentStyle()}
-                  itemStyle={rechartsTooltipItemStyle}
-                  formatter={(value) => formatMoney(Number(value) || 0, locale)}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="close"
-                  stroke={investmentChartColors.lineSecondary}
-                  dot={false}
-                  strokeWidth={3}
-                  activeDot={{ r: 6, strokeWidth: 0 }}
-                  {...rechartsAnimationOff}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </InvestmentChartContainer>
+          <>
+            <InvestmentChartContainer className={investmentsStyles.charts.container} aria-hidden>
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                initialDimension={rechartsBenchmarkInitialDimension}
+              >
+                <LineChart
+                  accessibilityLayer={false}
+                  data={sortedData}
+                  margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={investmentChartColors.grid}
+                  />
+                  <XAxis
+                    dataKey="datetime"
+                    minTickGap={40}
+                    tickFormatter={(val) => formatBenchmarkAxisHead(val)}
+                    stroke={investmentChartColors.axis}
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    dy={10}
+                  />
+                  <YAxis
+                    domain={['auto', 'auto']}
+                    stroke={investmentChartColors.axis}
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(value) => {
+                      const n = Number(value);
+                      if (!Number.isFinite(n)) return '';
+                      return formatMoney(n, locale, {
+                        notation: 'compact',
+                        maximumFractionDigits: 1,
+                      });
+                    }}
+                    width={60}
+                  />
+                  <Tooltip
+                    contentStyle={rechartsTooltipContentStyle()}
+                    itemStyle={rechartsTooltipItemStyle}
+                    formatter={(value) => formatMoney(Number(value) || 0, locale)}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="close"
+                    stroke={investmentChartColors.lineSecondary}
+                    dot={false}
+                    strokeWidth={3}
+                    activeDot={{ r: 6, strokeWidth: 0 }}
+                    {...rechartsAnimationOff}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </InvestmentChartContainer>
+            <ChartDataTable
+              caption={t('title')}
+              columns={[common('chartDate'), common('chartClose')]}
+              rows={sortedData}
+              rowKey={(row, i) => rowDateKey(row) + i}
+              label={(row) => formatLocaleMediumDate(rowDateKey(row), locale)}
+              value={(row) =>
+                Number.isFinite(Number(row.close))
+                  ? formatMoney(Number(row.close), locale)
+                  : common('chartUnavailable')
+              }
+            />
+          </>
         ) : (
           <div className={investmentsStyles.charts.fallback}>{t('fallback')}</div>
         )}

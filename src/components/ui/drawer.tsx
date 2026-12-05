@@ -54,19 +54,55 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DrawerPortal>
-    <DrawerOverlay />
-    <DrawerPrimitive.Content
-      ref={ref}
-      data-slot="drawer-content"
-      className={cn(formModalStyles.drawerShell.content, className)}
-      {...props}
-    >
-      {children}
-    </DrawerPrimitive.Content>
-  </DrawerPortal>
-));
+>(({ className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  const opener = React.useRef<HTMLElement | null>(null);
+  return (
+    <DrawerPortal>
+      <DrawerOverlay />
+      <DrawerPrimitive.Content
+        ref={ref}
+        onOpenAutoFocus={(event) => {
+          const active = document.activeElement;
+          opener.current =
+            active instanceof HTMLElement && active !== document.body ? active : null;
+          onOpenAutoFocus?.(event);
+          // Focus the drawer rather than a text field, which would open the mobile keyboard.
+          if (!event.defaultPrevented && event.target instanceof HTMLElement) {
+            event.preventDefault();
+            event.target.focus({ preventScroll: true });
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          const active = document.activeElement;
+          // Don't steal focus from a different drawer or a workflow that already moved it.
+          if (
+            active &&
+            active !== document.body &&
+            active.isConnected &&
+            active !== opener.current
+          ) {
+            event.preventDefault();
+            return;
+          }
+          const target = opener.current?.isConnected
+            ? opener.current
+            : document.getElementById('content-start');
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+        data-slot="drawer-content"
+        className={cn(formModalStyles.drawerShell.content, className)}
+        {...props}
+      >
+        {children}
+      </DrawerPrimitive.Content>
+    </DrawerPortal>
+  );
+});
 DrawerContent.displayName = DrawerPrimitive.Content.displayName;
 
 const DrawerHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(

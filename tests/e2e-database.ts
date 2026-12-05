@@ -43,6 +43,8 @@ export async function seedE2EDatabase(clerkId: string, email: string) {
     await db`insert into groups (id, name, user_ids) values (${groupId}, 'E2E Household', ${[userId]})`;
     await db`insert into users (id, clerk_id, name, email, group_id, role, budget_start_date) values (${userId}, ${clerkId}, 'E2E User', ${email}, ${groupId}, 'admin', 1)`;
     await db`insert into accounts (id,name,type,user_ids,group_id,balance,liquidity) values (${accountId},'E2E Account','payroll',${[userId]},${groupId},10000,'spendable')`;
+    await db`insert into accounts (id,name,type,user_ids,group_id,balance,liquidity)
+      values (${randomUUID()},'E2E Viaggio','payroll',${[userId]},${groupId},0,'reserve')`;
     await db`update users set default_account_id = ${accountId} where id = ${userId}`;
     await db`insert into user_preferences (user_id) values (${userId})`;
     await db`insert into categories (id,key,label,icon,color,group_id) values (${randomUUID()},'e2e_food','E2E Food','ShoppingCart','#555555',${groupId})`;

@@ -19,8 +19,7 @@ const accountTokens = {
         'flex-shrink-0 w-60 h-24 border-2 border-dashed border-primary/20 rounded-lg flex items-center justify-center bg-primary/5 hover:border-primary/40 hover:bg-primary/10 transition-all duration-300 cursor-pointer group',
       addPromptIcon:
         'h-6 w-6 text-primary/70 group-hover:text-primary mx-auto mb-1 transition-colors',
-      addPromptLabel:
-        'text-xs text-primary/70 group-hover:text-primary font-medium transition-colors',
+      addPromptLabel: 'text-xs text-foreground font-medium transition-colors',
     },
 
     totalBalanceLink: {

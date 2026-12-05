@@ -51,20 +51,23 @@ export function AssetAllocationCard({
       </div>
       <div className={stitchInvestments.chartCardContent}>
         <div className="relative h-[225px] w-full">
-          <InvestmentChartContainer className="flex size-full items-center justify-center">
+          <InvestmentChartContainer
+            className="flex size-full items-center justify-center"
+            aria-hidden
+          >
             <ResponsiveContainer
               width="100%"
               height="100%"
               minWidth={0}
               initialDimension={rechartsPieChartInitialDimension}
             >
-              <PieChart>
+              <PieChart accessibilityLayer={false}>
                 <Pie
                   data={displayData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={85}
-                  outerRadius={110}
+                  innerRadius="63%"
+                  outerRadius="93%"
                   paddingAngle={4}
                   dataKey="value"
                   stroke="none"

@@ -41,6 +41,11 @@
     }
   },
   "Common": {
+    "chartData": "Dati del grafico",
+    "chartDate": "Data",
+    "chartYear": "Anno",
+    "chartClose": "Chiusura",
+    "chartUnavailable": "Dato non disponibile",
     "confirm": "Conferma",
     "cancel": "Annulla",
     "closeDialog": "Chiudi finestra",
@@ -478,6 +483,9 @@
       "quickRanges": "Altri periodi"
     },
     "Hero": {
+      "netIncrease": "Saldo in aumento del {percent}",
+      "netDecrease": "Saldo in calo del {percent}",
+      "netUnchanged": "Saldo invariato",
       "srHeading": "Riepilogo del periodo",
       "netFlow": "Entrate meno uscite",
       "incomeThisPeriod": "Entrate",
@@ -490,6 +498,9 @@
       "vsPreviousRange": "rispetto al periodo precedente"
     },
     "Reserve": {
+      "netDeposited": "Accantonati {amount} netti",
+      "netWithdrawn": "Prelevati {amount} netti",
+      "netUnchanged": "Riserva invariata",
       "title": "Riserva",
       "savingsMeta": "Versamenti {deposits} · prelievi {withdrawals}",
       "empty": "Nessun movimento da o verso la riserva in questo intervallo.",
@@ -592,6 +603,9 @@
     "watchlist": "Watchlist",
     "emptyWatchlist": "Nessun titolo nella lista di controllo.",
     "PersonalTab": {
+      "unchangedReturn": "Invariato",
+      "gainReturn": "Guadagno di {amount} ({percent})",
+      "lossReturn": "Perdita di {amount} ({percent})",
       "totalPortfolioValue": "Valore del portafoglio",
       "totalReturn": "Rendimento totale",
       "today": "Oggi",
@@ -965,6 +979,11 @@
       "retry": "Riprova a caricare"
     },
     "Table": {
+      "movementType": {
+        "income": "Entrata",
+        "expense": "Uscita",
+        "transfer": "Trasferimento"
+      },
       "columns": {
         "date": "Data",
         "description": "Descrizione",
@@ -1426,8 +1445,9 @@
     "ariaNav": "Navigazione principale",
     "skipToContent": "Vai al contenuto",
     "home": "Home",
-    "transactions": "Transazioni",
+    "transactions": "Movimenti",
     "budgets": "Budget",
+    "accounts": "Conti",
     "investments": "Investimenti",
     "reports": "Rapporti",
     "add": "Aggiungi",
@@ -1482,10 +1502,13 @@
         "recalculateErrorTitle": "Ricalcolo non riuscito",
         "recalculateErrorDescription": "Impossibile ricalcolare il conto"
       },
+      "investmentLink": "Vai agli investimenti",
       "balanceCompositionLabel": "Come si compone il saldo",
       "balanceCompositionDescription": "La disponibilità somma i conti spendibili. Le riserve sommano i conti classificati come riserva. Il totale comprende entrambe, anche quando un saldo è negativo."
     },
     "List": {
+      "dailyHeading": "Conti quotidiani",
+      "reserveHeading": "Risparmi e riserve",
       "header": "Tutti i conti",
       "empty": {
         "title": "Nessun conto trovato",
@@ -1493,9 +1516,9 @@
       }
     },
     "Card": {
-      "ariaOpenAccount": "Apri conto {name}, saldo {balance}",
+      "ariaOpenAccount": "Apri conto {name}, {purpose}, saldo {balance}",
       "ariaRecalculate": "Ricalcola il saldo di {name}",
-      "debt": "DEBITO",
+      "debt": "Saldo negativo",
       "delete": "Elimina",
       "accountTypes": {
         "payroll": "Conto corrente",

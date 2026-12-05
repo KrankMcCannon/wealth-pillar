@@ -1,6 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { Link } from '@/i18n/routing';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { stitchHome } from '@/styles/home-design-foundation';
 
@@ -8,6 +10,7 @@ export interface PlainListRowProps {
   title: string;
   meta?: string;
   children: ReactNode;
+  href?: string | undefined;
   onClick?: (() => void) | undefined;
   testId?: string | undefined;
   ariaLabel?: string | undefined;
@@ -19,6 +22,7 @@ export function PlainListRow({
   title,
   meta,
   children,
+  href,
   onClick,
   testId,
   ariaLabel,
@@ -30,11 +34,28 @@ export function PlainListRow({
         <span className={stitchHome.plainRowTitle}>{title}</span>
         {meta ? <span className={stitchHome.plainRowMeta}>{meta}</span> : null}
       </span>
-      <span className="shrink-0">{children}</span>
+      <span className="flex max-w-[55%] items-center gap-1 text-right [overflow-wrap:anywhere]">
+        {children}
+        {href && <ChevronRight className="size-4 shrink-0" aria-hidden />}
+      </span>
     </>
   );
 
   const rowClassName = cn(stitchHome.plainRow, className);
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        prefetch={false}
+        className={rowClassName}
+        data-testid={testId}
+        aria-label={ariaLabel}
+      >
+        {content}
+      </Link>
+    );
+  }
 
   if (onClick) {
     return (

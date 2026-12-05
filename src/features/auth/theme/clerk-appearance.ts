@@ -18,7 +18,8 @@ const wealthPillarAuthTheme = experimental_createTheme({
       'flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border/30 bg-muted/35 px-4',
     socialButtonsIconButton:
       'flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border/30 bg-muted/35 px-4',
-    socialButtonsBlockButtonText: 'text-sm font-semibold whitespace-nowrap',
+    socialButtonsBlockButtonText:
+      'text-sm font-semibold whitespace-normal [overflow-wrap:anywhere]',
     socialButtonsProviderIcon: 'size-5 shrink-0',
     rootBox: 'mx-auto w-full',
     cardBox: 'mx-auto w-full rounded-2xl shadow-lg',
@@ -26,7 +27,7 @@ const wealthPillarAuthTheme = experimental_createTheme({
     headerSubtitle: 'text-sm',
     formButtonPrimary:
       'flex h-12 min-h-12 w-full items-center justify-center rounded-xl text-base font-semibold',
-    formFieldInput: 'h-11',
+    formFieldInput: 'min-h-11 border-control',
   },
 });
 

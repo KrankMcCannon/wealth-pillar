@@ -3,7 +3,7 @@
 import { useLinkStatus } from 'next/link';
 import { Link, usePathname } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
-import { Home, CreditCard, TrendingUp, BarChart3, Wallet, type LucideIcon } from 'lucide-react';
+import { Home, CreditCard, Landmark, BarChart3, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib';
 import { stitchDashboardShell as shell } from '@/styles/home-design-foundation';
 
@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { href: '/home', icon: Home, labelKey: 'home' as const },
   { href: '/transactions', icon: CreditCard, labelKey: 'transactions' as const },
   { href: '/budgets', icon: Wallet, labelKey: 'budgets' as const },
-  { href: '/investments', icon: TrendingUp, labelKey: 'investments' as const },
+  { href: '/accounts', icon: Landmark, labelKey: 'accounts' as const },
   { href: '/reports', icon: BarChart3, labelKey: 'reports' as const },
 ] as const;
 
@@ -34,7 +34,7 @@ export function BottomNavigation() {
             href={item.href}
             prefetch={false}
             className={shell.bottomNavItem}
-            aria-current={isCurrent ? 'page' : undefined}
+            aria-current={pathname === item.href ? 'page' : isCurrent ? 'location' : undefined}
             title={label}
           >
             <BottomNavItemChrome Icon={item.icon} label={label} isCurrent={isCurrent} />
