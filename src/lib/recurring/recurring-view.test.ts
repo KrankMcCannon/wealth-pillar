@@ -83,6 +83,25 @@ describe('buildRecurringView', () => {
     expect(view.filteredSeries.map((item) => item.id)).toEqual(['overdue', 'due']);
   });
 
+  it('does not show an already recorded occurrence in the upcoming window', () => {
+    const series = createSeries({
+      id: 'weekly',
+      frequency: 'weekly',
+      due_day: 7,
+      recorded_dates: ['2026-12-06'],
+    });
+    const view = buildRecurringView([series], { reference });
+    expect(view.filteredSeries[0]).toMatchObject({ scheduleStatus: 'recorded', daysUntilDue: 7 });
+    expect(view.upcomingSeries).toHaveLength(0);
+  });
+
+  it('uses the same reference for forecasts and monthly totals', () => {
+    const series = createSeries({ id: 'starts-after-reference', start_date: '2026-12-08' });
+    const view = buildRecurringView([series], { reference });
+    expect(view.activeSeries).toHaveLength(1);
+    expect(view.monthlyTotals.totalExpenses).toBe(0);
+  });
+
   it('computes monthly totals from active series only', () => {
     const series = [
       createSeries({ id: 'upcoming', type: 'income', amount: 1200 }),

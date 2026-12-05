@@ -131,7 +131,7 @@ test('keeps both tabs readable on mobile and desktop and recovers from an empty 
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/it/transactions');
-    await expect(page.getByRole('tabpanel', { name: 'Transazioni', exact: true })).toBeVisible();
+    await expect(page.getByRole('tabpanel', { name: 'Registrati', exact: true })).toBeVisible();
     await expect(page.locator('[data-testid^="transaction-row-"]').first()).toBeVisible();
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
@@ -148,7 +148,7 @@ test('keeps both tabs readable on mobile and desktop and recovers from an empty 
     await page.getByRole('button', { name: 'Mostra tutte le serie', exact: true }).click();
     await page.screenshot({ path: testInfo.outputPath(`recurring-${width}.png`) });
   }
-  await page.getByRole('tab', { name: 'Transazioni', exact: true }).click();
+  await page.getByRole('tab', { name: 'Registrati', exact: true }).click();
   await page.getByRole('searchbox').fill('NoSuchTransactionUnique');
   await expect(page.getByText('Nessun risultato con i filtri applicati.')).toBeVisible();
   await page.getByRole('button', { name: 'Azzera filtri', exact: true }).click();
@@ -165,11 +165,14 @@ test('keeps recurring URL filters and supports pause, undo and reload', async ({
   await expect(page.getByText('E2E Recurring', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Attivi 1', exact: true })).toBeChecked();
-  await page.getByRole('tab', { name: 'Transazioni', exact: true }).click();
-  await page.getByRole('searchbox').fill('E2E Seed');
-  await expect(page).toHaveURL(/recurringSearch=E2E/);
+  await page.getByRole('tab', { name: 'Registrati', exact: true }).click();
+  const recorded = page.getByRole('tabpanel', { name: 'Registrati', exact: true });
+  await recorded.getByRole('searchbox').fill('E2E Seed');
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('E2E Seed');
+  expect(new URL(page.url()).searchParams.get('recurringSearch')).toBe('E2E');
   await page.getByRole('tab', { name: 'Ricorrenti', exact: true }).click();
-  await expect(page.getByRole('searchbox', { name: 'Cerca ricorrenze' })).toHaveValue('E2E');
+  const recurring = page.getByRole('tabpanel', { name: 'Ricorrenti', exact: true });
+  await expect(recurring.getByRole('searchbox', { name: 'Cerca ricorrenze' })).toHaveValue('E2E');
 });
 
 test('keeps 1500 import rows keyboard reachable and retains preview decisions', async ({
@@ -269,4 +272,55 @@ test('reflows in English, dark mode, reduced motion and 200 percent zoom', async
       .toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`recurring-en-dark-${width}.png`) });
   }
+});
+
+test('switches ledger panels over the network and preserves each view history on tablet', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 900 });
+  await page.goto('/it/transactions?q=E2E&recurringSearch=Recurring&recurringStatus=active');
+  const recorded = page.getByRole('tab', { name: 'Registrati', exact: true });
+  const recurring = page.getByRole('tab', { name: 'Ricorrenti', exact: true });
+  await expect(page.getByRole('searchbox')).toHaveValue('E2E');
+  await expect(recorded).toHaveAttribute('aria-selected', 'true');
+  await recorded.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(recurring).toBeFocused();
+  // Moving focus is not activation: no offscreen read on arrow navigation.
+  await expect(recorded).toHaveAttribute('aria-selected', 'true');
+
+  let release!: () => void;
+  let entered!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const request = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  await page.route(/\/it\/transactions\?.*tab=Recurrent/, async (route) => {
+    entered();
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.keyboard.press('Enter');
+    await request;
+    await expect(page.getByText('Caricamento della vista…', { exact: true })).toHaveCount(1);
+    await expect(recorded).toHaveAttribute('aria-selected', 'true');
+  } finally {
+    release();
+  }
+  await expect(recurring).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('searchbox', { name: 'Cerca ricorrenze' })).toHaveValue('Recurring');
+  await expect(page.getByRole('button', { name: /E2E Recurring.*Mensile/ })).toBeVisible();
+  for (const width of [320, 390, 768, 820, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.goBack();
+  await expect(recorded).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('searchbox')).toHaveValue('E2E');
+  await page.goForward();
+  await expect(recurring).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('searchbox', { name: 'Cerca ricorrenze' })).toHaveValue('Recurring');
 });

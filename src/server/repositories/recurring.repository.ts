@@ -110,6 +110,50 @@ export class RecurringRepository {
     );
   }
 
+  /** Only request upcoming evidence (or the exact date of a one-off) for
+   * a series already in the authorized group/account scope. */
+  static async findForLedger(input: {
+    groupId: string;
+    day: string;
+    selectedUserId?: string;
+    memberId?: string;
+  }) {
+    const subject = input.memberId ?? input.selectedUserId;
+    return readWithRetry(() =>
+      resolveDb()
+        .select({
+          series: recurringReadColumns(),
+          accountName: accounts.name,
+          recordedDates: sql<string[]>`ARRAY(
+          select distinct occurrence.date::text from transactions occurrence
+          where occurrence.recurring_series_id = ${recurringTransactions.id}
+            and occurrence.group_id = ${input.groupId}::uuid
+            and (occurrence.date >= ${input.day}::date or
+              (${recurringTransactions.frequency} = 'once' and occurrence.date = ${recurringTransactions.start_date}))
+        )`,
+        })
+        .from(recurringTransactions)
+        .innerJoin(accounts, eq(accounts.id, recurringTransactions.account_id))
+        .where(
+          and(
+            eq(accounts.group_id, input.groupId),
+            subject
+              ? relationalReadsEnabled()
+                ? sql`exists(select 1 from recurring_users x
+              where x.recurring_id=${recurringTransactions.id} and x.user_id=${subject}::uuid)`
+                : arrayContains(recurringTransactions.user_ids, [subject])
+              : undefined,
+            input.memberId
+              ? relationalReadsEnabled()
+                ? sql`exists(select 1 from account_users x
+              where x.account_id=${accounts.id} and x.user_id=${input.memberId}::uuid)`
+                : arrayContains(accounts.user_ids, [input.memberId])
+              : undefined
+          )
+        )
+    );
+  }
+
   static async create(data: typeof recurringTransactions.$inferInsert, executor: DbExecutor) {
     const results = await executor
       .insert(recurringTransactions)

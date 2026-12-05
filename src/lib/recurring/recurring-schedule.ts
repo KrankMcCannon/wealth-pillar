@@ -1,7 +1,8 @@
 import { DateTime } from 'luxon';
 import type { RecurringTransactionSeries } from '@/lib/types';
 import { validateRecurringDefinition } from './recurring-validation';
-import { today, toDateTime } from '@/lib/utils/date-utils';
+import { toDateTime } from '@/lib/utils/date-utils';
+import { financialDateTime } from '@/lib/utils/financial-date';
 
 export type RecurringScheduleStatus =
   'paused' | 'invalid' | 'ended' | 'recorded' | 'due' | 'scheduled';
@@ -34,8 +35,11 @@ function calendarOccurrence(series: RecurringTransactionSeries, from: DateTime):
 }
 
 /** Forecast only. Recorded ledger dates distinguish a due occurrence from one already registered. */
-export function getRecurringSchedule(series: RecurringTransactionSeries, reference = today()) {
-  const day = reference.startOf('day');
+export function getRecurringSchedule(
+  series: RecurringTransactionSeries,
+  reference = financialDateTime(new Date())
+) {
+  const day = financialDateTime(reference).startOf('day');
   const end = toDateTime(series.end_date)?.startOf('day');
   const invalid = validateRecurringDefinition(series) !== null;
   const recorded = new Set(series.recorded_dates ?? []);
@@ -72,10 +76,13 @@ export function getRecurringSchedule(series: RecurringTransactionSeries, referen
   };
 }
 
-export function isRecurringInCurrentWindow(series: RecurringTransactionSeries): boolean {
+export function isRecurringInCurrentWindow(
+  series: RecurringTransactionSeries,
+  reference = financialDateTime(new Date())
+): boolean {
   const start = toDateTime(series.start_date);
   const end = toDateTime(series.end_date);
-  const day = today();
+  const day = financialDateTime(reference).startOf('day');
   return (
     series.is_active &&
     !validateRecurringDefinition(series) &&

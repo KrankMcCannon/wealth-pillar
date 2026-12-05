@@ -1,17 +1,23 @@
 /**
  * Transactions Page - Server Component
  *
- * Keyset list window (30 rows); load-more via server action.
+ * Only the route-selected ledger is loaded; recorded rows use keyset pagination.
  */
 
 import { memberTransfersEnabled } from '@/server/use-cases/transactions/member-transfers';
 import { resolvePageContext } from '@/lib/auth/page-auth';
 import { getTransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
 import { isAdmin } from '@/lib/utils/permissions';
+import { Suspense } from 'react';
+import { getRecurringLedgerData } from '@/server/use-cases/pages/recurring-ledger-page.use-case';
 import {
-  getSeriesByGroupUseCase,
-  getSeriesByUserUseCase,
-} from '@/server/use-cases/recurring/recurring.use-cases';
+  selectTransactionsPane,
+  resolveTransactionsTab,
+} from '@/features/transactions/utils/transactions-tab';
+import { TransactionsWorkspace } from '@/features/transactions/components/transactions-workspace';
+import { RecurringLedgerFallback } from '@/features/transactions/components/recurring-ledger';
+import { PageLoader } from '@/components/shared/page-loader';
+import { RecurringContent } from './recurring-content';
 import {
   parseTransactionsListType,
   type TransactionsListQuery,
@@ -71,28 +77,46 @@ async function TransactionsPageData({
     ...(resolvedSearchParams.reserve === '1' ? { reserve: true } : {}),
   };
 
-  const pageDataPromise = getTransactionsListData(groupId, query, currentUser).catch((err) => {
-    const message = err instanceof Error ? err.message : 'Errore nel caricamento delle transazioni';
-    throw new Error(message, { cause: err });
+  const tab = resolveTransactionsTab(resolvedSearchParams.tab);
+  const admin = isAdmin(currentUser);
+  const { user: requestedUser, ...ledgerQuery } = query;
+  const selectedUserId = admin
+    ? groupUsers.find((user) => user.id === requestedUser)?.id
+    : currentUser.id;
+
+  const picker = {
+    currentUser: { role: currentUser.role },
+    groupUsers: groupUsers.map(({ id, name }) => ({ id, name })),
+  };
+  const panel = selectTransactionsPane(tab, {
+    Transactions: () => (
+      <Suspense key="recorded" fallback={<PageLoader variant="transactions" />}>
+        <TransactionsContent
+          {...picker}
+          showMemberTransfers={memberTransfersEnabled()}
+          pageDataPromise={getTransactionsListData(
+            groupId,
+            { ...ledgerQuery, ...(admin && selectedUserId ? { user: selectedUserId } : {}) },
+            currentUser
+          )}
+        />
+      </Suspense>
+    ),
+    Recurrent: () => (
+      <Suspense key="recurring" fallback={<RecurringLedgerFallback />}>
+        <RecurringContent
+          {...picker}
+          selectedUserId={selectedUserId}
+          data={getRecurringLedgerData(
+            groupId,
+            admin ? (selectedUserId ? { selectedUserId } : {}) : { memberId: currentUser.id }
+          )}
+        />
+      </Suspense>
+    ),
   });
 
-  const recurringSeriesPromise = (
-    isAdmin(currentUser) ? getSeriesByGroupUseCase(groupId) : getSeriesByUserUseCase(currentUser.id)
-  ).catch((err) => {
-    const message =
-      err instanceof Error ? err.message : 'Errore nel caricamento delle serie ricorrenti';
-    throw new Error(message, { cause: err });
-  });
-
-  return (
-    <TransactionsContent
-      showMemberTransfers={memberTransfersEnabled()}
-      currentUser={currentUser}
-      groupUsers={groupUsers}
-      pageDataPromise={pageDataPromise}
-      recurringSeriesPromise={recurringSeriesPromise}
-    />
-  );
+  return <TransactionsWorkspace tab={tab}>{panel}</TransactionsWorkspace>;
 }
 
 export default function TransactionsPage({

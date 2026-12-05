@@ -2,6 +2,11 @@
 // One contract for selecting the core browser flows and checking the report.
 export const smokeCases = [
   [
+    'transactions.spec.ts',
+    'switches ledger panels over the network and preserves each view history on tablet',
+  ],
+  ['transactions.spec.ts', 'keeps recurring URL filters and supports pause, undo and reload'],
+  [
     'member-transfers.spec.ts',
     'records an opted-in member transfer without publishing the private destination',
   ],

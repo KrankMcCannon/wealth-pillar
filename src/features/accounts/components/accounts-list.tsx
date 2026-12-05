@@ -83,14 +83,14 @@ export const AccountsList = ({
   ] as const;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 md:[&>section:only-child]:col-span-2">
       {groups.map((group) => {
         if (!group.accounts.length) return null;
         const headingId = `accounts-${group.heading}`;
         return (
           <section
             key={group.heading}
-            className="flex flex-col gap-1.5"
+            className="flex min-w-0 flex-col gap-1.5"
             aria-labelledby={headingId}
           >
             <h2 id={headingId} className={stitchTransactions.dayHeaderTitle}>

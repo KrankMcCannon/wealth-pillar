@@ -7,7 +7,7 @@ import { clearAdvancedFilters, clearAllFilters } from '../components/filters/fil
 import type { TransactionFiltersState } from '@/server/use-cases/transactions/transaction.logic';
 import type { Transaction, Budget, Account } from '@/lib/types';
 import { parseReturnTo, withReturnTo } from '@/lib/navigation/return-to';
-import { useModalState, useTabState, type ModalType } from '@/lib/navigation/url-state';
+import { useModalState, type ModalType } from '@/lib/navigation/url-state';
 import { useRouter } from '@/i18n/routing';
 import { toast } from '@/hooks/use-toast';
 import { useTranslations } from 'next-intl';
@@ -49,8 +49,6 @@ export interface UseTransactionsContentProps {
 
 export interface UseTransactionsContentReturn {
   router: ReturnType<typeof useRouter>;
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
   selectedUserId: string | undefined;
   handleUserFilterChange: (userId: string) => void;
   filters: TransactionFiltersState;
@@ -122,8 +120,6 @@ export function useTransactionsContent({
   const pruneCommitted = useOptimisticTransactionStore((state) => state.pruneCommitted);
 
   const { openModal } = useModalState();
-  const { activeTab: requestedTab, setActiveTab } = useTabState('Transactions');
-  const activeTab = requestedTab === 'Recurrent' ? 'Recurrent' : 'Transactions';
 
   const urlFilters = useMemo(
     () => appliedQueryToFiltersState(appliedQuery, appliedQuery.q ?? ''),
@@ -207,10 +203,14 @@ export function useTransactionsContent({
       // still based on the preceding server query while its response is pending.
       setSearchState((current) => ({ ...current, draft: nextFilters.searchQuery, skipSync: true }));
       const tab = searchParams.get('tab');
-      const parts = [query];
-      if (budget) parts.push(`budget=${encodeURIComponent(budget)}`);
-      if (tab && tab !== 'Transactions') parts.push(`tab=${encodeURIComponent(tab)}`);
-      const qs = parts.filter(Boolean).join('&');
+      const nextParams = new URLSearchParams(query);
+      if (budget) nextParams.set('budget', budget);
+      if (tab && tab !== 'Transactions') nextParams.set('tab', tab);
+      for (const key of ['recurringStatus', 'recurringSearch', 'recurringAccount']) {
+        const value = searchParams.get(key);
+        if (value !== null) nextParams.set(key, value);
+      }
+      const qs = nextParams.toString();
       startNavigation(() => {
         router.push(transactionsHref(qs, searchParams));
       });
@@ -337,8 +337,6 @@ export function useTransactionsContent({
 
   return {
     router,
-    activeTab,
-    setActiveTab,
     selectedUserId,
     handleUserFilterChange,
     filters,

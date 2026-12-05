@@ -1,3 +1,4 @@
+import type { DateTime } from 'luxon';
 /** Calendar forecasting shared by server and client; no automatic ledger mutation. */
 import type { RecurringTransactionSeries } from '@/lib/types';
 import { toFiniteMoney } from '@/lib/utils';
@@ -29,7 +30,10 @@ export function calculateMonthlyAmount(series: RecurringTransactionSeries): numb
   }
 }
 
-export function calculateRecurringTotals(series: RecurringTransactionSeries[]): {
+export function calculateRecurringTotals(
+  series: RecurringTransactionSeries[],
+  reference?: DateTime
+): {
   totalIncome: number;
   totalExpenses: number;
   netMonthly: number;
@@ -38,7 +42,7 @@ export function calculateRecurringTotals(series: RecurringTransactionSeries[]): 
   let totalExpenses = 0;
 
   for (const s of series) {
-    if (!isRecurringInCurrentWindow(s)) continue;
+    if (!isRecurringInCurrentWindow(s, reference)) continue;
 
     const monthlyAmount = calculateMonthlyAmount(s);
     if (s.type === 'income') {

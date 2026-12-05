@@ -774,9 +774,10 @@
     }
   },
   "TransactionsContent": {
+    "loadingView": "Caricamento della vista…",
     "headerTitle": "Transazioni",
     "tabs": {
-      "transactions": "Transazioni",
+      "transactions": "Registrati",
       "recurrent": "Ricorrenti"
     },
     "tabsAria": "Transazioni e serie ricorrenti",
