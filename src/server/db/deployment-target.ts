@@ -42,6 +42,19 @@ export function approvedProductionFingerprint(ref: string | undefined) {
 }
 
 export function expectedDeploymentFingerprint(env: Readonly<Record<string, string | undefined>>) {
+  if (env.VERCEL === '1') {
+    if (
+      env.NETLIFY === 'true' ||
+      env.VERCEL_ENV !== 'production' ||
+      env.VERCEL_GIT_COMMIT_REF !== 'master' ||
+      env.WP_VERCEL_PRODUCTION_ENABLED !== 'true'
+    ) {
+      throw new Error(
+        'Vercel application database access requires opt-in Git production on master.'
+      );
+    }
+    return approvedProductionFingerprint(env.WP_PRODUCTION_SUPABASE_REF);
+  }
   if (env.CONTEXT !== 'production') {
     throw new Error(
       'Public Netlify previews are disabled; use the isolated GitHub Actions preview'

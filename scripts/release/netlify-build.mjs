@@ -57,12 +57,18 @@ function runBuildStep(command, args, options) {
 }
 
 /** Receipt is included in Next's public files only after the actual runtime DB check. */
-export function buildNetlify({ env = process.env, cwd = process.cwd(), run = runBuildStep } = {}) {
+export function buildNetlify(options = {}) {
+  return buildHostedRelease(resolveNetlifyRelease, options);
+}
+export function buildHostedRelease(
+  resolveRelease,
+  { env = process.env, cwd = process.cwd(), run = runBuildStep } = {}
+) {
   const path = join(cwd, RELEASE_RECEIPT_PATH);
   const temporary = `${path}.${randomUUID()}.tmp`;
   rmSync(path, { force: true });
   try {
-    const receipt = resolveNetlifyRelease(env);
+    const receipt = resolveRelease(env);
     run(process.execPath, ['--import', 'tsx', 'scripts/db/verify-deployment.ts'], { cwd, env });
     if (receipt) {
       mkdirSync(join(cwd, 'public'), { recursive: true });
