@@ -2,29 +2,29 @@ import { withDatabaseOperation } from '@/server/db/telemetry';
 import { cacheLife, cacheTag } from 'next/cache';
 import { financialDateTime, financialDateKey } from '@/lib/utils/financial-date';
 import { CACHE_TAGS } from '@/lib/cache/config';
+import { AccessScope } from '@/lib/permissions/access-scope';
 import {
   getReportsPageContextUseCase,
-  getReportsTransactionsUseCase,
+  getReportWindowInputs,
   resolveYtdBudgetStart,
-  type ReportPeriodSummary,
 } from '../reports/reports.use-cases';
 import {
   buildReportsSectionViewModel,
-  computeUserFlows,
+  buildReportsComparison,
   prepareReportsCalculations,
   type DateWindow,
   type ReportsSectionViewModel,
+  type ReportsComparison,
 } from '../reports/report.logic';
 import {
+  equalizeReportComparison,
   getComparisonReportingWindow,
   getCurrentReportingWindow,
-  unionReportingWindows,
   DEFAULT_REPORTS_PRESET,
   type ReportsTimePreset,
   type ReportsDateRange,
 } from '@/features/reports/utils/reporting-window';
 import type { User } from '@/lib/types';
-import { scopeReportsPageData } from '@/server/permissions/scope-page-data';
 
 export type ReportsScope = 'all' | string;
 
@@ -36,27 +36,32 @@ export interface ReportsPageParams {
 }
 
 export interface ReportsPageData {
-  sections: { all: ReportsSectionViewModel } & Record<string, ReportsSectionViewModel>;
-  periods: ReportPeriodSummary[];
-  defaultScope: ReportsScope;
+  section: ReportsSectionViewModel;
+  comparison: ReportsComparison | null;
+  scope: ReportsScope;
   preset: ReportsTimePreset;
-  comparisonLabelKey: 'vsLastMonth' | 'vsLastWeek' | 'vsLastYear' | 'vsPreviousRange';
-  transactionsTruncated: boolean;
   currentWindow: ReportsDateRange;
+  comparisonCurrentWindow: ReportsDateRange | null;
   comparisonWindow: ReportsDateRange | null;
+}
+
+function dateRange(input: DateWindow): ReportsDateRange {
+  return { start: financialDateKey(input.start), end: financialDateKey(input.end) };
 }
 
 async function getCachedReportsPageData(
   groupId: string,
-  groupUserIds: string[],
-  params: ReportsPageParams = {}
+  calendarDay: string,
+  requestedScope: string | undefined,
+  params: Omit<ReportsPageParams, 'memberUserId'>
 ): Promise<ReportsPageData> {
   'use cache';
   cacheLife('minutes');
-  cacheTag(`group:${groupId}:transactions`);
-  cacheTag(`group:${groupId}:accounts`);
-  cacheTag(`group:${groupId}:budgets`);
-  cacheTag(CACHE_TAGS.BUDGET_PERIODS);
+  cacheTag(
+    `group:${groupId}:transactions`,
+    `group:${groupId}:accounts`,
+    CACHE_TAGS.GROUP_USERS(groupId)
+  );
   cacheTag(`group:${groupId}:categories`, 'group:00000000-0000-0000-0000-000000000000:categories');
 
   const preset = params.preset ?? DEFAULT_REPORTS_PRESET;
@@ -64,106 +69,75 @@ async function getCachedReportsPageData(
     params.customStart && params.customEnd
       ? { start: params.customStart, end: params.customEnd }
       : null;
+  const now = financialDateTime(calendarDay).startOf('day').toJSDate();
 
+  // An individual report only needs that person's YTD period anchor.
+  const relevantIds = requestedScope ? [requestedScope] : undefined;
   const { accounts, periods, categories, users } = await getReportsPageContextUseCase(
     groupId,
-    groupUserIds
+    relevantIds,
+    preset === 'ytd'
   );
   const userIds = users.map((u) => u.id);
-  for (const id of userIds) cacheTag(CACHE_TAGS.USER_BUDGET_PERIODS(id));
-  cacheTag(CACHE_TAGS.GROUP_USERS(groupId));
-
-  let currentWindow: DateWindow = getCurrentReportingWindow(preset, customRange);
-  let comparisonWindow = getComparisonReportingWindow(preset, currentWindow);
-
+  if (requestedScope && !userIds.includes(requestedScope)) throw new Error('NOT_FOUND');
   if (preset === 'ytd') {
-    const now = new Date();
+    cacheTag(CACHE_TAGS.BUDGET_PERIODS);
+    for (const id of userIds) cacheTag(CACHE_TAGS.USER_BUDGET_PERIODS(id));
+  }
+
+  let current = getCurrentReportingWindow(preset, customRange, now);
+  let previous = getComparisonReportingWindow(preset, current, now);
+  if (preset === 'ytd') {
     const anchor = resolveYtdBudgetStart(periods, now);
     if (anchor) {
-      currentWindow = {
-        start: financialDateTime(anchor).startOf('day').toJSDate(),
-        end: currentWindow.end,
-      };
-      comparisonWindow = {
-        start: financialDateTime(currentWindow.start).minus({ years: 1 }).startOf('day').toJSDate(),
-        end: financialDateTime(currentWindow.end).minus({ years: 1 }).endOf('day').toJSDate(),
+      current = { ...current, start: financialDateTime(anchor).startOf('day').toJSDate() };
+      previous = {
+        start: financialDateTime(current.start).minus({ years: 1 }).startOf('day').toJSDate(),
+        end: financialDateTime(current.end).minus({ years: 1 }).endOf('day').toJSDate(),
       };
     }
   }
 
-  const fetchWindow = unionReportingWindows(currentWindow, comparisonWindow);
-  const { transactions, hasMore: transactionsTruncated } = await getReportsTransactionsUseCase(
+  const matched = previous ? equalizeReportComparison(current, previous) : null;
+  const shorten = matched !== null && matched.current.end.getTime() !== current.end.getTime();
+  const [headline = [], prior = [], shortened = []] = await getReportWindowInputs(
     groupId,
-    {
-      startDate: fetchWindow.start,
-      endDate: fetchWindow.end,
-    }
+    [current, matched?.previous, shorten ? matched?.current : undefined],
+    accounts,
+    requestedScope
   );
 
-  const prepared = prepareReportsCalculations(transactions, accounts, [
-    currentWindow,
-    ...(comparisonWindow ? [comparisonWindow] : []),
-  ]);
-
-  const sections: ReportsPageData['sections'] = {
-    all: buildReportsSectionViewModel(
-      transactions,
-      accounts,
-      categories,
-      userIds,
-      currentWindow,
-      comparisonWindow,
-      undefined,
-      undefined,
-      prepared
-    ),
-  };
-
-  const userFlows = computeUserFlows(transactions, accounts, userIds, currentWindow, prepared);
-  for (const uid of userIds) {
-    sections[uid] = buildReportsSectionViewModel(
-      transactions,
-      accounts,
-      categories,
-      userIds,
-      currentWindow,
-      comparisonWindow,
-      uid,
-      userFlows,
-      prepared
-    );
-  }
-
-  const defaultScope: ReportsScope =
-    params.memberUserId && userIds.includes(params.memberUserId) ? params.memberUserId : 'all';
-
-  const comparisonLabelKey =
-    preset === 'monthly' || preset === 'last_month'
-      ? 'vsLastMonth'
-      : preset === 'weekly'
-        ? 'vsLastWeek'
-        : preset === 'yearly' || preset === 'ytd' || preset === 'last_year'
-          ? 'vsLastYear'
-          : 'vsPreviousRange';
-
+  const prepared = prepareReportsCalculations(headline, accounts, [current]);
+  const section = buildReportsSectionViewModel(
+    headline,
+    accounts,
+    categories,
+    userIds,
+    current,
+    null,
+    requestedScope,
+    undefined,
+    prepared
+  );
   return {
-    sections,
-    // Period summaries are loaded by the authenticated details action on demand.
-    periods: [],
-    defaultScope,
-    preset,
-    comparisonLabelKey,
-    transactionsTruncated,
-    currentWindow: {
-      start: financialDateKey(currentWindow.start),
-      end: financialDateKey(currentWindow.end),
-    },
-    comparisonWindow: comparisonWindow
-      ? {
-          start: financialDateKey(comparisonWindow.start),
-          end: financialDateKey(comparisonWindow.end),
-        }
+    section: { ...section, topExpenses: section.topExpenses.slice(0, 12) },
+    comparison: matched
+      ? buildReportsComparison(
+          shorten ? shortened : headline,
+          prior,
+          accounts,
+          categories,
+          matched.current,
+          matched.previous,
+          requestedScope,
+          shorten ? undefined : prepared
+        )
       : null,
+    scope: requestedScope ?? 'all',
+    preset,
+    currentWindow: dateRange(current),
+    comparisonCurrentWindow: matched ? dateRange(matched.current) : null,
+    comparisonWindow: matched ? dateRange(matched.previous) : null,
   };
 }
 
@@ -173,16 +147,19 @@ export async function getReportsPageDataUseCase(
   currentUser: User,
   params: ReportsPageParams = {}
 ): Promise<ReportsPageData> {
-  // The selected member changes presentation only, not the cached financial dataset.
-  const { memberUserId, ...financialParams } = params;
-  const data = await withDatabaseOperation('reports', () =>
-    getCachedReportsPageData(groupId, groupUserIds, financialParams)
-  );
-  return scopeReportsPageData(
-    {
-      ...data,
-      defaultScope: memberUserId && groupUserIds.includes(memberUserId) ? memberUserId : 'all',
-    },
-    currentUser
+  if (!groupId || currentUser.group_id !== groupId) throw new Error('NOT_FOUND');
+  const scope = AccessScope.for(currentUser);
+  const { memberUserId, ...financial } = params;
+  const allowedIds = scope.isAdmin
+    ? [...new Set([currentUser.id, ...groupUserIds])].sort()
+    : [currentUser.id];
+  const requestedScope = scope.isAdmin
+    ? memberUserId && allowedIds.includes(memberUserId)
+      ? memberUserId
+      : undefined
+    : currentUser.id;
+
+  return withDatabaseOperation('reports', () =>
+    getCachedReportsPageData(groupId, financialDateKey(new Date()), requestedScope, financial)
   );
 }

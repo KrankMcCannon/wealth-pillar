@@ -843,9 +843,7 @@ describe('complete period totals independently of report windows', () => {
       customStart: '2024-05-21',
       customEnd: '2024-05-25',
     });
-    expect(first.sections.all.expenses).toBe(10);
-    expect(first.periods).toEqual([]);
-    expect(second.periods).toEqual([]);
+    expect(first.section.expenses).toBe(10);
     const context = await getReportsPeriodContextUseCase(groupId, [userId]);
     const firstDetails = await getReportsPeriodSummariesUseCase(
       groupId,

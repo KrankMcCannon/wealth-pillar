@@ -110,7 +110,11 @@ export async function getProcessedUserPeriodsUseCase(user: User): Promise<Budget
  * Users, accounts, categories, budgets, and periods — no transactions.
  * Resolve reporting windows from this context before fetching txs.
  */
-async function getReportsUsersAndPeriodsUseCase(groupId: string, groupUserIds?: string[]) {
+async function getReportsUsersAndPeriodsUseCase(
+  groupId: string,
+  groupUserIds?: string[],
+  includePeriods = true
+) {
   if (!groupId) throw new Error('Reports: groupId is required');
   const users = await UsersRepository.findByGroupId(groupId);
 
@@ -118,6 +122,8 @@ async function getReportsUsersAndPeriodsUseCase(groupId: string, groupUserIds?: 
     groupUserIds && groupUserIds.length > 0
       ? users.filter((u) => groupUserIds.includes(u.id))
       : users;
+
+  if (!includePeriods) return { users: filteredUsers, periods: [] };
 
   const storedPeriods = await BudgetPeriodsRepository.findByUserIds(filteredUsers.map((u) => u.id));
   const periodsByUser = new Map<string, BudgetPeriod[]>();
@@ -149,9 +155,13 @@ async function getNormalizedReportsAccountsUseCase(groupId: string): Promise<Acc
 }
 
 /** Inputs consumed by the Reports overview. */
-export async function getReportsPageContextUseCase(groupId: string, groupUserIds?: string[]) {
+export async function getReportsPageContextUseCase(
+  groupId: string,
+  groupUserIds?: string[],
+  includePeriods = true
+) {
   const [{ periods, users }, accounts, categories] = await Promise.all([
-    getReportsUsersAndPeriodsUseCase(groupId, groupUserIds),
+    getReportsUsersAndPeriodsUseCase(groupId, groupUserIds, includePeriods),
     getNormalizedReportsAccountsUseCase(groupId),
     CategoriesRepository.findAvailable(groupId),
   ]);
@@ -178,6 +188,38 @@ export async function getReportsTransactionsUseCase(
     end: financialDateKey(window.endDate),
   });
   return { transactions, hasMore: false };
+}
+
+export async function getReportWindowInputs(
+  groupId: string,
+  windows: [DateWindow, (DateWindow | undefined)?, (DateWindow | undefined)?],
+  accounts: Account[],
+  memberId?: string
+): Promise<Transaction[][]> {
+  const toRange = ({ start, end }: DateWindow) => ({
+    start: financialDateKey(start),
+    end: financialDateKey(end),
+  });
+  const [current, previous, matched] = windows;
+  const rows = await ReportContributionsRepository.overviewWindows(
+    groupId,
+    [
+      toRange(current),
+      previous ? toRange(previous) : undefined,
+      matched ? toRange(matched) : undefined,
+    ],
+    memberId === undefined
+      ? undefined
+      : {
+          memberId,
+          exclusiveAccountIds: accounts
+            .filter((a) => a.user_ids.length === 1 && a.user_ids[0] === memberId)
+            .map((a) => a.id),
+        }
+  );
+  const buckets: Transaction[][] = windows.map(() => []);
+  for (const { window, ...row } of rows) buckets[window]!.push(row);
+  return buckets;
 }
 
 /** Budget totals cover entire overlapping periods, independently of report filters and list limits. */

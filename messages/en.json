@@ -418,6 +418,7 @@
     "home": "Back to home"
   },
   "ReportsContent": {
+    "comparisonMatched": "Equal-day comparison: {current} and {previous}",
     "headerTitle": "Reports",
     "incompleteData": "Some transactions fall outside this calculation. Totals may be partial.",
     "insightsTitle": "Accounts and budget periods",
@@ -432,6 +433,16 @@
     "scopeLabel": "Report member"
   },
   "Reports": {
+    "Changes": {
+      "netDelta": "Net change: {delta}",
+      "otherDelta": "Other changes and adjustments: {delta}",
+      "title": "What changed",
+      "expenseComparison": "Spending: {current} versus {previous}",
+      "expenseDelta": "Difference: {delta}",
+      "previous": "Before {amount}",
+      "current": "Now {amount}",
+      "unchanged": "No spending changes by category."
+    },
     "TimeFilter": {
       "ariaLabel": "Report period",
       "monthly": "This month",
@@ -469,7 +480,7 @@
       "viewMovesAria": "View reserve movements in this range, {count}"
     },
     "TopExpenses": {
-      "title": "Where spending went",
+      "title": "Where you spend the most",
       "empty": "No expenses in this period.",
       "percentOfExpenses": "{percent}%",
       "incomeOffset": "Reduces the budget",

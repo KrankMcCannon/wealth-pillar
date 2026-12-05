@@ -5,6 +5,7 @@ function differenceInCalendarDays(end: Date, start: Date) {
     .days;
 }
 import {
+  equalizeReportComparison,
   getCurrentReportingWindow,
   getComparisonReportingWindow,
   isValidReportsRange,
@@ -86,17 +87,35 @@ describe('unionReportingWindows', () => {
 });
 
 describe('resolveReportsPreset', () => {
-  it('defaults to yearly when preset is missing', () => {
+  it('defaults to monthly when preset is missing', () => {
     expect(resolveReportsPreset()).toBe(DEFAULT_REPORTS_PRESET);
-    expect(resolveReportsPreset(undefined)).toBe('yearly');
+    expect(resolveReportsPreset(undefined)).toBe('monthly');
   });
 
-  it('falls back to yearly for invalid preset values', () => {
-    expect(resolveReportsPreset('invalid')).toBe('yearly');
+  it('falls back to monthly for invalid preset values', () => {
+    expect(resolveReportsPreset('invalid')).toBe('monthly');
   });
 
   it('preserves valid preset values', () => {
     expect(resolveReportsPreset('monthly')).toBe('monthly');
     expect(resolveReportsPreset('custom')).toBe('custom');
   });
+});
+
+it('compares only equal Rome days without truncating the full current report', () => {
+  const now = new Date('2024-03-31T12:00:00Z');
+  const current = getCurrentReportingWindow('monthly', null, now);
+  const previous = getComparisonReportingWindow('monthly', current, now)!;
+  const matched = equalizeReportComparison(current, previous);
+  expect(financialDateKey(current.end)).toBe('2024-03-31');
+  expect(financialDateKey(matched.current.end)).toBe('2024-03-29');
+  expect(financialDateKey(matched.previous.end)).toBe('2024-02-29');
+  expect(matched.days).toBe(29);
+});
+
+it('uses the Rome date when it is still the previous day in UTC', () => {
+  const now = new Date('2026-10-31T23:10:00Z');
+  const current = getCurrentReportingWindow('monthly', null, now);
+  expect(financialDateKey(current.start)).toBe('2026-11-01');
+  expect(financialDateKey(current.end)).toBe('2026-11-01');
 });

@@ -47,7 +47,7 @@ export async function seedE2EDatabase(clerkId: string, email: string) {
     await db`insert into categories (id,key,label,icon,color,group_id) values (${randomUUID()},'e2e_food','E2E Food','ShoppingCart','#555555',${groupId})`;
     await db`insert into budgets (id,description,amount,type,categories,user_id,group_id) values (${randomUUID()},'E2E Food Budget',500,'monthly',${db.json(['e2e_food'])},${userId},${groupId})`;
     await db`insert into transactions (id,description,amount,type,category,date,account_id,user_id,group_id)
-      select gen_random_uuid(), 'E2E Seed ' || n, 1, 'expense', 'e2e_food', CURRENT_DATE, ${accountId}, ${userId}, ${groupId} from generate_series(1, 120) n`;
+      select gen_random_uuid(), 'E2E Seed ' || n, 1, 'expense', 'e2e_food', (now() at time zone 'Europe/Rome')::date, ${accountId}, ${userId}, ${groupId} from generate_series(1, 120) n`;
     await db`insert into recurring_transactions (id,description,amount,type,category,account_id,user_ids,start_date,frequency,transaction_ids)
       values (${randomUUID()},'E2E Recurring',10,'expense','e2e_food',${accountId},${[userId]},CURRENT_DATE,'monthly',${[]})`;
     await db`insert into budget_periods (id,user_id,start_date,end_date,is_active,budgets_snapshot)

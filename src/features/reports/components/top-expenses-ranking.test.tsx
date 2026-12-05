@@ -91,9 +91,15 @@ describe('TopExpensesRanking', () => {
     expect(screen.queryByRole('link', { name: /Health/ })).toBeNull();
   });
 
-  it('renders the empty well when there are no items', () => {
-    render(<TopExpensesRanking items={[]} periodExpenses={100} />);
+  it('renders the empty well when there are no expenses', () => {
+    render(<TopExpensesRanking items={[]} periodExpenses={0} />);
     expect(screen.getByText('empty')).toBeTruthy();
+  });
+
+  it('keeps expense adjustments visible even when there are no attributable category rows', () => {
+    render(<TopExpensesRanking items={[]} periodExpenses={100} />);
+    expect(screen.getByTestId('reports-remaining-categories')).toHaveTextContent('€100');
+    expect(screen.queryByText('empty')).not.toBeInTheDocument();
   });
 
   it('sizes bars as percent of period expenses, not of the max row', () => {
@@ -155,7 +161,7 @@ describe('TopExpensesRanking', () => {
 
     const remaining = screen.getByTestId('reports-remaining-categories');
 
-    expect(remaining.textContent).toContain('1 more categories');
+    expect(remaining.textContent).toContain('remainingSpending');
     expect(remaining.textContent).not.toContain('Other');
     expect(remaining.textContent).toContain('€30');
   });

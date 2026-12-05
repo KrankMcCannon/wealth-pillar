@@ -21,6 +21,20 @@ interface DateFilter {
   end: string;
 }
 
+type OverviewWindow = { start: string; end: string };
+type OverviewWindows = readonly [
+  OverviewWindow,
+  (OverviewWindow | undefined)?,
+  (OverviewWindow | undefined)?,
+];
+
+interface OverviewScope {
+  memberId: string;
+  // Exclusive ownership affects source and destination cash attribution.
+  // Shared transfer accounts can still use the recorded transaction actor.
+  exclusiveAccountIds: string[];
+}
+
 export interface ReportCategoryFilter extends DateFilter {
   // Always reapply the exact canonical alias resolution in the use case.
   category: { id: string; key?: string | undefined };
@@ -87,22 +101,80 @@ function keyset(cursor: TransactionCursorAfter): SQL | undefined {
 export class ReportContributionsRepository {
   /** Classification is linear per sign, not after netting positive and negative entries. */
   static overview(input: DateFilter) {
-    return readWithRetry(() =>
-      resolveDb()
-        .select({
-          ...coordinates,
-          date: transactions.date,
-          amount: sql<string>`sum(${transactions.amount})`,
-          transaction_count: sql<number>`count(*)::int`,
-        })
-        .from(transactions)
-        .where(and(...datePredicates(input)))
-        .groupBy(
-          ...Object.values(coordinates),
-          transactions.date,
-          sql`sign(${transactions.amount})`
+    return readWithRetry(() => this.overviewQuery(input, resolveDb()));
+  }
+
+  static overviewQuery(input: DateFilter, db: DbExecutor) {
+    return db
+      .select({
+        ...coordinates,
+        date: transactions.date,
+        amount: sql<string>`sum(${transactions.amount})`,
+        transaction_count: sql<number>`count(*)::int`,
+      })
+      .from(transactions)
+      .where(and(...datePredicates(input)))
+      .groupBy(...Object.values(coordinates), transactions.date, sql`sign(${transactions.amount})`);
+  }
+
+  /** Each requested window is a separate bounded branch of one SQL statement.
+   * Amount sign remains part of the key; no day groups or gap rows cross the wire.
+   */
+  static overviewWindows(groupId: string, windows: OverviewWindows, scope?: OverviewScope) {
+    return readWithRetry(() => this.overviewWindowsQuery(groupId, windows, scope, resolveDb()));
+  }
+
+  static overviewWindowsQuery(
+    groupId: string,
+    windows: OverviewWindows,
+    scope: OverviewScope | undefined,
+    db: DbExecutor
+  ) {
+    const memberTransfers = scope
+      ? or(
+          eq(transactions.user_id, scope.memberId),
+          ...(scope.exclusiveAccountIds.length
+            ? [
+                inArray(transactions.account_id, scope.exclusiveAccountIds),
+                inArray(transactions.to_account_id, scope.exclusiveAccountIds),
+              ]
+            : [])
         )
-    );
+      : undefined;
+    const candidate = scope
+      ? or(
+          and(ne(transactions.type, 'transfer'), eq(transactions.user_id, scope.memberId)),
+          and(eq(transactions.type, 'transfer'), memberTransfers)
+        )
+      : undefined;
+    const actor = scope ? transactions.user_id : sql<string | null>`null::uuid`;
+    const branches = windows
+      .filter((value): value is OverviewWindow => value !== undefined)
+      .map(({ start, end }, i) =>
+        db
+          .select({
+            ...coordinates,
+            user_id: actor,
+            window: sql<number>`${i}::int`,
+            date: sql<string>`${start}::text`,
+            amount: sql<string>`sum(${transactions.amount})`,
+            transaction_count: sql<number>`count(*)::int`,
+          })
+          .from(transactions)
+          .where(and(...datePredicates({ groupId, start, end }), candidate))
+          .groupBy(
+            ...(scope ? [transactions.user_id] : []),
+            transactions.account_id,
+            transactions.to_account_id,
+            transactions.category,
+            transactions.type,
+            sql`sign(${transactions.amount})`
+          )
+      );
+    const [first, second, third] = branches;
+    if (!second) return first!;
+    const joined = first!.unionAll(second);
+    return third ? joined.unionAll(third) : joined;
   }
 
   /** No date bucket is needed to classify within an already bounded single window. */

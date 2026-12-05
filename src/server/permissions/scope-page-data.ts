@@ -4,7 +4,6 @@ import { computeAccountsStatsViewModel } from '@/server/use-cases/accounts/accou
 import type { AccountsPageData } from '@/server/use-cases/pages/accounts-page.use-case';
 import type { BudgetsPageData } from '@/server/use-cases/pages/budgets-page.use-case';
 import type { BudgetDetailPageData } from '@/server/use-cases/pages/budget-detail-page.types';
-import type { ReportsPageData } from '@/server/use-cases/pages/reports-page.use-case';
 import type { TransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
 
 function pickAccountBalances(
@@ -56,31 +55,6 @@ export function scopeBudgetsPageData(data: BudgetsPageData, currentUser: User): 
     budgetPeriods: scope.pickUserRecord(data.budgetPeriods),
     budgetsByUser: scope.pickUserRecord(data.budgetsByUser),
     chartViewModelsByUser: scope.pickUserRecord(data.chartViewModelsByUser),
-  };
-}
-
-/** Restrict reports payload so members cannot access group-wide or other users' sections. */
-export function scopeReportsPageData(data: ReportsPageData, currentUser: User): ReportsPageData {
-  const scope = AccessScope.for(currentUser);
-  if (scope.isAdmin) return data;
-
-  const memberSection = data.sections[scope.viewerId];
-  if (!memberSection) {
-    throw new Error('NOT_FOUND');
-  }
-
-  return {
-    sections: {
-      all: memberSection,
-      [scope.viewerId]: memberSection,
-    },
-    periods: data.periods.filter((period) => period.userId === scope.viewerId),
-    defaultScope: scope.viewerId,
-    preset: data.preset,
-    comparisonLabelKey: data.comparisonLabelKey,
-    transactionsTruncated: data.transactionsTruncated,
-    currentWindow: data.currentWindow,
-    comparisonWindow: data.comparisonWindow,
   };
 }
 

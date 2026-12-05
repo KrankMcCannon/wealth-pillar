@@ -6,13 +6,14 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useRouter, usePathname } from '@/i18n/routing';
 import { HomeDashboardMain } from '@/components/layout';
 import { usePageHeader } from '@/hooks/use-page-header';
-import type { ReportsPageData, ReportsScope } from '@/server/use-cases/pages/reports-page.use-case';
+import type { ReportsPageData } from '@/server/use-cases/pages/reports-page.use-case';
 import type { User } from '@/lib/types';
 import { stitchReports } from '@/styles/home-design-foundation';
 import { SectionDisclosure } from '@/components/shared/section-disclosure';
 import { pathWithoutReturnTo, withReturnTo } from '@/lib/navigation/return-to';
 import UserSelector from '@/components/shared/user-selector';
 import { ReportsTimeFilter } from '@/features/reports/components/reports-time-filter';
+import { ReportSpendingChanges } from '@/features/reports/components/report-spending-changes';
 import { ReportsHero } from '@/features/reports/components/reports-hero';
 import { ReserveSection } from '@/features/reports/components/reserve-section';
 import { TopExpensesRanking } from '@/features/reports/components/top-expenses-ranking';
@@ -52,13 +53,12 @@ export default function ReportsContent({
   const [isPending, startTransition] = useTransition();
 
   const t = useTranslations('ReportsContent');
-  const tHero = useTranslations('Reports.Hero');
   const formatter = useFormatter();
   const formatRange = (range: ReportsDateRange) =>
     formatter.dateTimeRange(
-      new Date(`${range.start}T12:00:00`),
-      new Date(`${range.end}T12:00:00`),
-      { day: 'numeric', month: 'short', year: 'numeric' }
+      new Date(`${range.start}T12:00:00Z`),
+      new Date(`${range.end}T12:00:00Z`),
+      { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Rome' }
     );
 
   const preset = initialPreset;
@@ -76,28 +76,8 @@ export default function ReportsContent({
   }
   const requestedTime = timeSelection.value;
   const searchParams = useSearchParams();
-  const resolveScope = useCallback(
-    (member: string | null): ReportsScope => {
-      if (currentUser.role === 'member') return currentUser.id;
-      return member && groupUsers.some((user) => user.id === member) ? member : 'all';
-    },
-    [currentUser.id, currentUser.role, groupUsers]
-  );
-  const selectedScope = resolveScope(searchParams.get('member'));
+  const selectedScope = data.scope;
   const insightsOpen = searchParams.get('periods') === 'open';
-
-  const syncScopeToUrl = useCallback(
-    (scope: ReportsScope) => {
-      const query = buildReportsSearchQuery({
-        preset,
-        customRange,
-        scope,
-        periodsOpen: insightsOpen,
-      });
-      window.history.replaceState(null, '', `?${query}`);
-    },
-    [preset, customRange, insightsOpen]
-  );
 
   const handleInsightsToggle = useCallback(
     (open: boolean) => {
@@ -149,20 +129,30 @@ export default function ReportsContent({
   );
 
   const handleScopeChange = useCallback(
-    (scope: string) => {
-      syncScopeToUrl(resolveScope(scope));
+    (next: string) => {
+      if (currentUser.role === 'member' || next === selectedScope) return;
+      if (next !== 'all' && !groupUsers.some(({ id }) => id === next)) return;
+      const query = buildReportsSearchQuery({
+        preset,
+        customRange,
+        scope: next,
+        periodsOpen: insightsOpen,
+      });
+      startTransition(() => router.push(`${pathname}?${query}`, { scroll: false }));
     },
-    [syncScopeToUrl, resolveScope]
+    [
+      currentUser.role,
+      selectedScope,
+      groupUsers,
+      preset,
+      customRange,
+      insightsOpen,
+      router,
+      pathname,
+    ]
   );
 
-  const comparisonLabel = tHero(data.comparisonLabelKey);
-
-  const section =
-    selectedScope === 'all'
-      ? data.sections.all
-      : (data.sections[selectedScope] ?? data.sections.all);
-
-  const userSelectorValue = selectedScope === 'all' ? 'all' : selectedScope;
+  const section = data.section;
   const here = pathWithoutReturnTo(
     '/reports',
     buildReportsSearchQuery({
@@ -192,7 +182,7 @@ export default function ReportsContent({
             hideTitle
             currentUser={currentUser}
             users={groupUsers}
-            value={userSelectorValue}
+            value={selectedScope}
             onChange={handleScopeChange}
             showAllOption
           />
@@ -214,43 +204,61 @@ export default function ReportsContent({
           </span>
         ) : data.comparisonWindow ? (
           <span className="mt-1 block">
-            {t('comparisonRange', { range: formatRange(data.comparisonWindow) })}
+            {t('comparisonMatched', {
+              current: formatRange(data.comparisonCurrentWindow ?? data.currentWindow),
+              previous: formatRange(data.comparisonWindow),
+            })}
           </span>
         ) : null}
       </div>
       <HomeDashboardMain id="main-reports" ariaBusy={isPending} className="pt-2">
         <div className={stitchReports.sectionStack}>
-          {data.transactionsTruncated ? (
-            <p className={stitchReports.incompleteNotice} role="status">
-              {t('incompleteData')}
-            </p>
-          ) : null}
-
           <ReportsHero
             netFlow={section.netFlow}
             income={section.income}
             expenses={section.expenses}
-            comparisonPercent={section.comparisonPercent}
-            comparisonLabel={comparisonLabel}
+            omitComparison
           />
 
-          <TopExpensesRanking
-            items={section.topExpenses}
-            periodExpenses={section.expenses}
-            hrefForCategory={(categoryKey, categoryId) =>
-              withReturnTo(
-                buildReportsCategoryTransactionsHref({
-                  preset,
-                  customRange,
-                  scope: selectedScope,
-                  categoryKey,
-                  categoryId,
-                  window: data.currentWindow,
-                }),
-                here
-              )
-            }
-          />
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <TopExpensesRanking
+              items={section.topExpenses}
+              periodExpenses={section.expenses}
+              hrefForCategory={(categoryKey, categoryId) =>
+                withReturnTo(
+                  buildReportsCategoryTransactionsHref({
+                    preset,
+                    customRange,
+                    scope: selectedScope,
+                    categoryKey,
+                    categoryId,
+                    window: data.currentWindow,
+                  }),
+                  here
+                )
+              }
+            />
+
+            {data.comparison && data.comparisonWindow && data.comparisonCurrentWindow ? (
+              <ReportSpendingChanges
+                comparison={data.comparison}
+                href={(driver, side) =>
+                  withReturnTo(
+                    buildReportsCategoryTransactionsHref({
+                      preset,
+                      customRange,
+                      scope: selectedScope,
+                      categoryKey: driver.key,
+                      categoryId: driver.id,
+                      window:
+                        side === 'current' ? data.comparisonCurrentWindow! : data.comparisonWindow!,
+                    }),
+                    here
+                  )
+                }
+              />
+            ) : null}
+          </div>
 
           <ReserveSection
             savings={section.netSavings}

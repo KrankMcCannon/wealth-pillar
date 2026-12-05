@@ -385,9 +385,15 @@ it('keeps report totals and period detail complete above 5,000 entries, excludin
     customStart: '2026-05-01',
     customEnd: '2026-05-31',
   });
-  expect(report.transactionsTruncated).toBe(false);
-  expect(report.sections.all.expenses).toBe(6101);
-  expect(report.sections[adminA]?.expenses).toBe(6001);
+  expect(report.section.expenses).toBe(6101);
+  const personal = await getReportsPageDataUseCase(groupA, [adminA, memberA], viewer, {
+    preset: 'custom',
+    customStart: '2026-05-01',
+    customEnd: '2026-05-31',
+    memberUserId: adminA,
+  });
+  expect(personal.scope).toBe(adminA);
+  expect(personal.section.expenses).toBe(6001);
 });
 
 it('retains quotes outside rolling windows and persists only complete closed-day portfolio values', async () => {
@@ -675,7 +681,7 @@ it('completes the Postgres.js 4 financial flow through real actions, ledger read
     customStart: '2026-05-01',
     customEnd: '2026-05-31',
   });
-  expect(report.sections.all.expenses).toBe(20.25);
+  expect(report.section.expenses).toBe(20.25);
 
   // The user-facing "new period" action closes the previous one atomically.
   const next = await PeriodActions.startPeriodAction(adminA, '2026-06-01');

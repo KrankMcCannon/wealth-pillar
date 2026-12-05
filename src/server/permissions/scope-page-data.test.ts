@@ -5,13 +5,11 @@ import {
   scopeAccountsPageData,
   scopeBudgetDetailPageData,
   scopeBudgetsPageData,
-  scopeReportsPageData,
   scopeTransactionsListData,
 } from './scope-page-data';
 import type { TransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
 import type { AccountsPageData } from '@/server/use-cases/pages/accounts-page.use-case';
 import type { BudgetsPageData } from '@/server/use-cases/pages/budgets-page.use-case';
-import type { ReportsPageData } from '@/server/use-cases/pages/reports-page.use-case';
 import type { BudgetDetailPageData } from '@/server/use-cases/pages/budget-detail-page.types';
 
 const member = {
@@ -134,60 +132,6 @@ describe('scopeBudgetsPageData', () => {
 
     expect(scoped.budgets.map((b) => b.id)).toEqual(['b1']);
     expect(Object.keys(scoped.budgetsByUser)).toEqual(['member-1']);
-  });
-});
-
-describe('scopeReportsPageData', () => {
-  const memberSection = {
-    netFlow: 10,
-    income: 20,
-    expenses: 10,
-    totalSpendable: 100,
-    totalReserve: 0,
-    netSavings: { amount: 10, rate: 0.1 } as never,
-    comparisonPercent: 0,
-    topExpenses: [],
-    accountBreakdown: [],
-    totalWealth: 100,
-  };
-
-  const allSection = {
-    ...memberSection,
-    netFlow: 999,
-    totalWealth: 999,
-  };
-
-  const pageData: ReportsPageData = {
-    sections: {
-      all: allSection,
-      'member-1': memberSection,
-      'member-2': { ...memberSection, netFlow: 50, totalWealth: 50 },
-    },
-    periods: [
-      { userId: 'member-1', startDate: '2024-01-01', endDate: '2024-01-31' } as never,
-      { userId: 'member-2', startDate: '2024-01-01', endDate: '2024-01-31' } as never,
-    ],
-    defaultScope: 'all',
-    preset: 'monthly',
-    comparisonLabelKey: 'vsLastMonth',
-    transactionsTruncated: false,
-    currentWindow: { start: '2024-01-01', end: '2024-01-31' },
-    comparisonWindow: null,
-  };
-
-  it('forces members to their own report section', () => {
-    const scoped = scopeReportsPageData(pageData, member);
-
-    expect(scoped.defaultScope).toBe('member-1');
-    expect(scoped.sections.all.netFlow).toBe(10);
-    expect(scoped.sections['member-2']).toBeUndefined();
-    expect(scoped.periods).toHaveLength(1);
-    expect(scoped.transactionsTruncated).toBe(false);
-  });
-
-  it('copies transactionsTruncated for members', () => {
-    const scoped = scopeReportsPageData({ ...pageData, transactionsTruncated: true }, member);
-    expect(scoped.transactionsTruncated).toBe(true);
   });
 });
 

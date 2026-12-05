@@ -14,7 +14,7 @@ export const REPORTS_PRESET_OPTIONS = [
   'last_month',
 ] as const;
 
-export const DEFAULT_REPORTS_PRESET: ReportsTimePreset = 'yearly';
+export const DEFAULT_REPORTS_PRESET: ReportsTimePreset = 'monthly';
 
 export function resolveReportsPreset(raw?: string): ReportsTimePreset {
   if (raw && (REPORTS_PRESET_OPTIONS as readonly string[]).includes(raw)) {
@@ -128,4 +128,23 @@ export function getComparisonReportingWindow(
     return window(previousEnd.minus({ years: 1 }).plus({ days: 1 }), previousEnd);
   }
   return null;
+}
+
+/** Keep full headline totals; only the comparison is shortened to equally many Rome days. */
+export function equalizeReportComparison(current: DateWindow, previous: DateWindow) {
+  function count({ start, end }: DateWindow) {
+    return (
+      Math.round(
+        financialDateTime(end).startOf('day').diff(financialDateTime(start).startOf('day'), 'days')
+          .days
+      ) + 1
+    );
+  }
+  const days = Math.min(count(current), count(previous));
+  function truncate(original: DateWindow) {
+    if (count(original) === days) return original;
+    const start = financialDateTime(original.start);
+    return window(start, start.plus({ days: days - 1 }));
+  }
+  return { current: truncate(current), previous: truncate(previous), days };
 }

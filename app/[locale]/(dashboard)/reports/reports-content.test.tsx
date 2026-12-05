@@ -72,28 +72,38 @@ vi.mock('@/features/reports/components/report-periods-details', () => ({
 }));
 
 const data = {
-  sections: { all: {}, 'member-9': {}, viewer: {} },
-  defaultScope: 'all',
+  section: { topExpenses: [] },
+  scope: 'all',
   currentWindow: { start: '2026-10-01', end: '2026-10-31' },
   comparisonWindow: null,
+  comparison: null,
 } as unknown as ReportsPageData;
 
 async function mountReports(role: User['role'] = 'admin') {
-  const bundle = Promise.resolve(data);
-  let view!: ReturnType<typeof render>;
-  await act(async () => {
-    view = render(
+  function ui(scope = role === 'member' ? 'viewer' : 'all') {
+    return (
       <Suspense fallback="loading">
         <ReportsContent
           currentUser={{ id: 'viewer', role } as User}
           groupUsers={[{ id: 'member-9' } as User, { id: 'viewer' } as User]}
-          reportsBundlePromise={bundle}
+          reportsBundlePromise={Promise.resolve({ ...data, scope })}
           initialPreset="monthly"
         />
       </Suspense>
     );
+  }
+  let view!: ReturnType<typeof render>;
+  await act(async () => {
+    view = render(ui());
   });
-  return view;
+  return {
+    ...view,
+    async applyScope(scope: string) {
+      await act(async () => {
+        view.rerender(ui(scope));
+      });
+    },
+  };
 }
 
 describe('Reports insights navigation', () => {
@@ -121,13 +131,12 @@ describe('Reports insights navigation', () => {
       expect.stringContaining('periods=open')
     );
     fireEvent.click(screen.getByRole('button', { name: 'Select member' }));
-    expect(window.location.search).toContain('member=member-9');
-    expect(window.location.search).toContain('periods=open');
-    expect(window.location.pathname).toBe('/it/reports');
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
-    expect(push).toHaveBeenCalledWith('/reports?preset=weekly&member=member-9&periods=open', {
+    expect(push).toHaveBeenCalledWith('/reports?preset=monthly&member=member-9&periods=open', {
       scroll: false,
     });
+    expect(screen.getByLabelText('Selected member')).toHaveTextContent('all');
+    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
+    expect(push).toHaveBeenCalledWith('/reports?preset=weekly&periods=open', { scroll: false });
     fireEvent.click(screen.getByText('insightsTitle'));
     await waitFor(() => expect(window.location.search).not.toContain('periods='));
     expect(screen.queryByRole('link', { name: 'Period' })).toBeNull();
@@ -145,18 +154,15 @@ describe('Reports insights navigation', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Period' })).toBeNull());
   });
 
-  it('restores the selected person as well as expansion across native history entries', async () => {
-    await mountReports();
-    fireEvent.click(screen.getByText('insightsTitle'));
-    await waitFor(() => expect(window.location.search).toContain('periods=open'));
-    fireEvent.click(screen.getByRole('button', { name: 'Select member' }));
-    expect(screen.getByLabelText('Selected member')).toHaveTextContent('member-9');
-    act(() => window.history.back());
-    await waitFor(() => expect(window.location.search).not.toContain('member='));
+  it('pairs the selector with the returned server data, not an unapplied URL filter', async () => {
+    const view = await mountReports();
     expect(screen.getByLabelText('Selected member')).toHaveTextContent('all');
-    act(() => window.history.forward());
-    await waitFor(() => expect(window.location.search).toContain('member=member-9'));
+    fireEvent.click(screen.getByRole('button', { name: 'Select member' }));
+    expect(screen.getByLabelText('Selected member')).toHaveTextContent('all');
+    await view.applyScope('member-9');
     expect(screen.getByLabelText('Selected member')).toHaveTextContent('member-9');
+    await view.applyScope('all');
+    expect(screen.getByLabelText('Selected member')).toHaveTextContent('all');
   });
 
   it('ignores unknown people in shared URLs and keeps members scoped to themselves', async () => {
