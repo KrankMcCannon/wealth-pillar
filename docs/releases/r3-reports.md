@@ -2,8 +2,8 @@
 
 R3 cambia i Rapporti, non il contratto contabile, lo storico dei budget o
 la navigazione principale. Il mese in corso è la vista predefinita.
-Settimana, finestre annuali, periodi completati e intervalli personalizzati
-restano disponibili.
+Settimana e Altro restano visibili su mobile; finestre annuali, periodi
+completati e intervalli personalizzati sono nel selettore Altro.
 
 ## Cosa legge l’utente
 
