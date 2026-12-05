@@ -5,12 +5,10 @@ import {
   scopeAccountsPageData,
   scopeBudgetDetailPageData,
   scopeBudgetsPageData,
-  scopeDashboardPageData,
   scopeReportsPageData,
   scopeTransactionsListData,
 } from './scope-page-data';
 import type { TransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
-import type { DashboardPageData } from '@/server/use-cases/pages/dashboard.use-case';
 import type { AccountsPageData } from '@/server/use-cases/pages/accounts-page.use-case';
 import type { BudgetsPageData } from '@/server/use-cases/pages/budgets-page.use-case';
 import type { ReportsPageData } from '@/server/use-cases/pages/reports-page.use-case';
@@ -71,78 +69,9 @@ const txA: Transaction = {
   updated_at: '2024-06-01',
 };
 
-const txB: Transaction = {
-  ...txA,
-  id: 'tx2',
-  description: 'Other',
-  user_id: 'member-2',
-  account_id: 'a2',
-};
-
 describe('AccessScope filterShared', () => {
   it('returns only accounts linked to the user', () => {
     expect(AccessScope.for(member).filterShared([accountA, accountB])).toEqual([accountA]);
-  });
-});
-
-describe('scopeDashboardPageData', () => {
-  const dashboardData: DashboardPageData = {
-    accounts: [accountA, accountB],
-    recentActivityByScope: {
-      all: [txA, txB],
-      byUserId: { 'member-1': [txA], 'member-2': [txB] },
-    },
-    budgetPeriods: { 'member-1': null, 'member-2': null },
-    recurringSeries: [],
-    categories: [],
-    accountBalances: { a1: 100, a2: 500 },
-    budgetsByUser: {
-      'member-1': {
-        user: member,
-        budgets: [],
-        totalBudget: 0,
-        totalSpent: 0,
-        totalRemaining: 0,
-        overallPercentage: 0,
-        activePeriod: null,
-        periodStart: null,
-        periodEnd: null,
-      } as never,
-      'member-2': {
-        user: { ...member, id: 'member-2' },
-        budgets: [],
-        totalBudget: 999,
-        totalSpent: 0,
-        totalRemaining: 999,
-        overallPercentage: 0,
-        activePeriod: null,
-        periodStart: null,
-        periodEnd: null,
-      } as never,
-    },
-    balanceViewModel: {
-      totalBalanceAll: 600,
-      spendableBalanceAll: 600,
-      reserveBalanceAll: 0,
-      totalBalanceByUserId: { 'member-1': 100, 'member-2': 500 },
-      spendableByUserId: { 'member-1': 100, 'member-2': 500 },
-      reserveByUserId: { 'member-1': 0, 'member-2': 0 },
-    },
-  };
-
-  it('scopes member data to their own records', () => {
-    const scoped = scopeDashboardPageData(dashboardData, member);
-
-    expect(scoped.accounts).toEqual([accountA]);
-    expect(scoped.recentActivityByScope.all).toEqual([txA]);
-    expect(scoped.recentActivityByScope.byUserId).toEqual({ 'member-1': [txA] });
-    expect(Object.keys(scoped.budgetsByUser)).toEqual(['member-1']);
-    expect(scoped.balanceViewModel.spendableBalanceAll).toBe(100);
-    expect(scoped.balanceViewModel.spendableByUserId).toEqual({ 'member-1': 100 });
-  });
-
-  it('returns full data for admins', () => {
-    expect(scopeDashboardPageData(dashboardData, admin)).toEqual(dashboardData);
   });
 });
 

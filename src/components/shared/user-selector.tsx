@@ -37,8 +37,8 @@ const displayInitials = (name: string) =>
 
 interface UserSelectorProps {
   className?: string;
-  currentUser: User;
-  users: User[];
+  currentUser: Pick<User, 'role'>;
+  users: Array<Pick<User, 'id' | 'name'>>;
   /** Optional: Controlled value (if provided, useUserFilter is ignored) */
   value?: string;
   /** Optional: Controlled change handler (if provided, useUserFilter is ignored) */

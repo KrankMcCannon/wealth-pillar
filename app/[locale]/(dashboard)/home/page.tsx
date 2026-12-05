@@ -1,34 +1,36 @@
-/**
- * Dashboard Page - Server Component
- *
- * Route `loading.tsx` is the tab-click fallback. Do not wrap this file in Suspense.
- */
-
-import { getTranslations } from 'next-intl/server';
-import { resolvePageContext } from '@/lib/auth/page-auth';
-import { getDashboardPageData } from '@/server/use-cases/pages/dashboard.use-case';
+import { navigation } from 'next/cache';
+import { unstable_rethrow as rethrowNextError } from 'next/navigation';
+import { requireGroupId, requireUserAuth } from '@/lib/auth/page-auth';
+import { getDashboardSections } from '@/server/use-cases/pages/dashboard.use-case';
 import HomeContent from './home-content';
 
-async function HomePageData({ params }: Readonly<{ params: Promise<{ locale: string }> }>) {
-  const [{ currentUser, groupUsers, groupId }, t] = await Promise.all([
-    resolvePageContext(params),
-    getTranslations('HomePage'),
-  ]);
+type Props = Readonly<{ params: Promise<{ locale: string }> }>;
 
-  const dashboardDataPromise = getDashboardPageData(groupId, currentUser).catch((err) => {
-    const message = err instanceof Error ? err.message : t('loadError');
-    throw new Error(message, { cause: err });
+async function available<T>(result: Promise<T>): Promise<T | null> {
+  // The DB operation already records failures. Do not send backend errors to the browser.
+  return result.catch((error: unknown) => {
+    rethrowNextError(error);
+    return null;
   });
+}
+
+export default async function HomePage({ params }: Props) {
+  // Do not start financial reads during a speculative route prefetch.
+  await navigation();
+  const { currentUser } = await requireUserAuth(params);
+  const groupId = await requireGroupId(currentUser);
+  const sections = getDashboardSections(groupId, currentUser);
 
   return (
     <HomeContent
-      currentUser={currentUser}
-      groupUsers={groupUsers}
-      dashboardDataPromise={dashboardDataPromise}
+      viewer={{ id: currentUser.id, role: currentUser.role }}
+      users={available(sections.users.then((rows) => rows.map(({ id, name }) => ({ id, name }))))}
+      balances={available(
+        sections.balances.then(({ accountBalances: _balances, ...summary }) => summary)
+      )}
+      budgets={available(sections.budgets)}
+      upcoming={available(sections.upcoming)}
+      recent={available(sections.recent)}
     />
   );
-}
-
-export default function HomePage({ params }: Readonly<{ params: Promise<{ locale: string }> }>) {
-  return <HomePageData params={params} />;
 }

@@ -28,3 +28,11 @@ export function pathWithoutReturnTo(pathname: string, search: string): string {
   const qs = params.toString();
   return qs ? `${pathname}?${qs}` : pathname;
 }
+
+/** Only return from a Home drill-in to Home itself, preserving its authorized user filter. */
+export function parseHomeReturnTo(searchParams: Pick<URLSearchParams, 'get'>): string | undefined {
+  const href = parseReturnTo(searchParams);
+  if (!href || (href !== '/home' && !href.startsWith('/home?'))) return undefined;
+  const user = new URL(href, 'http://local.test').searchParams.get('user');
+  return user ? `/home?user=${encodeURIComponent(user)}` : '/home';
+}

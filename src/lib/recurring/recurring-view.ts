@@ -1,6 +1,7 @@
+import type { DateTime } from 'luxon';
 import type { RecurringTransactionSeries } from '@/lib/types';
 import { getRecurringSchedule, type RecurringScheduleStatus } from './recurring-schedule';
-import { calculateDaysUntilDue, calculateRecurringTotals } from './recurring-calculations';
+import { calculateRecurringTotals } from './recurring-calculations';
 
 /** Active series due within this many days (including overdue) go in Upcoming. */
 export const UPCOMING_WITHIN_DAYS = 7;
@@ -31,13 +32,14 @@ export interface RecurringViewModel {
 export interface BuildRecurringViewOptions {
   selectedUserId?: string | undefined;
   maxItems?: number | undefined;
+  reference?: DateTime;
 }
 
 export function buildRecurringView(
   series: RecurringTransactionSeries[],
   options?: BuildRecurringViewOptions
 ): RecurringViewModel {
-  const { selectedUserId, maxItems } = options ?? {};
+  const { selectedUserId, maxItems, reference } = options ?? {};
 
   const visibleSeriesCount = selectedUserId
     ? series.filter((item) => item.user_ids.includes(selectedUserId)).length
@@ -48,10 +50,10 @@ export function buildRecurringView(
     : series;
 
   const decorated: DecoratedRecurringSeries[] = userFiltered.map((item) => {
-    const schedule = getRecurringSchedule(item);
+    const schedule = getRecurringSchedule(item, reference);
     return {
       ...item,
-      daysUntilDue: calculateDaysUntilDue(item),
+      daysUntilDue: schedule.daysUntilDue,
       nextExecutionDate: schedule.nextDate,
       scheduleStatus: schedule.status,
     };

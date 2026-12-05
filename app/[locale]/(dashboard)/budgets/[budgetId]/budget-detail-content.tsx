@@ -4,6 +4,8 @@ import { useCurrency } from '@/providers/currency-provider';
 import { use } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout/home-dashboard-layout';
+import { useSearchParams } from 'next/navigation';
+import { parseHomeReturnTo } from '@/lib/navigation/return-to';
 import { usePageHeader } from '@/hooks/use-page-header';
 import { BudgetIncludedCategories } from '@/features/budgets/components/budget-included-categories';
 import { Wallet } from 'lucide-react';
@@ -42,9 +44,12 @@ export default function BudgetDetailContent({ pageDataPromise }: BudgetDetailCon
 
   const status = getBudgetCategoryStatus(progress);
 
+  const homeReturnTo = parseHomeReturnTo(useSearchParams());
+
   function contributionHref(category?: string | null, cursor?: string | null) {
     const params = new URLSearchParams();
     if (category) params.set('category', category);
+    if (homeReturnTo) params.set('from', homeReturnTo);
     if (cursor) params.set('cursor', cursor);
     return `/budgets/${budget.id}${params.size ? '?' + params.toString() : ''}#budget-contributions`;
   }
@@ -58,7 +63,7 @@ export default function BudgetDetailContent({ pageDataPromise }: BudgetDetailCon
 
   usePageHeader({
     title: budget.description,
-    backHref: `/budgets?user=${encodeURIComponent(budget.user_id)}`,
+    backHref: homeReturnTo ?? `/budgets?user=${encodeURIComponent(budget.user_id)}`,
   });
 
   return (

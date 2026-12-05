@@ -5,34 +5,31 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Amount } from '@/components/ui/primitives/amount';
 import { PlainListRow } from '@/components/ui/layout/plain-list-row';
 import { formatDateSmart, toDateTime } from '@/lib/utils/date-utils';
-import { withReturnTo } from '@/lib/navigation/return-to';
-import type { Transaction, Category } from '@/lib/types';
+import type { Transaction } from '@/lib/types';
 import { stitchHome } from '@/styles/home-design-foundation';
 import { cn } from '@/lib/utils';
 
 interface RecentActivitySectionProps {
   transactions: Transaction[];
-  categories: Category[];
+  href: string;
   onEditTransaction: (transaction: Transaction) => void;
 }
 
 export function RecentActivitySection({
   transactions,
+  href,
   onEditTransaction,
 }: RecentActivitySectionProps) {
   const t = useTranslations('HomeContent');
   const locale = useLocale();
 
   return (
-    <section aria-labelledby="home-recent-heading" className={stitchHome.scanSection}>
+    <section aria-labelledby="home-recent-heading" className={stitchHome.briefingPanel}>
       <div className={stitchHome.scanSectionHeader}>
         <h2 id="home-recent-heading" className={stitchHome.scanSectionTitle}>
           {t('recentActivityTitle')}
         </h2>
-        <Link
-          href={withReturnTo('/transactions', '/home')}
-          className={cn(stitchHome.viewAllLink, 'min-w-0')}
-        >
+        <Link href={href} prefetch={false} className={cn(stitchHome.viewAllLink, 'min-w-0')}>
           {t('recentActivityViewAll')}
         </Link>
       </div>

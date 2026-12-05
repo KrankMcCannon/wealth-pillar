@@ -12,7 +12,7 @@ import { getCurrentUser, getGroupUsers } from '@/lib/auth/cached-auth';
 import { withDeadline } from '@/lib/utils/with-deadline';
 import { withTimeout } from '@/lib/utils/with-timeout';
 import { AccessScope } from '@/lib/permissions/access-scope';
-import { getSelectableUsers } from '@/lib/utils/permissions';
+import { isAdmin } from '@/lib/utils/permissions';
 import {
   getAccountsByGroupDeduped,
   getAllCategoriesDeduped,
@@ -110,13 +110,17 @@ async function UserSessionGate({ children }: { children: React.ReactNode }) {
     return children;
   }
 
-  const preferences = await getUserPreferencesUseCase(currentUser.id);
-  const currencySnapshot = await getCurrencySnapshot(preferences.currency ?? 'EUR');
-  const locale = await getLocale();
-  const allGroupUsers = currentUser.group_id
-    ? await withTimeout(getGroupUsers(), 1500, [currentUser])
-    : [currentUser];
-  const groupUsers = getSelectableUsers(currentUser, allGroupUsers);
+  // Session resources are independent. Members do not need a group roster
+  // to render the shell or to select an authorized form owner.
+  const [currencySnapshot, locale, groupUsers] = await Promise.all([
+    getUserPreferencesUseCase(currentUser.id).then(({ currency }) =>
+      getCurrencySnapshot(currency ?? 'EUR')
+    ),
+    getLocale(),
+    currentUser.group_id && isAdmin(currentUser)
+      ? withTimeout(getGroupUsers(), 1500, [currentUser])
+      : Promise.resolve([currentUser]),
+  ]);
 
   const wrapCurrency = (content: React.ReactNode) => (
     <CurrencyProvider key={currentUser.id} snapshot={currencySnapshot} locale={locale}>

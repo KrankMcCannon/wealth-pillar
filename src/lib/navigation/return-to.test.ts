@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReturnTo, pathWithoutReturnTo, withReturnTo } from './return-to';
+import { parseHomeReturnTo, parseReturnTo, pathWithoutReturnTo, withReturnTo } from './return-to';
 
 describe('withReturnTo', () => {
   it('appends a safe internal path as from', () => {
@@ -31,5 +31,15 @@ describe('pathWithoutReturnTo', () => {
     expect(pathWithoutReturnTo('/reports', 'preset=monthly&from=%2Fhome')).toBe(
       '/reports?preset=monthly'
     );
+  });
+});
+
+describe('parseHomeReturnTo', () => {
+  it('only carries the Home perspective, not modal state or other destinations', () => {
+    expect(
+      parseHomeReturnTo(new URLSearchParams({ from: '/home?user=u1&modal=transaction' }))
+    ).toBe('/home?user=u1');
+    expect(parseHomeReturnTo(new URLSearchParams({ from: '/home/another' }))).toBeUndefined();
+    expect(parseHomeReturnTo(new URLSearchParams({ from: '//outside.test/home' }))).toBeUndefined();
   });
 });

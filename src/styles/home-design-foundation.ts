@@ -80,6 +80,7 @@ export const stitchHome = {
   budgetMetricLabel: 'text-muted-foreground',
   progressTrack: 'h-2 rounded-full bg-muted',
   /** Heading + list. No card chrome — one number, one meta line. */
+  briefingPanel: 'flex min-w-0 flex-col gap-2 rounded-xl border border-border/70 bg-card p-4',
   scanSection: 'flex flex-col gap-1.5',
   scanSectionHeader: 'flex items-center justify-between gap-3',
   scanSectionTitle: 'text-base font-semibold tracking-tight text-foreground',

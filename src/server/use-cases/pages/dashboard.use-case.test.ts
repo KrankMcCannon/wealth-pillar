@@ -1,221 +1,181 @@
-import { RecentActivityRepository } from '@/server/repositories/recent-activity.repository';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { Account, Budget, BudgetPeriod, User } from '@/lib/types';
+import type { Account, Budget, BudgetPeriod, RecurringTransactionSeries, User } from '@/lib/types';
+import { getDashboardSections } from './dashboard.use-case';
 import { getBudgetsPageData } from './budgets-page.use-case';
-
-vi.mock('@/server/repositories/recent-activity.repository', () => ({
-  RecentActivityRepository: { byGroupScopes: vi.fn() },
-}));
-
-vi.mock('next/cache', () => ({
-  cacheLife: vi.fn(),
-  cacheTag: vi.fn(),
-}));
-
-vi.mock('../budget-periods/get-active-budget-periods-for-users.use-case', () => ({
-  getActiveBudgetPeriodsForUsersUseCase: vi.fn(),
-}));
-
-vi.mock('../recurring/recurring.use-cases', () => ({
-  getSeriesByGroupUseCase: vi.fn(),
-}));
-
-vi.mock('../transactions/get-transactions.use-case', () => ({
-  getTransactionsByGroupUseCase: vi.fn(),
-  getFinancialLedgerUseCase: vi.fn(),
-}));
-
-vi.mock('../budgets/get-budgets.use-case', () => ({
-  getBudgetsByGroupUseCase: vi.fn(),
-}));
-
-vi.mock('@/server/request-cache/services', () => ({
-  getAccountsByGroupDeduped: vi.fn(),
-  getAllCategoriesDeduped: vi.fn(),
-  getGroupUsersByGroupIdDeduped: vi.fn(),
-}));
-
 import { getActiveBudgetPeriodsForUsersUseCase } from '../budget-periods/get-active-budget-periods-for-users.use-case';
 import { getSeriesByGroupUseCase } from '../recurring/recurring.use-cases';
-import {
-  getTransactionsByGroupUseCase,
-  getFinancialLedgerUseCase,
-} from '../transactions/get-transactions.use-case';
+import { getFinancialLedgerUseCase } from '../transactions/get-transactions.use-case';
 import { getBudgetsByGroupUseCase } from '../budgets/get-budgets.use-case';
 import {
   getAccountsByGroupDeduped,
   getAllCategoriesDeduped,
   getGroupUsersByGroupIdDeduped,
 } from '@/server/request-cache/services';
-import { getDashboardPageData } from './dashboard.use-case';
-import { cacheTag } from 'next/cache';
+import { RecentActivityRepository } from '@/server/repositories/recent-activity.repository';
 
-const groupUsers = [
-  {
-    id: 'u1',
-    name: 'Alex',
-    email: 'alex@example.com',
-    role: 'admin',
-    group_id: 'g1',
-    created_at: '2024-01-01',
-    updated_at: '2024-01-01',
-  },
-] as never;
+vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+vi.mock('../budget-periods/get-active-budget-periods-for-users.use-case', () => ({
+  getActiveBudgetPeriodsForUsersUseCase: vi.fn(),
+}));
+vi.mock('../recurring/recurring.use-cases', () => ({ getSeriesByGroupUseCase: vi.fn() }));
+vi.mock('../transactions/get-transactions.use-case', () => ({
+  getFinancialLedgerUseCase: vi.fn(),
+}));
+vi.mock('../budgets/get-budgets.use-case', () => ({ getBudgetsByGroupUseCase: vi.fn() }));
+vi.mock('@/server/repositories/recent-activity.repository', () => ({
+  RecentActivityRepository: { byGroupScopes: vi.fn() },
+}));
+vi.mock('@/server/request-cache/services', () => ({
+  getAccountsByGroupDeduped: vi.fn(),
+  getAllCategoriesDeduped: vi.fn(),
+  getGroupUsersByGroupIdDeduped: vi.fn(),
+}));
 
-const accounts: Account[] = [
-  {
-    id: 'a1',
-    name: 'Main',
-    balance: 500,
-    type: 'payroll',
-    user_ids: ['u1'],
-    group_id: 'g1',
-    created_at: '2024-01-01',
-    updated_at: '2024-01-01',
-  },
-];
+const member = { id: 'u1', name: 'Alex', role: 'member', group_id: 'g1' } as User;
+const admin = { ...member, role: 'admin' } as User;
+const peer = { ...member, id: 'u2', name: 'Sam' };
+const account = {
+  id: 'a1',
+  balance: 500,
+  type: 'payroll',
+  user_ids: ['u1'],
+  group_id: 'g1',
+} as Account;
+const reserve = { ...account, id: 'a2', balance: 200, type: 'savings' } as Account;
+const privatePeer = { ...account, id: 'a3', balance: 900, user_ids: ['u2'] };
+const shared = { ...account, id: 'a4', balance: 50, user_ids: ['u1', 'u2'] };
+const active = {
+  id: 'p1',
+  user_id: 'u1',
+  group_id: 'g1',
+  start_date: '2023-01-01',
+  end_date: null,
+  is_active: true,
+  created_at: '',
+  updated_at: '',
+} as BudgetPeriod;
+const food = {
+  id: 'b1',
+  description: 'Food',
+  amount: 3000,
+  type: 'monthly',
+  categories: ['food'],
+  user_id: 'u1',
+  group_id: 'g1',
+  created_at: '',
+  updated_at: '',
+} as Budget;
 
-describe('getDashboardPageData', () => {
+function settle(slices: ReturnType<typeof getDashboardSections>) {
+  return Promise.allSettled(Object.values(slices));
+}
+
+describe('Home reads', () => {
   beforeEach(() => {
-    vi.mocked(getFinancialLedgerUseCase).mockReset().mockResolvedValue([]);
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    vi.mocked(getAccountsByGroupDeduped).mockResolvedValue([account, reserve, privatePeer, shared]);
+    vi.mocked(getGroupUsersByGroupIdDeduped).mockResolvedValue(
+      [admin, peer].map((user) => ({
+        ...user,
+        name: user.name ?? '',
+        email: '',
+        created_at: null,
+        updated_at: null,
+      }))
+    );
+    vi.mocked(getActiveBudgetPeriodsForUsersUseCase).mockResolvedValue({ u1: active, u2: null });
+    vi.mocked(getBudgetsByGroupUseCase).mockResolvedValue([food]);
+    vi.mocked(getFinancialLedgerUseCase).mockResolvedValue([]);
+    vi.mocked(getSeriesByGroupUseCase).mockResolvedValue([]);
+    vi.mocked(getAllCategoriesDeduped).mockResolvedValue([]);
     vi.mocked(RecentActivityRepository.byGroupScopes).mockResolvedValue({
       all: [],
       byUserId: { u1: [] },
     });
-    vi.mocked(getGroupUsersByGroupIdDeduped).mockResolvedValue(groupUsers);
-    vi.mocked(getAccountsByGroupDeduped).mockResolvedValue(accounts);
-    vi.mocked(getTransactionsByGroupUseCase).mockResolvedValue({
-      data: [],
-      total: 0,
-      hasMore: false,
+  });
+
+  it('does not make the balance wait for an unfinished or failed budget ledger', async () => {
+    const ledger = Promise.withResolvers<never[]>();
+    vi.mocked(getFinancialLedgerUseCase).mockReturnValue(ledger.promise);
+    const sections = getDashboardSections('g1', member);
+    const all = settle(sections);
+    expect(await sections.balances).toMatchObject({
+      spendableBalanceAll: 550,
+      reserveBalanceAll: 200,
+      accountBalances: { a1: 500, a2: 200, a4: 50 },
     });
-    vi.mocked(getBudgetsByGroupUseCase).mockResolvedValue([]);
-    vi.mocked(getSeriesByGroupUseCase).mockResolvedValue([]);
-    vi.mocked(getAllCategoriesDeduped).mockResolvedValue([]);
-    vi.mocked(getActiveBudgetPeriodsForUsersUseCase).mockResolvedValue({ u1: null });
+    expect((await sections.balances).accountBalances).not.toHaveProperty('a3');
+    expect(getGroupUsersByGroupIdDeduped).not.toHaveBeenCalled();
+    expect(getAllCategoriesDeduped).not.toHaveBeenCalled();
+    ledger.reject(new Error('ledger unavailable'));
+    await expect(sections.budgets).rejects.toThrow('ledger unavailable');
+    await expect(sections.recent).resolves.toBeDefined();
+    await all;
   });
 
-  it.each([
-    getGroupUsersByGroupIdDeduped,
-    getAccountsByGroupDeduped,
-    RecentActivityRepository.byGroupScopes,
-    getFinancialLedgerUseCase,
-    getBudgetsByGroupUseCase,
-    getSeriesByGroupUseCase,
-    getAllCategoriesDeduped,
-    getActiveBudgetPeriodsForUsersUseCase,
-  ])('propagates a failed dependency and recovers on the next request', async (dependency) => {
-    vi.mocked(dependency).mockRejectedValueOnce(new Error('Database unavailable'));
-    await expect(getDashboardPageData('g1', groupUsers[0])).rejects.toThrow('Database unavailable');
-    const recovered = await getDashboardPageData('g1', groupUsers[0]);
-    expect(recovered.accounts).toEqual(accounts);
-  });
-
-  it('returns dashboard data without investments field', async () => {
-    const result = await getDashboardPageData('g1', groupUsers[0]);
-
-    expect(cacheTag).toHaveBeenCalledWith('recurring_series');
-    expect(cacheTag).toHaveBeenCalledWith('group:g1:recurring');
-    expect(result.accounts).toEqual(accounts);
-    expect(result.recurringSeries).toEqual([]);
-    expect(result.categories).toEqual([]);
-    expect(result.balanceViewModel.spendableBalanceAll).toBeGreaterThanOrEqual(0);
-    expect(result).not.toHaveProperty('investments');
-    expect(result).not.toHaveProperty('transactions');
-    expect(result.recentActivityByScope).toEqual({ all: [], byUserId: { u1: [] } });
-  });
-
-  it('uses bounded per-scope activity without loading a display ledger', async () => {
-    const txs = Array.from({ length: 4 }, (_, i) => ({
-      id: `tx${i}`,
-      user_id: 'u1',
-      group_id: 'g1',
-      amount: 10,
-      category: 'food',
-      date: `2024-06-0${i + 1}`,
-      type: 'expense' as const,
-      account_id: 'a1',
-      description: '',
-      created_at: '2024-06-01',
-      updated_at: '2024-06-01',
-    }));
-    vi.mocked(RecentActivityRepository.byGroupScopes).mockResolvedValue({
-      all: txs.slice(0, 3),
-      byUserId: { u1: txs.slice(0, 3) },
-    });
-
-    const result = await getDashboardPageData('g1', groupUsers[0]);
-
-    expect(result.recentActivityByScope.all).toHaveLength(3);
-    expect(result.recentActivityByScope.byUserId.u1).toHaveLength(3);
-    expect(result.recentActivityByScope.all[0]?.id).toBe('tx0');
+  it('scopes budgets, upcoming and recent to a member with no group activity query', async () => {
+    const series = { id: 'peer', user_ids: ['u2'] } as RecurringTransactionSeries;
+    vi.mocked(getSeriesByGroupUseCase).mockResolvedValue([series]);
+    const sections = getDashboardSections('g1', member);
+    await settle(sections);
+    expect(Object.keys((await sections.budgets).byUserId)).toEqual(['u1']);
+    expect(await sections.upcoming).toEqual({ all: [], byUserId: { u1: [] } });
+    expect(getActiveBudgetPeriodsForUsersUseCase).toHaveBeenCalledWith(['u1']);
     expect(RecentActivityRepository.byGroupScopes).toHaveBeenCalledExactlyOnceWith(
       'g1',
       ['u1'],
-      accounts
+      [account, reserve, privatePeer, shared],
+      { includeGroup: false, today: expect.any(String) }
     );
-    expect(getTransactionsByGroupUseCase).not.toHaveBeenCalled();
   });
 
-  it('uses all 2,500 period transactions, including dates older than the activity window', async () => {
-    const period = {
-      id: 'p1',
-      user_id: 'u1',
-      group_id: 'g1',
-      start_date: '2023-01-01',
-      end_date: null,
-      is_active: true,
-      created_at: '',
-      updated_at: '',
-    } as BudgetPeriod;
-    vi.mocked(getActiveBudgetPeriodsForUsersUseCase).mockResolvedValue({ u1: period });
-    vi.mocked(getBudgetsByGroupUseCase).mockResolvedValue([
-      {
-        id: 'b1',
-        description: 'Food',
-        amount: 3000,
-        type: 'monthly',
-        categories: ['food'],
-        user_id: 'u1',
-        group_id: 'g1',
-        created_at: '',
-        updated_at: '',
-      } as Budget,
-    ]);
-    const txs = Array.from({ length: 2500 }, (_, i) => ({
-      id: `tx-${i}`,
+  it('counts shared accounts once in the group and correctly in each perspective', async () => {
+    const sections = getDashboardSections('g1', admin);
+    await settle(sections);
+    expect(await sections.balances).toMatchObject({
+      spendableBalanceAll: 1450,
+      spendableByUserId: { u1: 550, u2: 950 },
+    });
+    expect(RecentActivityRepository.byGroupScopes).toHaveBeenCalledWith(
+      'g1',
+      ['u1', 'u2'],
+      expect.any(Array),
+      { includeGroup: true, today: expect.any(String) }
+    );
+  });
+
+  it('does not scan the ledger for inactive budget periods', async () => {
+    vi.mocked(getActiveBudgetPeriodsForUsersUseCase).mockResolvedValue({ u1: null });
+    const sections = getDashboardSections('g1', member);
+    await settle(sections);
+    expect(await sections.budgets).toEqual({ all: [], byUserId: { u1: [] } });
+    expect(getFinancialLedgerUseCase).not.toHaveBeenCalled();
+  });
+
+  it('reconciles with Budget on the complete active ledger, independent of recent activity', async () => {
+    const ledger = Array.from({ length: 2500 }, () => ({
       transaction_count: 1,
-      description: 'Food',
       amount: 1,
       type: 'expense' as const,
       category: 'food',
       date: '2023-06-10',
       user_id: 'u1',
       account_id: 'a1',
-      group_id: 'g1',
-      created_at: '',
-      updated_at: '',
     }));
-    vi.mocked(getFinancialLedgerUseCase).mockResolvedValue(txs);
-    const dashboard = await getDashboardPageData('g1', (groupUsers as User[])[0]!);
-    const budgets = await getBudgetsPageData('g1', (groupUsers as User[])[0]!);
-    expect(dashboard.budgetsByUser.u1).toEqual(budgets.budgetsByUser.u1);
-    expect(dashboard.budgetsByUser.u1?.totalSpent).toBe(2500);
-    expect(getFinancialLedgerUseCase).toHaveBeenCalledWith(
-      'g1',
-      expect.any(Date),
-      expect.any(Date)
-    );
-    const fullReads = vi.mocked(getFinancialLedgerUseCase).mock.calls;
-    expect(fullReads).toHaveLength(2);
-    expect(fullReads[0]![1].getUTCFullYear()).toBeLessThanOrEqual(2023);
+    vi.mocked(getFinancialLedgerUseCase).mockResolvedValue(ledger);
+    const sections = getDashboardSections('g1', admin);
+    await settle(sections);
+    const budgets = await getBudgetsPageData('g1', admin);
+    expect(budgets.budgetsByUser.u1?.totalSpent).toBe(2500);
+    expect((await sections.budgets).all[0]).toMatchObject({
+      id: 'b1',
+      remaining: budgets.budgetsByUser.u1?.totalRemaining,
+      percentage: (2500 / 3000) * 100,
+    });
   });
 
-  it('propagates an interrupted complete ledger scan instead of caching partial totals', async () => {
-    vi.mocked(getFinancialLedgerUseCase).mockRejectedValue(new Error('Ledger unavailable'));
-    await expect(getDashboardPageData('g1', (groupUsers as User[])[0]!)).rejects.toThrow(
-      'Ledger unavailable'
-    );
+  it('rejects a foreign group before starting any read', () => {
+    expect(() => getDashboardSections('other', member)).toThrow('NOT_FOUND');
+    expect(getAccountsByGroupDeduped).not.toHaveBeenCalled();
   });
 });

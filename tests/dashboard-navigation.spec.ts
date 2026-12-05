@@ -34,6 +34,40 @@ test.describe('Dashboard navigation', () => {
     await expect(page).toHaveURL(new RegExp(`/accounts\\?user=${fixture.userId}`));
   });
 
+  test('keeps the Home perspective when opening budget detail and works on phone and tablet', async ({
+    page,
+  }) => {
+    const { userId } = readFixture();
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/it/home?user=${userId}`);
+    const main = page.locator('#main-dashboard');
+    const balance = main.getByRole('region', { name: 'Disponibile da spendere' });
+    await expect(balance.getByText(/\d.*€/).first()).toBeVisible();
+    const budget = main.getByRole('link', { name: /E2E Food Budget/ });
+    await expect(budget).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Prossime scadenze' })).toBeVisible();
+    const recent = main.getByRole('region', { name: 'Movimenti registrati' });
+    await expect(recent.getByRole('button', { name: /E2E Seed/ }).first()).toBeVisible();
+    await expect(main.getByText('Dati temporaneamente non disponibili.')).toHaveCount(0);
+    for (const width of [360, 820]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(width);
+    }
+    await page.setViewportSize({ width: 360, height: 800 });
+    await main.getByRole('button', { name: 'Aggiungi movimento' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await budget.click();
+    await expect(page.locator('#main-budget-detail')).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('from')).toBe(`/home?user=${userId}`);
+    await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
+    await expect(page).toHaveURL(new RegExp(`/home\\?user=${userId}$`));
+    await expect(balance).toBeVisible();
+  });
+
   test('keeps bottom navigation mounted while switching tabs', async ({ page }) => {
     await page.goto('/it/home');
     // The header becomes ready only after the client page sets it. Before that,

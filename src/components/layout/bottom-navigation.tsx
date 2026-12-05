@@ -27,6 +27,7 @@ export function BottomNavigation() {
       {NAV_ITEMS.map((item) => {
         const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
         const label = t(item.labelKey);
+
         return (
           <Link
             key={item.href}

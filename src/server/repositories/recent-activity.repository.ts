@@ -8,7 +8,12 @@ import type { Account, Transaction } from '@/lib/types';
 import { readWithRetry } from '@/server/db/read-with-retry';
 
 export class RecentActivityRepository {
-  static async byGroupScopes(groupId: string, userIds: string[], accounts: Account[]) {
+  static async byGroupScopes(
+    groupId: string,
+    userIds: string[],
+    accounts: Account[],
+    { includeGroup = true, today = financialDateKey(new Date()) } = {}
+  ) {
     const accountScope = accounts.map((account) => ({
       id: account.id,
       user_ids: account.user_ids,
@@ -19,7 +24,7 @@ export class RecentActivityRepository {
       with account_scope as (
         select * from jsonb_to_recordset(${JSON.stringify(accountScope)}::jsonb) as a(id uuid,user_ids uuid[],spendable boolean)
       ), scopes as (
-        select null::uuid as user_id union all
+        select null::uuid as user_id where ${includeGroup} union all
         select value::uuid from jsonb_array_elements_text(${JSON.stringify([...new Set(userIds)])}::jsonb)
       )
       select coalesce(scopes.user_id::text,'all') as scope,
@@ -29,6 +34,7 @@ export class RecentActivityRepository {
         left join account_scope source on source.id=t.account_id
         left join account_scope destination on destination.id=t.to_account_id
         where t.group_id=${groupId}::uuid and t.date>=${financialDateKey(dashboardTransactionStartDate())}::date
+          and t.date<=${today}::date
           and (scopes.user_id is null or ${transactionVisibilityPredicate(sql`scopes.user_id`)})
         order by t.date desc,t.created_at desc nulls last,t.id desc limit ${RECENT_ACTIVITY_LIMIT}
       ) recent on true group by scopes.user_id
