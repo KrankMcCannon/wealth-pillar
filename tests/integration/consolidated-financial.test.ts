@@ -1,3 +1,9 @@
+import {
+  listMemberTransferOptions,
+  postMemberTransfer,
+  setMemberTransferDestination,
+} from '@/server/use-cases/transactions/member-transfers';
+import { sendToMemberAction } from '@/features/transactions/actions/member-transfer-actions';
 import { getGroupUsersUseCase } from '@/server/use-cases/groups/groups.use-cases';
 import {
   createInvestmentAction,
@@ -800,4 +806,187 @@ it('prepares FX outside the command lock, rejects a competing stale edit and rep
     await early;
     vi.unstubAllGlobals();
   }
+});
+
+async function memberPair() {
+  vi.stubEnv('WP_MEMBER_TRANSFERS', 'true');
+  // The suite truncates all groups between cases; restore the migration-owned category.
+  await client`insert into groups(id,name,user_ids)
+    values('00000000-0000-0000-0000-000000000000','System',ARRAY[]::uuid[]) on conflict do nothing`;
+  await client`insert into categories(key,label,icon,color,group_id)
+    values('wp_member_transfer','Transfer','Circle','#555555','00000000-0000-0000-0000-000000000000') on conflict do nothing`;
+
+  const a = { ...actor, id: randomUUID(), role: 'member' } as User;
+  const b = { ...actor, id: randomUUID(), role: 'member' } as User;
+  const stranger = { ...actor, id: randomUUID(), role: 'member' } as User;
+  const source = randomUUID();
+  const target = randomUUID();
+  await client`insert into users(id,group_id,role,name,email,clerk_id) values
+    (${a.id},${group},'member','Alice','alice@example.test',${a.id}),
+    (${b.id},${group},'member','Bob','bob@example.test',${b.id}),
+    (${stranger.id},${group},'member','Stranger','stranger@example.test',${stranger.id})`;
+  await client`insert into accounts(id,name,type,group_id,user_ids,balance,liquidity) values
+    (${source},'Alice private','payroll',${group},ARRAY[${a.id}]::uuid[],100,'spendable'),
+    (${target},'Bob private','payroll',${group},ARRAY[${b.id}]::uuid[],50,'spendable')`;
+  const consent = (person: User, id: string | null) =>
+    executeFinancialOperation({
+      actor: person,
+      kind: 'testMemberConsent',
+      payload: [id],
+      execute: async () => {
+        await setMemberTransferDestination(person, id);
+        return true;
+      },
+    });
+  const send = (
+    person: User,
+    sourceAccountId: string,
+    recipientId: string,
+    amount: string,
+    operationId = randomUUID()
+  ) => {
+    const intent = { sourceAccountId, recipientId, amount };
+    return executeFinancialOperation({
+      actor: person,
+      kind: 'testMemberSend',
+      payload: [intent],
+      operationId,
+      execute: () => postMemberTransfer(person, intent),
+    });
+  };
+  const balances = async () => {
+    const [row] = await client`select
+      (select balance from accounts where id=${source})::text as source,
+      (select balance from accounts where id=${target})::text as target`;
+    return row;
+  };
+  return { a, b, stranger, source, target, consent, send, balances };
+}
+
+it('posts both directions under concurrency, replays once and exposes only the owned leg', async () => {
+  const { a, b, stranger, source, target, consent, send, balances } = await memberPair();
+  await expect(consent(b, source)).rejects.toThrow('MEMBER_TRANSFER_UNAVAILABLE');
+  await Promise.all([consent(a, source), consent(b, target)]);
+  const options = await listMemberTransferOptions(a);
+  expect(options).toEqual({
+    accounts: [{ id: source, name: 'Alice private' }],
+    recipients: [{ id: b.id, name: 'Bob' }],
+    receivingAccountId: source,
+  });
+  expect(JSON.stringify(options)).not.toContain(target);
+  const op = randomUUID();
+  const [out, back, duplicate] = await Promise.all([
+    send(a, source, b.id, '12.34', op),
+    send(b, target, a.id, '7.01'),
+    send(a, source, b.id, '12.34', op),
+  ]);
+  expect(out).toEqual(duplicate);
+  expect(out.transactionId).not.toEqual(back.transactionId);
+  expect(await balances()).toEqual({ source: '94.67', target: '55.33' });
+  expect(JSON.stringify(out)).not.toContain(target);
+  await expect(send(a, source, b.id, '12.35', op)).rejects.toThrow('OPERATION_PAYLOAD_MISMATCH');
+
+  const incoming = await fetchTransactionsWindow(group, {}, b);
+  const received = incoming.transactions.find((r) => r.id === out.transactionId);
+  expect(received).toMatchObject({
+    account_id: '',
+    to_account_id: target,
+    member_transfer_direction: 'received',
+  });
+  expect(JSON.stringify(received)).not.toContain(source);
+  expect(JSON.stringify(received)).not.toContain(a.id);
+  const sent = (await fetchTransactionsWindow(group, {}, a)).transactions.find(
+    (r) => r.id === out.transactionId
+  );
+  expect(sent).toMatchObject({
+    account_id: source,
+    to_account_id: null,
+    member_transfer_direction: 'sent',
+  });
+  expect(JSON.stringify(sent)).not.toContain(target);
+  expect((await fetchTransactionsWindow(group, { account: target }, a)).transactions).toHaveLength(
+    0
+  );
+  expect((await fetchTransactionsWindow(group, {}, stranger)).transactions).toHaveLength(0);
+  expect(
+    (await getAccountDetailPageData(group, target, b)).transactions.map((row) => row.id)
+  ).toContain(out.transactionId);
+  await expect(getAccountDetailPageData(group, target, a)).rejects.toThrow('NOT_FOUND');
+  const recent = await getDashboardSections(group, a).recent;
+  expect(JSON.stringify(recent)).not.toContain(target);
+  await expect(
+    client`update transactions set amount=30 where id=${out.transactionId}`
+  ).rejects.toMatchObject({ code: '23514' });
+  await expect(
+    client`delete from transactions where id=${out.transactionId}`
+  ).rejects.toMatchObject({ code: '23514' });
+});
+
+it('serializes revocation and sends without moving any funds after revocation', async () => {
+  const { a, b, source, target, consent, send, balances } = await memberPair();
+  await expect(send(a, source, b.id, '6.00')).rejects.toThrow('MEMBER_TRANSFER_UNAVAILABLE');
+  await expect(send(a, source, otherId, '6.00')).rejects.toThrow('MEMBER_TRANSFER_UNAVAILABLE');
+  await consent(b, target);
+  let entered!: () => void;
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const barrier = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const revocation = executeFinancialOperation({
+    actor: b,
+    kind: 'testMemberConsent',
+    payload: [null],
+    execute: async () => {
+      await setMemberTransferDestination(b, null);
+      entered();
+      await barrier;
+      return true;
+    },
+  });
+  await ready;
+  const sending = send(a, source, b.id, '6.00');
+  const denied = expect(sending).rejects.toThrow('MEMBER_TRANSFER_UNAVAILABLE');
+  release();
+  await Promise.all([revocation, denied]);
+  expect(await balances()).toEqual({ source: '100.00', target: '50.00' });
+  await consent(b, target);
+  await client`update accounts set liquidity='reserve' where id=${target}`;
+  await client`update accounts set liquidity='spendable' where id=${target}`;
+  expect((await listMemberTransferOptions(a)).recipients).toEqual([]);
+  await expect(send(a, source, b.id, '6.00')).rejects.toThrow('MEMBER_TRANSFER_UNAVAILABLE');
+});
+
+it('rolls back the durable receipt and both legs if a balance write fails', async () => {
+  const { a, b, source, target, consent, balances } = await memberPair();
+  await consent(b, target);
+  const operationId = randomUUID();
+  const intent = { sourceAccountId: source, recipientId: b.id, amount: '12.34' };
+  session.actor = a;
+  await client.unsafe(`create function test_fail_peer_balance() returns trigger language plpgsql as $$
+    begin if NEW.id = '${target}'::uuid then raise exception 'test atomic rollback'; end if; return NEW; end $$;
+    create trigger test_fail_peer_balance before update of balance on accounts for each row execute function test_fail_peer_balance()`);
+  try {
+    expect(await sendToMemberAction(intent, operationId)).toMatchObject({
+      data: null,
+      errorCode: 'OUTCOME_UNKNOWN',
+    });
+    expect(await balances()).toEqual({ source: '100.00', target: '50.00' });
+    expect(await readFinancialOperation(a, 'sendToMemberAction', operationId)).toEqual({
+      status: 'unknown',
+    });
+    expect(
+      await client`select id from transactions where member_transfer_recipient_id=${b.id}`
+    ).toEqual([]);
+  } finally {
+    await client.unsafe(
+      'drop trigger test_fail_peer_balance on accounts; drop function test_fail_peer_balance()'
+    );
+  }
+  expect(await sendToMemberAction(intent, operationId)).toMatchObject({ error: null });
+  expect(await balances()).toEqual({ source: '87.66', target: '62.34' });
+  expect(await sendToMemberAction(intent, operationId)).toMatchObject({ error: null });
+  expect(await balances()).toEqual({ source: '87.66', target: '62.34' });
 });

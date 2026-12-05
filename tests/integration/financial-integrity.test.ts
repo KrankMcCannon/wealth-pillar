@@ -94,7 +94,7 @@ beforeAll(async () => {
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), description text NOT NULL, amount numeric(15,2) NOT NULL,
     type varchar(10) NOT NULL, category varchar(255) NOT NULL, date date NOT NULL,
     account_id uuid NOT NULL, to_account_id uuid, user_id uuid, group_id uuid, recurring_series_id uuid,
-    frequency varchar(20), import_hash text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
+    frequency varchar(20), member_transfer_recipient_id uuid, import_hash text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
   )`);
   await db.execute(sql`CREATE TABLE budget_periods (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, group_id uuid,

@@ -1,3 +1,4 @@
+import { projectMemberTransfer } from '@/server/permissions/member-transfer-projection';
 import { CategoriesRepository } from '@/server/repositories/categories.repository';
 import { cached } from '@/lib/cache';
 import { CACHE_TAGS, cacheOptions, CACHE_TTL } from '@/lib/cache/config';
@@ -38,7 +39,10 @@ export async function getTransactionsByGroupUseCase(
 
   return {
     data: serialize(
-      result.data.map((t: (typeof result.data)[number]) => ({ ...t, amount: Number(t.amount) }))
+      result.data.map((t: (typeof result.data)[number]) => {
+        const row = { ...t, amount: Number(t.amount) } as Transaction;
+        return options?.memberViewerId ? projectMemberTransfer(row, options.memberViewerId) : row;
+      })
     ) as Transaction[],
     total: result.total,
     hasMore: result.hasMore,

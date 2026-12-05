@@ -42,7 +42,7 @@ beforeAll(async () => {
     sql`CREATE TABLE categories (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),key text,label text,icon text,color text,group_id uuid,created_at timestamptz,updated_at timestamptz)`
   );
   await db.execute(
-    sql`CREATE TABLE transactions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),description text,amount numeric(15,2),type text,category text,date date,user_id uuid,account_id uuid,group_id uuid,to_account_id uuid,frequency text,recurring_series_id uuid,import_hash text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),UNIQUE(account_id,import_hash))`
+    sql`CREATE TABLE transactions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),description text,amount numeric(15,2),type text,category text,date date,user_id uuid,account_id uuid,group_id uuid,to_account_id uuid,frequency text,recurring_series_id uuid,member_transfer_recipient_id uuid, import_hash text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),UNIQUE(account_id,import_hash))`
   );
   await db.transaction((tx) =>
     tx.execute(

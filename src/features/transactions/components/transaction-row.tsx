@@ -27,21 +27,27 @@ export const TransactionRow = memo(function TransactionRow({
 
   const t = useTranslations('Transactions.Table');
   const locale = useLocale();
-  const isOutgoing =
-    transaction.type === 'expense' ||
-    (transaction.type === 'transfer' && selectedAccountId === transaction.account_id);
+  const peer = Boolean(
+    transaction.member_transfer_direction || transaction.member_transfer_recipient_id
+  );
+  const isOutgoing = transaction.member_transfer_direction
+    ? transaction.member_transfer_direction === 'sent'
+    : transaction.type === 'expense' ||
+      (transaction.type === 'transfer' && selectedAccountId === transaction.account_id);
   const signedAmount = isOutgoing ? -Math.abs(transaction.amount) : Math.abs(transaction.amount);
   const amountLabel = formatCurrencyLocale(signedAmount, locale);
   const direction =
-    transaction.type === 'transfer' && accountNames
+    !transaction.member_transfer_direction && transaction.type === 'transfer' && accountNames
       ? t('transferDirection', {
           from: accountNames[transaction.account_id] ?? t('accountFallback'),
           to: accountNames[transaction.to_account_id ?? ''] ?? t('accountFallback'),
         })
       : '';
   const meta = [
-    t(`movementType.${transaction.type}`),
-    getCategoryLabel(transaction.category),
+    transaction.member_transfer_direction
+      ? t(`memberTransfer.${transaction.member_transfer_direction}`)
+      : t(`movementType.${transaction.type}`),
+    !peer && getCategoryLabel(transaction.category),
     direction || accountNames?.[transaction.account_id],
   ]
     .filter(Boolean)
@@ -49,9 +55,9 @@ export const TransactionRow = memo(function TransactionRow({
 
   return (
     <PlainListRow
-      title={transaction.description}
+      title={peer ? t('memberTransfer.title') : transaction.description}
       meta={meta}
-      onClick={onEditTransaction ? () => onEditTransaction(transaction) : undefined}
+      onClick={!peer && onEditTransaction ? () => onEditTransaction(transaction) : undefined}
       testId={`transaction-row-${transaction.id}`}
       ariaLabel={
         t('actions.editAria', {
@@ -63,7 +69,9 @@ export const TransactionRow = memo(function TransactionRow({
       }
     >
       <span className="inline-flex items-baseline gap-0.5">
-        {transaction.type === 'transfer' && (!selectedAccountId || selectedAccountId === 'all') ? (
+        {transaction.type === 'transfer' &&
+        !transaction.member_transfer_direction &&
+        (!selectedAccountId || selectedAccountId === 'all') ? (
           <span aria-hidden>↔</span>
         ) : !isOutgoing ? (
           <span aria-hidden>+</span>

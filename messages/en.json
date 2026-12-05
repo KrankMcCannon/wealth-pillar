@@ -979,6 +979,11 @@
       "retry": "Try loading again"
     },
     "Table": {
+      "memberTransfer": {
+        "title": "Transfer between members",
+        "sent": "Sent to a member",
+        "received": "Received from a member"
+      },
       "movementType": {
         "income": "Income",
         "expense": "Expense",
@@ -1440,6 +1445,40 @@
     "sectionUnavailable": "Data is temporarily unavailable.",
     "openSection": "Open section",
     "scopeUnavailable": "The people filter is temporarily unavailable."
+  },
+  "MemberTransfers": {
+    "title": "Transfers between members",
+    "send": "Record a transfer",
+    "receive": "Receive transfers",
+    "noBankTransfer": "Record money already transferred. Wealth Pillar updates the balances in the app but does not send money through your bank.",
+    "noRecipients": "No members have enabled receiving.",
+    "noOwnAccount": "To send, you need an everyday account owned only by you.",
+    "recipient": "Recipient",
+    "chooseRecipient": "Choose a member",
+    "source": "Source account",
+    "chooseSource": "Choose your account",
+    "amount": "Amount in euros",
+    "invalid": "Choose an account and recipient, then enter a positive amount with up to two decimals.",
+    "review": "Review transfer",
+    "confirmTitle": "Check transfer details",
+    "summary": "{amount} from {senderAccount} to {recipient}.",
+    "confirm": "Confirm recording",
+    "back": "Edit details",
+    "recorded": "Transfer of {amount} recorded on {date}.",
+    "verify": "Check outcome",
+    "verifyOrRetry": "Review the same transfer",
+    "retrySame": "Retry the same transfer",
+    "uncertain": "Outcome not confirmed. Check it or re-enter the same details to retry without duplicating the transfer.",
+    "unavailable": "This operation is unavailable. The account or recipient may no longer be eligible.",
+    "registryUnavailable": "This browser cannot save the operation identity. Sending is blocked to prevent duplicates.",
+    "consent": "Choose one of your everyday accounts to receive transfers from group members. They see your name, not your account or its balance. You can turn receiving off anytime.",
+    "destination": "Receiving account",
+    "chooseDestination": "Choose the receiving account",
+    "allow": "Enable on this account",
+    "revoke": "Turn off receiving",
+    "receivingEnabled": "Receiving is on.",
+    "receivingDisabled": "Receiving is off.",
+    "settingsUncertain": "Outcome not confirmed. Reload the page to check the setting."
   },
   "BottomNav": {
     "ariaNav": "Primary navigation",

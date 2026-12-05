@@ -18,6 +18,8 @@ async function main() {
       await tx`set local statement_timeout = '5s'`;
       await tx`select last_checked_at, refresh_lease_until, refresh_lease_id from public.market_data_cache limit 0`;
       if (!market) {
+        await tx`select member_transfer_recipient_id from public.transactions limit 0`;
+        await tx`select user_id, group_id, account_id from public.member_transfer_settings limit 0`;
         await tx`select user_id from public.budget_categories limit 0`;
         await tx`select period_id, budget_id, category_key, position from public.budget_period_categories limit 0`;
       }

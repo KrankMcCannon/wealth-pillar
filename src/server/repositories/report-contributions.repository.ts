@@ -11,6 +11,7 @@ const coordinates = {
   user_id: transactions.user_id,
   account_id: transactions.account_id,
   to_account_id: transactions.to_account_id,
+  member_transfer_recipient_id: transactions.member_transfer_recipient_id,
   category: transactions.category,
   type: transactions.type,
 };
@@ -60,6 +61,7 @@ function categoryPredicates(input: ReportCategoryFilter) {
         );
   const ownerCandidates = [
     input.memberId ? eq(transactions.user_id, input.memberId) : undefined,
+    input.memberId ? eq(transactions.member_transfer_recipient_id, input.memberId) : undefined,
     ...(input.memberExclusiveAccountIds.length
       ? [
           inArray(transactions.account_id, input.memberExclusiveAccountIds),
@@ -133,6 +135,7 @@ export class ReportContributionsRepository {
     const memberTransfers = scope
       ? or(
           eq(transactions.user_id, scope.memberId),
+          eq(transactions.member_transfer_recipient_id, scope.memberId),
           ...(scope.exclusiveAccountIds.length
             ? [
                 inArray(transactions.account_id, scope.exclusiveAccountIds),
@@ -147,7 +150,11 @@ export class ReportContributionsRepository {
           and(eq(transactions.type, 'transfer'), memberTransfers)
         )
       : undefined;
-    const actor = scope ? transactions.user_id : sql<string | null>`null::uuid`;
+    const actor = scope
+      ? transactions.user_id
+      : sql<
+          string | null
+        >`case when ${transactions.member_transfer_recipient_id} is not null then ${transactions.user_id} end`;
     const branches = windows
       .filter((value): value is OverviewWindow => value !== undefined)
       .map(({ start, end }, i) =>
@@ -163,9 +170,10 @@ export class ReportContributionsRepository {
           .from(transactions)
           .where(and(...datePredicates({ groupId, start, end }), candidate))
           .groupBy(
-            ...(scope ? [transactions.user_id] : []),
+            actor,
             transactions.account_id,
             transactions.to_account_id,
+            transactions.member_transfer_recipient_id,
             transactions.category,
             transactions.type,
             sql`sign(${transactions.amount})`

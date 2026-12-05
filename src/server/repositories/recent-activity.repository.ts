@@ -1,3 +1,4 @@
+import { projectMemberTransfer } from '@/server/permissions/member-transfer-projection';
 import { sql } from 'drizzle-orm';
 import { resolveDb } from './db-executor';
 import { resolveAccountLiquidity } from '@/lib/utils/account-classification';
@@ -35,7 +36,12 @@ export class RecentActivityRepository {
         left join account_scope destination on destination.id=t.to_account_id
         where t.group_id=${groupId}::uuid and t.date>=${financialDateKey(dashboardTransactionStartDate())}::date
           and t.date<=${today}::date
-          and (scopes.user_id is null or ${transactionVisibilityPredicate(sql`scopes.user_id`)})
+          and (scopes.user_id is null or
+            (t.member_transfer_recipient_id is null and ${transactionVisibilityPredicate(sql`scopes.user_id`)}) or
+            (t.member_transfer_recipient_id is not null and
+             ((t.user_id=scopes.user_id and scopes.user_id=any(source.user_ids)) or
+              (t.member_transfer_recipient_id=scopes.user_id and scopes.user_id=any(destination.user_ids)))))
+
         order by t.date desc,t.created_at desc nulls last,t.id desc limit ${RECENT_ACTIVITY_LIMIT}
       ) recent on true group by scopes.user_id
     `)
@@ -45,7 +51,10 @@ export class RecentActivityRepository {
     );
     let all: Transaction[] = [];
     for (const row of rows) {
-      const items = row.items.map((item) => ({ ...item, amount: Number(item.amount) }));
+      const items = row.items.map((item) => {
+        const transaction = { ...item, amount: Number(item.amount) };
+        return includeGroup ? transaction : projectMemberTransfer(transaction, row.scope);
+      });
       if (row.scope === 'all') all = items;
       else byUserId[row.scope] = items;
     }
