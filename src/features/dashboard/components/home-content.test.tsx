@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { ComponentProps } from 'react';
 import HomeContent from '../../../../app/[locale]/(dashboard)/home/home-content';
 
@@ -50,9 +51,13 @@ function props(overrides: Partial<Props> = {}): Props {
   };
 }
 
-async function show(overrides?: Partial<Props>) {
+async function show(overrides?: Partial<Props>, searchParams = '') {
   await act(async () => {
-    render(<HomeContent {...props(overrides)} />);
+    render(
+      <NuqsTestingAdapter searchParams={searchParams}>
+        <HomeContent {...props(overrides)} />
+      </NuqsTestingAdapter>
+    );
   });
 }
 
@@ -62,6 +67,18 @@ beforeEach(() => {
 });
 
 describe('HomeContent', () => {
+  it('lets the welcome URL show the first movement prompt and dismiss it without losing Home actions', async () => {
+    await show(undefined, '?welcome=1');
+    const welcome = screen.getByRole('region', { name: 'title' });
+    fireEvent.click(within(welcome).getByRole('button', { name: 'record' }));
+    expect(state.openModal).toHaveBeenCalledWith('transaction');
+
+    fireEvent.click(within(welcome).getByRole('button', { name: 'dismiss' }));
+    const add = await screen.findByRole('button', { name: 'addMovement' });
+    expect(screen.queryByRole('region', { name: 'title' })).not.toBeInTheDocument();
+    expect(add).toHaveFocus();
+  });
+
   it('renders the balance and add action while the budget is still loading', async () => {
     const budget = Promise.withResolvers<Awaited<Props['budgets']>>();
     await show({ budgets: budget.promise });
