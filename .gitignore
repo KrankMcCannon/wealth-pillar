@@ -85,3 +85,6 @@ scripts/ai-harness/__pycache__/
 /docs/ai-harness/migration-manifest.json
 
 /ci-reports/
+
+# Generated Netlify release receipt
+/public/wealth-pillar-release.json
