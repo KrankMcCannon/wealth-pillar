@@ -46,6 +46,14 @@ export function BudgetPeriodHeader({
       </p>
 
       <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          className="inline-flex min-h-11 rounded-lg bg-primary px-3 items-center text-sm font-semibold text-primary-foreground focus-visible:outline-ring"
+          disabled={disabled}
+          onClick={onStartSalaryPeriod}
+        >
+          {t('startSalaryPeriod')}
+        </button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -59,9 +67,6 @@ export function BudgetPeriodHeader({
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end">
-            <DropdownMenuItem className="min-h-11" onSelect={onStartSalaryPeriod}>
-              {t('startSalaryPeriod')}
-            </DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={onEditClosingDate}>
               {t('editClosingDate')}
             </DropdownMenuItem>

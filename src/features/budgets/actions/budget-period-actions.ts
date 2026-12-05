@@ -10,6 +10,7 @@ import {
   isAuthDenial,
   requireAuthenticatedUser,
 } from '@/lib/permissions/action-auth';
+import { BudgetCycleOverlapError } from '@/server/use-cases/budget-periods/budget-cycle-boundaries';
 import { createBudgetPeriodUseCase } from '@/server/use-cases/budget-periods/create-budget-period.use-case';
 import {
   closeBudgetPeriodUseCase,
@@ -100,6 +101,9 @@ export async function startPeriodAction(
 
         return { data: result, error: null };
       } catch (error) {
+        if (error instanceof BudgetCycleOverlapError && t) {
+          return { data: null, error: t('errors.periodOverlap') };
+        }
         return {
           data: null,
           error: actionErrorMessage(
@@ -150,6 +154,8 @@ export async function closePeriodAction(
 
         return { data: null, error: t('errors.closeFailed') };
       } catch (error) {
+        if (error instanceof BudgetCycleOverlapError && t)
+          return { data: null, error: t('errors.periodOverlap') };
         if (error instanceof CloseBudgetPeriodError && t) {
           const messages: Record<string, string> = {
             periodNotFound: t('errors.periodNotFound'),
@@ -201,6 +207,8 @@ export async function editClosingDateAction(
 
         return { data: result.closedPeriod, error: null };
       } catch (error) {
+        if (error instanceof BudgetCycleOverlapError && t)
+          return { data: null, error: t('errors.periodOverlap') };
         if (error instanceof EditClosingDateError && t) {
           const errorMessages: Record<string, string> = {
             invalidDate: t('errors.invalidDate'),
@@ -257,6 +265,8 @@ export async function editPeriodDatesAction(
         const result = await editPeriodDatesUseCase(userId, periodId, dates);
         return { data: result.period, error: null };
       } catch (error) {
+        if (error instanceof BudgetCycleOverlapError && t)
+          return { data: null, error: t('errors.periodOverlap') };
         if (error instanceof EditClosingDateError && t) {
           const errorMessages: Record<string, string> = {
             invalidDate: t('errors.invalidDate'),
@@ -434,6 +444,8 @@ export async function rewindClosedPeriodAction(
         const result = await rewindClosedPeriodUseCase(userId, periodId);
         return { data: { previousPeriodId: result.previousPeriod.id }, error: null };
       } catch (error) {
+        if (error instanceof BudgetCycleOverlapError && t)
+          return { data: null, error: t('errors.periodOverlap') };
         if (error instanceof RewindClosedPeriodError && t) {
           const errorMessages: Record<string, string> = {
             periodNotFound: t('errors.periodNotFound'),

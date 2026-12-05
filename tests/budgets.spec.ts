@@ -5,14 +5,13 @@ test('shows cycle context, exposes its action and links to scoped history', asyn
   await expect(
     page.getByRole('heading', { name: 'Budget di E2E User', exact: true })
   ).toBeAttached();
-  await page.getByRole('button', { name: /azioni del periodo/i }).click();
-  await page.getByRole('menuitem', { name: 'Nuovo periodo', exact: true }).click();
+  await page.getByRole('button', { name: 'Nuovo ciclo', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('E2E User');
   await expect(page.getByRole('dialog')).toContainText('Nuovo inizio');
   await page.getByRole('button', { name: 'Annulla', exact: true }).click();
   await page.getByRole('link', { name: 'Storico', exact: true }).click();
-  await expect(page).toHaveURL(/member=/);
-  await expect(page.locator('#budget-periods')).toHaveAttribute('open', '');
+  await expect(page).toHaveURL(/budgets\/history\?user=/);
+  await expect(page.getByRole('heading', { name: 'Cicli chiusi di E2E User' })).toBeVisible();
 });
 test('explains partial transaction days and shows the included categories', async ({ page }) => {
   await page.goto('/it/budgets');
@@ -74,7 +73,9 @@ test('keeps budgets and detail readable at narrow widths, in both themes and wit
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         .toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`budgets-${locale}-${width}.png`) });
-      const card = page.locator('a[href*="/budgets/"]').first();
+      const card = page
+        .getByRole('link', { name: /Apri dettagli budget|Open budget details/i })
+        .first();
       await card.click();
       await expect(page.locator('#main-budget-detail:visible')).toBeVisible();
       await expect
@@ -133,8 +134,7 @@ test('keeps cycle management available after deleting every envelope', async ({ 
       await page.goto('/it/budgets');
     }
     await expect(page.getByRole('link', { name: /Apri dettagli budget:/ })).toHaveCount(0);
-    await page.getByRole('button', { name: /azioni del periodo/i }).click();
-    await expect(page.getByRole('menuitem', { name: 'Nuovo periodo', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nuovo ciclo', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('link', { name: 'Storico', exact: true })).toBeVisible();
   } finally {
@@ -152,4 +152,29 @@ test('keeps cycle management available after deleting every envelope', async ({ 
     await form.getByRole('button', { name: 'Crea budget', exact: true }).click();
     await expect(form).toBeHidden();
   }
+});
+
+test('compares a renamed envelope using the saved cycle and opens read-only history', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/it/budgets');
+  await page.getByRole('link', { name: /Apri dettagli budget: E2E Food Budget/ }).click();
+  const comparison = page.getByRole('region', { name: 'Confronto con il ciclo precedente' });
+  await expect(comparison).toContainText('E2E Previous Food');
+  await expect(comparison).toContainText(/18,00/);
+  await expect(comparison).toContainText(/450,00/);
+  await expect(comparison).not.toContainText('Differenza di spesa:');
+  await comparison.getByRole('link', { name: 'Apri ciclo precedente' }).click();
+  await expect(page).toHaveURL(/reports\/periods\//);
+  const saved = page.getByRole('region', { name: 'Buste salvate' });
+  await expect(saved).toContainText('E2E Previous Food');
+  await expect(saved).toContainText(/18,00/);
+  await expect(page.getByText('Correggi storico', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Modifica date', exact: true })).toBeHidden();
+  await page.getByText('Correggi storico', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Modifica date', exact: true })).toBeVisible();
+
+  await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
+  await expect(page.locator('#main-budget-detail:visible')).toBeVisible();
 });

@@ -108,7 +108,11 @@ export async function upsertClosedPeriodBudgetUseCase(
       group_id: period.group_id ?? validated.group_id ?? '',
     };
     assertBudgetCategoriesExclusive(list, scoped.categories, budgetId);
-    list = upsertPeriodBudgetList(list, scoped, budgetId);
+    const savedMillis = period.snapshot_at ? new Date(period.snapshot_at).getTime() : 0;
+    const updatedAt = new Date(
+      Math.max(Date.now(), Number.isFinite(savedMillis) ? savedMillis + 1 : 0)
+    ).toISOString();
+    list = upsertPeriodBudgetList(list, scoped, budgetId, updatedAt);
     await persistSnapshot(period, list, tx);
     const savedId = budgetId ?? list[list.length - 1]!.id;
     const saved = list.find((row) => row.id === savedId);

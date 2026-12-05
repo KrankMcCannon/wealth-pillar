@@ -11,7 +11,7 @@ import { startPeriodAction } from '@/features/budgets';
 import { useRouter } from '@/i18n/routing';
 import { useWatch } from 'react-hook-form';
 import { DateTime } from 'luxon';
-import { todayDateString } from '@/lib/utils/date-utils';
+import { financialDateKey, FINANCIAL_TIME_ZONE } from '@/lib/utils/financial-date';
 import type { BudgetPeriod } from '@/lib/types';
 
 export type StartSalaryPeriodFormData = {
@@ -40,26 +40,32 @@ function CyclePreview({
   const t = useTranslations('Budgets.UX');
   const locale = useLocale();
   const format = (value: string) => {
-    const parsed = DateTime.fromISO(value);
+    const parsed = DateTime.fromISO(value, { zone: FINANCIAL_TIME_ZONE });
     return parsed.isValid ? parsed.setLocale(locale).toLocaleString(DateTime.DATE_MED) : '—';
   };
   return (
     <div role="status" className="space-y-3 border-t border-border/40 pt-3 text-sm">
       {name ? <p className="font-medium">{name}</p> : null}
       <dl className="space-y-2">
-        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-          <dt className="text-muted-foreground">{t('previousPeriod')}</dt>
-          <dd className="tabular-nums">
-            {start ? format(start) : '—'} –{' '}
-            {format(DateTime.fromISO(date).minus({ days: 1 }).toISODate() ?? date)}
-          </dd>
-        </div>
+        {start ? (
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+            <dt className="text-muted-foreground">{t('previousPeriod')}</dt>
+            <dd className="tabular-nums">
+              {start ? format(start) : '—'} –{' '}
+              {format(
+                DateTime.fromISO(date, { zone: FINANCIAL_TIME_ZONE })
+                  .minus({ days: 1 })
+                  .toISODate() ?? date
+              )}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
           <dt className="text-muted-foreground">{t('nextPeriod')}</dt>
           <dd className="font-medium tabular-nums">{format(date)}</dd>
         </div>
       </dl>
-      {date < todayDateString() ? <p>{t('retro')}</p> : null}
+      {date < financialDateKey(new Date()) ? <p>{t('retro')}</p> : null}
     </div>
   );
 }
@@ -74,7 +80,7 @@ function StartSalaryPeriodModal({
   const t = useTranslations('Budgets.SalaryPeriod');
   const locale = useLocale();
   const router = useRouter();
-  const today = todayDateString();
+  const today = financialDateKey(new Date());
 
   const schema = useMemo(
     () =>

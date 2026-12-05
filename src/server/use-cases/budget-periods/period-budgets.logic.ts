@@ -100,9 +100,9 @@ export function categoryKeysFromBudgets(budgets: Budget[]): Set<string> {
 export function upsertPeriodBudgetList(
   list: Budget[],
   input: CreateBudgetInput,
-  budgetId?: string
+  budgetId?: string,
+  now = new Date().toISOString()
 ): Budget[] {
-  const now = new Date().toISOString();
   if (budgetId) {
     const index = list.findIndex((row) => row.id === budgetId);
     if (index < 0) return list;

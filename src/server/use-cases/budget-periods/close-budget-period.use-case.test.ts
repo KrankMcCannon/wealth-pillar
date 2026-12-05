@@ -11,7 +11,11 @@ vi.mock('./budget-period-transaction', () => ({
   ),
 }));
 vi.mock('@/server/repositories/budget-periods.repository', () => ({
-  BudgetPeriodsRepository: { findById: vi.fn(), update: vi.fn() },
+  BudgetPeriodsRepository: {
+    hasOverlappingPeriod: vi.fn().mockResolvedValue(false),
+    findById: vi.fn(),
+    update: vi.fn(),
+  },
 }));
 vi.mock('./load-period-liquidity-data', () => ({ loadPeriodLiquidityData: vi.fn() }));
 vi.mock('../budgets/get-budgets.use-case', () => ({ getBudgetsByUserUseCase: vi.fn() }));

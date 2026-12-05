@@ -36,3 +36,19 @@ export function parseHomeReturnTo(searchParams: Pick<URLSearchParams, 'get'>): s
   const user = new URL(href, 'http://local.test').searchParams.get('user');
   return user ? `/home?user=${encodeURIComponent(user)}` : '/home';
 }
+
+/** Only Budget and Budget History are accepted as return paths for a cycle drill-in. */
+export function parseBudgetCycleReturnTo(value: string | null) {
+  const href = parseReturnTo({ get: () => value });
+  if (!href) return undefined;
+  const { pathname, searchParams } = new URL(href, 'http://local.test');
+  if (pathname === '/budgets/history') {
+    const params = new URLSearchParams();
+    for (const key of ['user', 'before']) {
+      const field = searchParams.get(key);
+      if (field && field.length < 160) params.set(key, field);
+    }
+    return `${pathname}${params.size ? '?' + params : ''}`;
+  }
+  return /^\/budgets\/[a-f0-9-]{36}$/i.test(pathname) ? pathname : undefined;
+}

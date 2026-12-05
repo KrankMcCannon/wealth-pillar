@@ -12,7 +12,10 @@ vi.mock('@/server/repositories/budgets.repository', () => ({
   BudgetsRepository: { getById: vi.fn() },
 }));
 vi.mock('@/server/repositories/budget-periods.repository', () => ({
-  BudgetPeriodsRepository: { findActiveByUser: vi.fn() },
+  BudgetPeriodsRepository: {
+    findActiveByUser: vi.fn(),
+    findPredecessors: vi.fn().mockResolvedValue([]),
+  },
 }));
 vi.mock('@/server/repositories/accounts.repository', () => ({
   AccountsRepository: { findByGroup: vi.fn() },

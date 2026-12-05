@@ -17,7 +17,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/server/repositories/budget-periods.repository', () => ({
   BudgetPeriodsRepository: {
     findById: vi.fn(),
-    findByUser: vi.fn(),
+    findActiveByUser: vi.fn(),
+    findPredecessors: vi.fn(),
   },
 }));
 
@@ -45,25 +46,27 @@ vi.mock('@/server/repositories/accounts.repository', () => ({
   AccountsRepository: { findByGroup: vi.fn() },
 }));
 
-vi.mock('../reports/reports.use-cases', async () => {
-  const actual = await vi.importActual<typeof import('../reports/reports.use-cases')>(
-    '../reports/reports.use-cases'
-  );
-  return {
-    ...actual,
-    getProcessedUserPeriodsUseCase: vi.fn(),
-  };
-});
-
 import { BudgetPeriodsRepository } from '@/server/repositories/budget-periods.repository';
 import { UsersRepository } from '@/server/repositories/users.repository';
 import { getAllCategoriesDeduped } from '@/server/request-cache/services';
 import { notFound } from 'next/navigation';
 import { getBudgetsByUserUseCase } from '../budgets/get-budgets.use-case';
-import { getProcessedUserPeriodsUseCase } from '../reports/reports.use-cases';
 import { TransactionsRepository } from '@/server/repositories/transactions.repository';
 import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { getReportPeriodDetailPageData } from './report-period-detail-page.use-case';
+
+function mockPeriodIndex(periods: BudgetPeriod[]) {
+  vi.mocked(BudgetPeriodsRepository.findActiveByUser).mockResolvedValue(
+    periods.find((period) => period.is_active) ?? null
+  );
+  vi.mocked(BudgetPeriodsRepository.findPredecessors).mockImplementation(
+    async (_, __, start, currentId) =>
+      periods
+        .filter((period) => period.id !== currentId && String(period.start_date) <= start)
+        .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)))
+        .slice(0, 2)
+  );
+}
 
 const owner = {
   id: 'user-1',
@@ -182,6 +185,7 @@ function tx(overrides: Partial<Transaction> = {}): FinancialLedgerRow {
 describe('getReportPeriodDetailPageData', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPeriodIndex([]);
     vi.mocked(UsersRepository.findById).mockResolvedValue(owner as never);
     vi.mocked(AccountsRepository.findByGroup).mockResolvedValue([payroll]);
     vi.mocked(getBudgetsByUserUseCase).mockResolvedValue([foodBudget]);
@@ -199,7 +203,7 @@ describe('getReportPeriodDetailPageData', () => {
     const previous = previousPeriod();
     const active = activePeriod();
     vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);
-    vi.mocked(getProcessedUserPeriodsUseCase).mockResolvedValue([closed, previous, active]);
+    mockPeriodIndex([closed, previous, active]);
 
     const data = await getReportPeriodDetailPageData('group-1', 'closed-1', owner);
 
@@ -221,11 +225,7 @@ describe('getReportPeriodDetailPageData', () => {
   it('does not surface live envelopes when a closed period has no snapshot', async () => {
     const closed = closedPeriod();
     vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);
-    vi.mocked(getProcessedUserPeriodsUseCase).mockResolvedValue([
-      closed,
-      previousPeriod(),
-      activePeriod(),
-    ]);
+    mockPeriodIndex([closed, previousPeriod(), activePeriod()]);
 
     const data = await getReportPeriodDetailPageData('group-1', 'closed-1', owner);
 
@@ -249,11 +249,7 @@ describe('getReportPeriodDetailPageData', () => {
       category_spending: { food: 40 },
     });
     vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);
-    vi.mocked(getProcessedUserPeriodsUseCase).mockResolvedValue([
-      closed,
-      previousPeriod(),
-      activePeriod(),
-    ]);
+    mockPeriodIndex([closed, previousPeriod(), activePeriod()]);
 
     const data = await getReportPeriodDetailPageData('group-1', 'closed-1', owner);
 
@@ -270,7 +266,7 @@ describe('getReportPeriodDetailPageData', () => {
     const previous = previousPeriod();
     const active = activePeriod();
     vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(active);
-    vi.mocked(getProcessedUserPeriodsUseCase).mockResolvedValue([closed, previous, active]);
+    mockPeriodIndex([closed, previous, active]);
 
     const data = await getReportPeriodDetailPageData('group-1', 'active-1', owner);
 
@@ -291,7 +287,7 @@ describe('getReportPeriodDetailPageData', () => {
       category_spending: { food: 10 },
     };
     vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(active);
-    vi.mocked(getProcessedUserPeriodsUseCase).mockResolvedValue([closed, previous, active]);
+    mockPeriodIndex([closed, previous, active]);
 
     const data = await getReportPeriodDetailPageData('group-1', 'active-1', owner);
 
@@ -302,11 +298,7 @@ describe('getReportPeriodDetailPageData', () => {
   it('calls notFound when a member loads another user period', async () => {
     const closed = closedPeriod();
     vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);
-    vi.mocked(getProcessedUserPeriodsUseCase).mockResolvedValue([
-      closed,
-      previousPeriod(),
-      activePeriod(),
-    ]);
+    mockPeriodIndex([closed, previousPeriod(), activePeriod()]);
 
     await expect(getReportPeriodDetailPageData('group-1', 'closed-1', member)).rejects.toThrow(
       'NOT_FOUND'
@@ -321,7 +313,7 @@ describe('getReportPeriodDetailPageData', () => {
       category_spending: { food: 70 },
     });
     vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);
-    vi.mocked(getProcessedUserPeriodsUseCase).mockResolvedValue([closed]);
+    mockPeriodIndex([closed]);
     const data = await getReportPeriodDetailPageData('group-1', closed.id, owner, {
       category: 'food',
     });

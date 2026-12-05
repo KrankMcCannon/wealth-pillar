@@ -5,6 +5,10 @@ export const smokeCases = [
     'accounts.spec.ts',
     'persists account defaults and preserves the saved classification on reopen',
   ],
+  [
+    'budgets.spec.ts',
+    'compares a renamed envelope using the saved cycle and opens read-only history',
+  ],
   ['reports.spec.ts', 'keeps report bounds on category drill-down and return'],
   [
     'dashboard-navigation.spec.ts',

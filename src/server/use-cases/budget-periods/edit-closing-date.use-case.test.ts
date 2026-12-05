@@ -16,6 +16,7 @@ import {
 
 vi.mock('@/server/repositories/budget-periods.repository', () => ({
   BudgetPeriodsRepository: {
+    hasOverlappingPeriod: vi.fn().mockResolvedValue(false),
     findById: vi.fn(),
     findByUser: vi.fn(),
     update: vi.fn(),

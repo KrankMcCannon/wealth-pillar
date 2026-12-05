@@ -1,5 +1,18 @@
 import { budgetPeriods } from '@/server/db/schema';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  notInArray,
+  or,
+} from 'drizzle-orm';
 import type { BudgetPeriod } from '@/lib/types';
 import { serialize } from '@/lib/utils/serializer';
 import { resolveDb, type DbExecutor } from '@/server/repositories/db-executor';
@@ -31,6 +44,83 @@ export class BudgetPeriodsRepository {
       .where(and(eq(budgetPeriods.user_id, userId), eq(budgetPeriods.is_active, true)))
       .limit(1);
     return result.length > 0 ? (serialize(result[0]) as unknown as BudgetPeriod) : null;
+  }
+
+  static async findPredecessors(
+    userId: string,
+    groupId: string,
+    startDate: string,
+    currentId: string,
+    executor: DbExecutor
+  ): Promise<BudgetPeriod[]> {
+    const rows = await executor
+      .select()
+      .from(budgetPeriods)
+      .where(
+        and(
+          eq(budgetPeriods.user_id, userId),
+          eq(budgetPeriods.group_id, groupId),
+          lte(budgetPeriods.start_date, startDate),
+          ne(budgetPeriods.id, currentId)
+        )
+      )
+      .orderBy(desc(budgetPeriods.start_date), desc(budgetPeriods.id))
+      .limit(2);
+    return serialize(rows) as unknown as BudgetPeriod[];
+  }
+
+  static async findHistoryPage(
+    userId: string,
+    groupId: string,
+    limit: number,
+    executor: DbExecutor,
+    cursor?: { start: string; id: string }
+  ) {
+    return executor
+      .select({
+        id: budgetPeriods.id,
+        start: budgetPeriods.start_date,
+        end: budgetPeriods.end_date,
+      })
+      .from(budgetPeriods)
+      .where(
+        and(
+          eq(budgetPeriods.user_id, userId),
+          eq(budgetPeriods.group_id, groupId),
+          isNotNull(budgetPeriods.end_date),
+          or(eq(budgetPeriods.is_active, false), isNull(budgetPeriods.is_active)),
+          cursor
+            ? or(
+                lt(budgetPeriods.start_date, cursor.start),
+                and(eq(budgetPeriods.start_date, cursor.start), lt(budgetPeriods.id, cursor.id))
+              )
+            : undefined
+        )
+      )
+      .orderBy(desc(budgetPeriods.start_date), desc(budgetPeriods.id))
+      .limit(limit);
+  }
+
+  static async hasOverlappingPeriod(
+    userId: string,
+    start: string,
+    end: string | null,
+    excludedIds: string[],
+    executor: DbExecutor
+  ) {
+    const [row] = await executor
+      .select({ id: budgetPeriods.id })
+      .from(budgetPeriods)
+      .where(
+        and(
+          eq(budgetPeriods.user_id, userId),
+          or(isNull(budgetPeriods.end_date), gte(budgetPeriods.end_date, start)),
+          end ? lte(budgetPeriods.start_date, end) : undefined,
+          excludedIds.length ? notInArray(budgetPeriods.id, excludedIds) : undefined
+        )
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   static async findByUser(userId: string, executor?: DbExecutor): Promise<BudgetPeriod[]> {

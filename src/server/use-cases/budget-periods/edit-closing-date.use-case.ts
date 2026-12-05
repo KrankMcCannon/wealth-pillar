@@ -16,6 +16,7 @@ import { isSyntheticBudgetPeriodId } from './synthetic-active-period.logic';
 import { revalidateTag } from 'next/cache';
 import { CACHE_TAGS } from '@/lib/cache/config';
 import { invalidateBudgetPeriodCaches } from '@/lib/utils/cache-utils';
+import { assertBudgetCycleBoundaries } from './budget-cycle-boundaries';
 import { withBudgetPeriodTransaction } from './budget-period-transaction';
 
 export class EditClosingDateError extends Error {
@@ -132,6 +133,13 @@ export async function editPeriodDatesUseCase(
     const previous = findPreviousPeriod(periods, period);
     const next = findNextPeriod(periods, period);
 
+    if (
+      (startChanged && previous && previous.group_id !== period.group_id) ||
+      (endChanged && next && next.group_id !== period.group_id)
+    ) {
+      throw new EditClosingDateError('neighborOutOfRange');
+    }
+
     let previousEnd: string | null = null;
     if (startChanged && previous) {
       previousEnd = shiftIsoDate(newStart, -1);
@@ -152,11 +160,21 @@ export async function editPeriodDatesUseCase(
     }
 
     // Date edits may also recalculate either neighbor; load the entire affected interval.
-    const affected = [
+    const proposals = [
       { ...period, start_date: newStart, end_date: newEnd },
       ...(previous && previousEnd ? [{ ...previous, end_date: previousEnd }] : []),
       ...(next && nextStart ? [{ ...next, start_date: nextStart }] : []),
-    ].map((row) => periodToDateWindow(row));
+    ];
+    await assertBudgetCycleBoundaries(
+      userId,
+      proposals.map((row) => ({
+        start: toDateOnlyString(row.start_date),
+        end: row.end_date ? toDateOnlyString(row.end_date) : null,
+      })),
+      proposals.map((row) => row.id),
+      tx
+    );
+    const affected = proposals.map((row) => periodToDateWindow(row));
     const { transactions, accounts } = await loadPeriodLiquidityData(
       period.group_id,
       userId,

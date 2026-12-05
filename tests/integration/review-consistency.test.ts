@@ -18,6 +18,7 @@ import {
   updateRecurringSeriesAction,
   deleteRecurringSeriesAction,
 } from '@/features/recurring/actions/recurring-actions';
+import { BudgetPeriodsRepository } from '@/server/repositories/budget-periods.repository';
 import { BudgetsRepository } from '@/server/repositories/budgets.repository';
 import { InvestmentRepository } from '@/server/repositories/investment.repository';
 import { PortfolioSnapshotRepository } from '@/server/repositories/portfolio-snapshot.repository';
@@ -34,6 +35,7 @@ import {
   getTransactionByIdAction,
 } from '@/features/transactions/actions/transaction-actions';
 import { getReportPeriodDetailPageData } from '@/server/use-cases/pages/report-period-detail-page.use-case';
+import { getBudgetDetailPageData } from '@/server/use-cases/pages/budget-detail-page.use-case';
 import { getReportsPageDataUseCase } from '@/server/use-cases/pages/reports-page.use-case';
 import { createGroupInvitationUseCase } from '@/server/use-cases/groups/group-invitations.use-cases';
 import { GroupInvitationsRepository } from '@/server/repositories/group-invitations.repository';
@@ -705,4 +707,78 @@ it('completes the Postgres.js 4 financial flow through real actions, ledger read
   )!;
   expect(stored.spendable_spent).toEqual(closed.spendable_spent);
   expect(stored.budgets_snapshot).toEqual(closed.budgets_snapshot);
+});
+
+it('rejects an overlapping start without altering the closed cycle, and allows the next day', async () => {
+  const closed = id(999);
+  await db.execute(sql`INSERT INTO budget_periods (id,user_id,group_id,start_date,end_date,is_active)
+    VALUES (${closed},${adminA},${groupA},'2025-01-01','2025-01-31',false)`);
+  const blocked = await PeriodActions.startPeriodAction(adminA, '2025-01-31');
+  expect(blocked.error).toBe('errors.periodOverlap');
+  expect(
+    (await db.execute(sql`select id from budget_periods where user_id=${adminA}`)).map(
+      (row) => row.id
+    )
+  ).toEqual([closed]);
+  const next = await PeriodActions.startPeriodAction(adminA, '2025-02-01');
+  expect(next.error).toBeNull();
+  expect(next.data?.start_date).toBe('2025-02-01');
+});
+
+it('compares the same envelope across an explicit close and a rename without reading late historical corrections as saved spend', async () => {
+  const created = await createBudgetAction(budget(adminA));
+  expect(created.error).toBeNull();
+  const envelopeId = created.data!.id;
+  const first = await PeriodActions.startPeriodAction(adminA, '2025-01-01');
+  expect(first.error).toBeNull();
+  await db.execute(sql`INSERT INTO transactions(description,amount,type,category,date,account_id,user_id,group_id) VALUES
+    ('Prior charge',75.50,'expense','food','2025-01-31',${accountA},${adminA},${groupA}),
+    ('Prior credit',7.05,'income','food','2025-01-30',${accountA},${adminA},${groupA}),
+    ('Current charge',20.15,'expense','food','2025-02-01',${accountA},${adminA},${groupA})`);
+  const second = await PeriodActions.startPeriodAction(adminA, '2025-02-01');
+  expect(second.error).toBeNull();
+  const renamed = await updateBudgetAction(envelopeId, { description: 'Groceries' });
+  expect(renamed.error).toBeNull();
+  await db.execute(sql`INSERT INTO transactions(description,amount,type,category,date,account_id,user_id,group_id)
+    VALUES ('Late prior charge',5,'expense','food','2025-01-31',${accountA},${adminA},${groupA})`);
+  const detail = await getBudgetDetailPageData(groupA, envelopeId, viewer);
+  expect(detail.cycleComparison).toMatchObject({
+    kind: 'compared',
+    data: {
+      currentEnvelope: { name: 'Groceries', spent: 20.15 },
+      previousEnvelope: { name: 'Food', spent: 68.45 },
+      spendDelta: null,
+    },
+  });
+  const historical = await getReportPeriodDetailPageData(groupA, first.data!.id, viewer);
+  expect(historical.liveAmounts.spendableSpent).toBe(73.45);
+  expect(historical.frozenEnvelopes?.[0]?.spent).toBe(68.45);
+  expect(historical.snapshotMatchesLive).toBe(false);
+  await expect(
+    getBudgetDetailPageData(groupA, envelopeId, {
+      id: memberA,
+      group_id: groupA,
+      role: 'member',
+    } as User)
+  ).rejects.toThrow();
+});
+
+it('paginates only the selected household member’s closed history, including deterministic ties', async () => {
+  await db.execute(sql`INSERT INTO budget_periods (user_id,group_id,start_date,end_date,is_active)
+    SELECT ${adminA}::uuid,${groupA}::uuid,DATE '2025-01-01' + (i / 2),DATE '2025-01-01' + (i / 2),false
+    FROM generate_series(0,24) i`);
+  await db.execute(sql`INSERT INTO budget_periods (user_id,group_id,start_date,end_date,is_active) VALUES
+    (${memberA},${groupA},'2025-02-01','2025-02-02',false),
+    (${adminA},${groupB},'2025-02-01','2025-02-02',false),
+    (${adminA},${groupA},'2025-02-01',null,true)`);
+  const first = await BudgetPeriodsRepository.findHistoryPage(adminA, groupA, 20, db);
+  const last = first.at(-1)!;
+  const second = await BudgetPeriodsRepository.findHistoryPage(adminA, groupA, 20, db, {
+    start: last.start,
+    id: last.id,
+  });
+  expect(first).toHaveLength(20);
+  expect(second).toHaveLength(5);
+  expect(new Set([...first, ...second].map(({ id: periodId }) => periodId)).size).toBe(25);
+  expect([...first, ...second].every(({ start }) => start < '2025-02-01')).toBe(true);
 });

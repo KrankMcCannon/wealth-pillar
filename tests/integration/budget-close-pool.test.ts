@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { sql } from 'drizzle-orm';
@@ -42,6 +42,11 @@ beforeAll(async () => {
   await db.execute(
     sql`INSERT INTO budgets (description, amount, type, categories, user_id, group_id) VALUES ('Food', 100, 'monthly', '["food"]', ${userId}, ${groupId})`
   );
+});
+beforeEach(async () => {
+  // Both pool cases intentionally close the same calendar dates. Their
+  // period fixtures must not overlap across separate test invocations.
+  await db.execute(sql`DELETE FROM budget_periods`);
 });
 afterAll(async () => {
   await db.execute(sql.raw(`DROP TABLE IF EXISTS ${tables.join(', ')} CASCADE`));
@@ -150,6 +155,7 @@ it('archives a legacy budget without deleting its unavailable category reference
       user_id: userId,
       group_id: null,
       start_date: '2026-09-01',
+      end_date: '2026-09-30',
       is_active: false,
       budgets_snapshot: closed?.budgets_snapshot,
     },
