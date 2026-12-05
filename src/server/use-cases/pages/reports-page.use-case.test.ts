@@ -61,6 +61,7 @@ describe('Reports overview', () => {
     ]);
     const result = await getReportsPageDataUseCase('g1', ['u1', 'u2'], admin);
     expect(result.preset).toBe('monthly');
+    expect(result.comparisonMode).toBe('toDate');
     expect(result.currentWindow).toEqual({ start: '2026-03-01', end: '2026-03-31' });
     expect(result.comparisonCurrentWindow).toEqual({ start: '2026-03-01', end: '2026-03-28' });
     expect(result.comparisonWindow).toEqual({ start: '2026-02-01', end: '2026-02-28' });
@@ -104,6 +105,7 @@ describe('Reports overview', () => {
       memberUserId: 'u2',
     });
     expect(result.scope).toBe('u2');
+    expect(result.comparisonMode).toBe('previousRange');
     expect(result.currentWindow).toEqual({ start: '2024-05-20', end: '2024-05-25' });
     expect(result.comparisonWindow).toEqual({ start: '2024-05-14', end: '2024-05-19' });
     vi.mocked(getReportsPageContextUseCase).mockResolvedValueOnce({

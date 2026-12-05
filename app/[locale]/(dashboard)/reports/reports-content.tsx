@@ -204,10 +204,21 @@ export default function ReportsContent({
           </span>
         ) : data.comparisonWindow ? (
           <span className="mt-1 block">
-            {t('comparisonMatched', {
-              current: formatRange(data.comparisonCurrentWindow ?? data.currentWindow),
-              previous: formatRange(data.comparisonWindow),
-            })}
+            {t(
+              data.comparisonMode === 'fullCalendar'
+                ? 'comparisonFullCalendar'
+                : data.comparisonMode === 'toDate'
+                  ? 'comparisonToDate'
+                  : 'comparisonPreviousRange',
+              {
+                current: formatRange(data.comparisonCurrentWindow ?? data.currentWindow),
+                previous: formatRange(data.comparisonWindow),
+              }
+            )}
+            {data.comparisonCurrentWindow &&
+            data.comparisonCurrentWindow.end !== data.currentWindow.end ? (
+              <span className="mt-1 block">{t('comparisonLimited')}</span>
+            ) : null}
           </span>
         ) : null}
       </div>

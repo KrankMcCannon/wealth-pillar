@@ -5,7 +5,7 @@ function differenceInCalendarDays(end: Date, start: Date) {
     .days;
 }
 import {
-  equalizeReportComparison,
+  resolveReportComparison,
   getCurrentReportingWindow,
   getComparisonReportingWindow,
   isValidReportsRange,
@@ -106,11 +106,11 @@ it('compares only equal Rome days without truncating the full current report', (
   const now = new Date('2024-03-31T12:00:00Z');
   const current = getCurrentReportingWindow('monthly', null, now);
   const previous = getComparisonReportingWindow('monthly', current, now)!;
-  const matched = equalizeReportComparison(current, previous);
+  const matched = resolveReportComparison('monthly', current, previous, now)!;
   expect(financialDateKey(current.end)).toBe('2024-03-31');
   expect(financialDateKey(matched.current.end)).toBe('2024-03-29');
   expect(financialDateKey(matched.previous.end)).toBe('2024-02-29');
-  expect(matched.days).toBe(29);
+  expect(matched.mode).toBe('toDate');
 });
 
 it('uses the Rome date when it is still the previous day in UTC', () => {
@@ -118,4 +118,52 @@ it('uses the Rome date when it is still the previous day in UTC', () => {
   const current = getCurrentReportingWindow('monthly', null, now);
   expect(financialDateKey(current.start)).toBe('2026-11-01');
   expect(financialDateKey(current.end)).toBe('2026-11-01');
+});
+
+it.each([
+  ['2026-02-01', '2026-02-28', '2026-01-01', '2026-01-31'],
+  ['2024-02-01', '2024-02-29', '2024-01-01', '2024-01-31'],
+  ['2026-03-01', '2026-03-31', '2026-02-01', '2026-02-28'],
+])('preserves the full calendar month for %s to %s', (start, end, priorStart, priorEnd) => {
+  const now = new Date(`${end}T10:00:00Z`);
+  now.setUTCDate(now.getUTCDate() + 2);
+  for (const preset of ['last_month', 'custom'] as const) {
+    const current = getCurrentReportingWindow(preset, { start, end }, now);
+    const previous = getComparisonReportingWindow(preset, current, now);
+    const match = resolveReportComparison(preset, current, previous, now)!;
+    expect(match.mode).toBe('fullCalendar');
+    expect(
+      [match.current.start, match.current.end, match.previous.start, match.previous.end].map(
+        financialDateKey
+      )
+    ).toEqual([start, end, priorStart, priorEnd]);
+  }
+});
+
+it('does not close a month before midnight in Rome or reinterpret a custom partial span', () => {
+  const now = new Date('2026-03-31T21:59:00Z');
+  const selected = getCurrentReportingWindow(
+    'custom',
+    { start: '2026-03-01', end: '2026-03-31' },
+    now
+  );
+  const previous = getComparisonReportingWindow('custom', selected, now);
+  const match = resolveReportComparison('custom', selected, previous, now)!;
+  expect(match.mode).toBe('previousRange');
+  expect(financialDateKey(match.previous.start)).toBe('2026-01-29');
+  expect(financialDateKey(match.previous.end)).toBe('2026-02-28');
+});
+
+it('keeps a closed leap year and its full non-leap comparison', () => {
+  const now = new Date('2025-02-02T10:00:00Z');
+  const current = getCurrentReportingWindow('last_year', null, now);
+  const match = resolveReportComparison(
+    'last_year',
+    current,
+    getComparisonReportingWindow('last_year', current, now),
+    now
+  )!;
+  expect(match.mode).toBe('fullCalendar');
+  expect(financialDateKey(match.current.end)).toBe('2024-12-31');
+  expect(financialDateKey(match.previous.end)).toBe('2023-12-31');
 });

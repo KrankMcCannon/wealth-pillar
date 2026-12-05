@@ -41,6 +41,7 @@ test('offers last calendar year and opens empty dates in the current month', asy
   await page.getByRole('button', { name: 'Altro', exact: true }).click();
   await page.getByRole('button', { name: 'Anno scorso', exact: true }).click();
   await expect(page).toHaveURL(/preset=last_year/);
+  await expect(page.getByText(/Confronto tra periodi di calendario completi/)).toBeVisible();
   const previousYear = new Date().getFullYear() - 1;
   await expect(page.getByRole('status').filter({ hasText: `${previousYear}` })).toContainText(
     `${previousYear}`

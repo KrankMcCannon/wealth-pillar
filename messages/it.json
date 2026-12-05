@@ -418,7 +418,10 @@
     "home": "Torna alla home"
   },
   "ReportsContent": {
-    "comparisonMatched": "Confronto a pari giorni: {current} e {previous}",
+    "comparisonFullCalendar": "Confronto tra periodi di calendario completi: {current} e {previous}",
+    "comparisonToDate": "Confronto a pari giorni: {current} e {previous}",
+    "comparisonPreviousRange": "Confronto con il periodo precedente: {current} e {previous}",
+    "comparisonLimited": "Il periodo precedente è più corto. I giorni senza corrispondenza restano nel riepilogo, ma non nella differenza.",
     "headerTitle": "Rapporti",
     "incompleteData": "Alcuni movimenti non rientrano nel calcolo. I totali possono essere parziali.",
     "insightsTitle": "Conti e periodi budget",

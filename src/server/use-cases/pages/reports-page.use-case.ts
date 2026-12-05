@@ -17,12 +17,13 @@ import {
   type ReportsComparison,
 } from '../reports/report.logic';
 import {
-  equalizeReportComparison,
+  resolveReportComparison,
   getComparisonReportingWindow,
   getCurrentReportingWindow,
   DEFAULT_REPORTS_PRESET,
   type ReportsTimePreset,
   type ReportsDateRange,
+  type ReportComparisonMode,
 } from '@/features/reports/utils/reporting-window';
 import type { User } from '@/lib/types';
 
@@ -38,6 +39,7 @@ export interface ReportsPageParams {
 export interface ReportsPageData {
   section: ReportsSectionViewModel;
   comparison: ReportsComparison | null;
+  comparisonMode: ReportComparisonMode | null;
   scope: ReportsScope;
   preset: ReportsTimePreset;
   currentWindow: ReportsDateRange;
@@ -98,7 +100,7 @@ async function getCachedReportsPageData(
     }
   }
 
-  const matched = previous ? equalizeReportComparison(current, previous) : null;
+  const matched = resolveReportComparison(preset, current, previous, now);
   const shorten = matched !== null && matched.current.end.getTime() !== current.end.getTime();
   const [headline = [], prior = [], shortened = []] = await getReportWindowInputs(
     groupId,
@@ -133,6 +135,7 @@ async function getCachedReportsPageData(
           shorten ? undefined : prepared
         )
       : null,
+    comparisonMode: matched?.mode ?? null,
     scope: requestedScope ?? 'all',
     preset,
     currentWindow: dateRange(current),

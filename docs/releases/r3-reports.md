@@ -8,10 +8,17 @@ completati e intervalli personalizzati sono nel selettore Altro.
 ## Cosa legge l’utente
 
 - Il riepilogo mostra tutto l’intervallo scelto: entrate, uscite e saldo
-  dei flussi. Il confronto separato usa lo stesso numero di giorni civili
-  di Roma su entrambi i lati e dichiara le due finestre. Se marzo ha già
-  31 giorni e febbraio ne ha 28, il riepilogo resta 1–31 marzo mentre il
-  confronto usa 1–28 marzo e 1–28 febbraio.
+  dei flussi. Il confronto dichiara sempre entrambe le finestre effettive.
+  Mesi e anni di calendario già chiusi si confrontano interi (anche quando
+  selezionati esattamente da Personalizzato): febbraio 1–28 contro gennaio
+  1–31. La durata del calendario fa parte del consuntivo.
+- Per mese, settimana e anno **in corso**, il confronto si ferma ai giorni
+  in comune secondo il calendario di Roma. Se il mese precedente è più
+  corto, il riepilogo conserva tutti i movimenti e il confronto dichiara
+  esplicitamente quali giorni non hanno una corrispondenza. Le finestre
+  mobili a dodici mesi conservano i propri limiti; un intervallo generico
+  personalizzato si confronta con il blocco subito precedente della stessa
+  durata, senza confonderlo con un consuntivo mensile.
 - **Dove spendi di più** ordina le spese dell’intero intervallo. La pagina
   invia al massimo 12 categorie; le spese rimanenti sono mostrate come
   importo, senza attribuire una rettifica a una categoria inventata.
@@ -22,6 +29,15 @@ completati e intervalli personalizzati sono nel selettore Altro.
 - Ogni importo di categoria apre i contributi paginati di R1 per quella
   finestra. Tornando indietro si ripristinano periodo e prospettiva.
   L’indice dei cicli budget si carica solo quando si apre l’approfondimento.
+
+## Riferimenti per la scelta
+
+[Power BI: mesi di calendario completi](https://learn.microsoft.com/en-us/power-bi/visuals/desktop-slicer-filter-date-range)
+distingue mesi interi da finestre mobili; [NetSuite: periodi di confronto](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_0213040508.html)
+offre mese chiuso contro il precedente; [Oracle Commerce: MTD su MTD](https://docs.oracle.com/cd/E23095_01/Platform.93/ATGCommerceReports/html/s0423reportoutput30.html)
+documenta invece il confronto all’avanzamento. La scelta Wealth Pillar
+combina i due comportamenti per le due domande, con precisione al giorno,
+non al secondo.
 
 ## Letture e verifica
 

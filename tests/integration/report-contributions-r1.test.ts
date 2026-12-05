@@ -223,3 +223,41 @@ it('links the previous and current driver amounts to different exact R1 totals',
     expect(detail.total).toBe(total);
   }
 });
+
+it('includes the last day of the longer closed month in both the driver and its drill-down', async () => {
+  await client`
+    insert into transactions(description,amount,type,category,date,account_id,user_id,group_id)
+    values ('Month end January',91.25,'expense','r1_food','2026-01-31',${memberAccount},${member},${group}),
+           ('Month end February',34.57,'expense','r1_food','2026-02-28',${memberAccount},${member},${group})
+  `;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-03-02T12:00:00Z'));
+  try {
+    const actor = viewer(admin, 'admin');
+    for (const preset of ['last_month', 'custom'] as const) {
+      const result = await getReportsPageDataUseCase(group, [admin, member, otherMember], actor, {
+        preset,
+        customStart: '2026-02-01',
+        customEnd: '2026-02-28',
+      });
+      expect(result.comparisonMode).toBe('fullCalendar');
+      expect(result.comparisonCurrentWindow).toEqual({ start: '2026-02-01', end: '2026-02-28' });
+      expect(result.comparisonWindow).toEqual({ start: '2026-01-01', end: '2026-01-31' });
+      expect(result.comparison?.expenseDelta).toBe(-56.68);
+      expect(result.comparison?.drivers[0]).toMatchObject({
+        previous: 91.25,
+        current: 34.57,
+        delta: -56.68,
+      });
+      const detail = await getReportContributionsPage(actor, {
+        startDate: result.comparisonWindow!.start,
+        endDate: result.comparisonWindow!.end,
+        category,
+      });
+      expect(detail.total).toBe(91.25);
+      expect(detail.rows[0]?.date).toBe('2026-01-31');
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
