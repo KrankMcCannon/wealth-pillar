@@ -1,0 +1,23 @@
+/** @type {Array<[string, string]>} */
+// One contract for selecting the core browser flows and checking the report.
+export const smokeCases = [
+  [
+    'accounts.spec.ts',
+    'persists account defaults and preserves the saved classification on reopen',
+  ],
+  ['dashboard-navigation.spec.ts', 'keeps bottom navigation mounted while switching tabs'],
+  [
+    'modals.spec.ts',
+    'opens notification import with the standard settings panel and no fixed category',
+  ],
+  ['pending-operations.spec.ts', 'retains the same pending operation across two tabs and reload'],
+  [
+    'pending-operations.spec.ts',
+    'blocks a different command in the same slot after reload without persisting payloads',
+  ],
+  ['transactions.spec.ts', 'creates a transaction and keeps it after a reload'],
+  [
+    'transactions.spec.ts',
+    'updates its own transaction, cancels deletion and then deletes it persistently',
+  ],
+];

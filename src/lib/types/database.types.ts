@@ -493,16 +493,25 @@ export interface Database {
           symbol: string;
           data: Json;
           last_updated: string;
+          last_checked_at: string | null;
+          refresh_lease_until: string | null;
+          refresh_lease_id: string | null;
         };
         Insert: {
           symbol: string;
           data?: Json;
           last_updated?: string;
+          last_checked_at?: string | null;
+          refresh_lease_until?: string | null;
+          refresh_lease_id?: string | null;
         };
         Update: {
           symbol?: string;
           data?: Json;
           last_updated?: string;
+          last_checked_at?: string | null;
+          refresh_lease_until?: string | null;
+          refresh_lease_id?: string | null;
         };
       };
       available_shares: {

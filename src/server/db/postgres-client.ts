@@ -4,7 +4,7 @@ import { validateDatabaseUrl } from './connection-config';
 import { supabaseRootCa } from './supabase-root-ca';
 
 /** Postgres.js 4 uses seconds for pool waits; PostgreSQL GUCs use milliseconds. */
-export function createPostgresClient(url: string, overrides: Options = {}) {
+export function createPostgresClient(url: string, overrides: Options = {}, startupSettings = true) {
   const endpoint = url ? validateDatabaseUrl(url) : null;
   const local = endpoint && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
   const transactionPooler = endpoint?.port === '6543';
@@ -33,13 +33,14 @@ export function createPostgresClient(url: string, overrides: Options = {}) {
     ...overrides,
     connection: {
       application_name: 'wealth-pillar',
-      ...(!transactionPooler && {
-        TimeZone: 'UTC',
-        statement_timeout: 10_000,
-        lock_timeout: 5_000,
-        idle_in_transaction_session_timeout: 15_000,
-        transaction_timeout: 15_000,
-      }),
+      ...(startupSettings &&
+        !transactionPooler && {
+          TimeZone: 'UTC',
+          statement_timeout: 10_000,
+          lock_timeout: 5_000,
+          idle_in_transaction_session_timeout: 15_000,
+          transaction_timeout: 15_000,
+        }),
       ...overrides.connection,
     },
   });

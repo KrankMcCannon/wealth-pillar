@@ -6,21 +6,21 @@ import { cn } from '@/lib/utils';
 import { formModalStyles as s } from '@/components/form/form-modal-styles';
 import { ModalFieldError } from './modal-field-error';
 
-export interface ModalCheckboxFieldProps<T extends FieldValues> {
-  control: Control<T>;
+export interface ModalCheckboxFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
+  control: Control<T, unknown, TOutput>;
   name: FieldPath<T>;
   label: string;
   disabled?: boolean;
   hint?: string;
 }
 
-export function ModalCheckboxField<T extends FieldValues>({
+export function ModalCheckboxField<T extends FieldValues, TOutput extends FieldValues = T>({
   control,
   name,
   label,
   disabled,
   hint,
-}: Readonly<ModalCheckboxFieldProps<T>>) {
+}: Readonly<ModalCheckboxFieldProps<T, TOutput>>) {
   const {
     field,
     fieldState: { error },

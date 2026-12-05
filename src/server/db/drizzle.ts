@@ -4,8 +4,13 @@ import { createPostgresClient } from './postgres-client';
 import { schemaBundle } from './schema-bundle';
 import { installDatabaseTelemetry } from './telemetry';
 import { createManagedPostgresClient } from './managed-postgres-client';
+import { requireRuntimeTarget } from './deployment-target';
 
-const connectionString = process.env.DATABASE_URL;
+// The non-secret fingerprint is baked into the Netlify artifact at build time.
+const deploymentTarget = process.env.WP_RUNTIME_DB_TARGET_SHA256;
+const connectionString = deploymentTarget
+  ? requireRuntimeTarget(process.env.DATABASE_URL, deploymentTarget)
+  : process.env.DATABASE_URL;
 
 if (!connectionString && process.env.NODE_ENV !== 'test') {
   throw new Error('DATABASE_URL is not set');

@@ -1,9 +1,14 @@
 import createNextIntlPlugin from 'next-intl/plugin';
 import type { NextConfig } from 'next';
+import { expectedDeploymentFingerprint } from './src/server/db/deployment-target';
 
 const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
+  // Only a non-secret digest is embedded; DATABASE_URL stays server-side at runtime.
+  ...(process.env.NETLIFY === 'true' && {
+    env: { WP_RUNTIME_DB_TARGET_SHA256: expectedDeploymentFingerprint(process.env) },
+  }),
   reactCompiler: true,
   cacheComponents: true,
   // Prefetch tab shells (loading.tsx), not full dynamic RSC, so clicks paint immediately.

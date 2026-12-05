@@ -1,14 +1,8 @@
+import { fetchMarketJson, type MarketRequestPolicy } from '@/lib/market-provider-request';
 import type { ExchangeRate } from './types';
 const API = 'https://api.frankfurter.dev/v2';
 
-export type ExchangeRateFetchOptions = {
-  /** Number of retries for network errors, timeouts, 429s and server errors. */
-  retries?: number;
-  /** Per-attempt request timeout. */
-  timeoutMs?: number;
-  /** Base delay for exponential backoff; zero is useful for deterministic tests. */
-  retryDelayMs?: number;
-};
+export type ExchangeRateFetchOptions = MarketRequestPolicy;
 
 /** Only currency codes and dates leave the server; no amounts or personal data. */
 export async function fetchExchangeRates(
@@ -24,31 +18,12 @@ export async function fetchExchangeRates(
     query.set('from', from);
     query.set('to', new Date().toISOString().slice(0, 10));
   }
-  const retries = Math.max(0, Math.min(3, Math.trunc(options.retries ?? 0)));
-  const timeoutMs = options.timeoutMs ?? 5000;
-  const retryDelayMs = options.retryDelayMs ?? 500;
-  let response: Response | undefined;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      response = await fetch(`${API}/rates?${query}`, {
-        signal: AbortSignal.timeout(timeoutMs),
-        next: { revalidate: 3600 },
-      });
-    } catch {
-      if (attempt === retries) throw new Error('EXCHANGE_RATE_UNAVAILABLE');
-      await new Promise((resolve) => setTimeout(resolve, retryDelayMs * 2 ** attempt));
-      continue;
-    }
-    if (response?.ok) break;
-    const retryableStatus = response?.status === 429 || (response?.status ?? 0) >= 500;
-    if (!retryableStatus || attempt === retries) throw new Error('EXCHANGE_RATE_UNAVAILABLE');
-    response = undefined;
-    await new Promise((resolve) => setTimeout(resolve, retryDelayMs * 2 ** attempt));
-  }
-  if (!response?.ok) throw new Error('EXCHANGE_RATE_UNAVAILABLE');
-  const raw: unknown = await response.json().catch(() => {
+  let raw: unknown;
+  try {
+    raw = await fetchMarketJson(`${API}/rates?${query}`, 3600, { timeoutMs: 5000, ...options });
+  } catch {
     throw new Error('EXCHANGE_RATE_UNAVAILABLE');
-  });
+  }
   const today = new Date().toISOString().slice(0, 10);
   const rows = (Array.isArray(raw) ? raw : []).filter((row): row is ExchangeRate => {
     if (!row || typeof row !== 'object') return false;

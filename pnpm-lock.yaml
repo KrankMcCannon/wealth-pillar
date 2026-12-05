@@ -10,6 +10,7 @@ overrides:
   minimatch@<9: file:tools/minimatch-compat
   minimatch@>=9 <11.0.1: ^11.0.1
   cross-spawn@>=7.0.0 <7.1.2: ^7.1.2
+  ws@>=8.0.0 <8.23.0: ^8.23.0
 
 importers:
 
@@ -5309,8 +5310,8 @@ packages:
     resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
     engines: {node: '>=10'}
 
-  ws@8.22.0:
-    resolution: {integrity: sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==}
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -9128,7 +9129,7 @@ snapshots:
       lz-utils: 2.1.1
       monocart-locator: 1.0.6
       node-stream-zip: 1.16.0
-      ws: 8.22.0
+      ws: 8.23.0
       yazl: 3.3.1
     transitivePeerDependencies:
       - bufferutil
@@ -10341,7 +10342,7 @@ snapshots:
       strip-ansi: 6.0.1
     optional: true
 
-  ws@8.22.0: {}
+  ws@8.23.0: {}
 
   xlsx@file:vendor/xlsx-0.20.3.tgz: {}
 

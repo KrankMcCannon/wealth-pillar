@@ -50,7 +50,9 @@ function ModalRenderer() {
 
       {modal === 'recurring' && <RecurringFormModal isOpen onClose={closeModal} editId={editId} />}
 
-      {modal === 'account' && <AccountFormModal isOpen onClose={closeModal} editId={editId} />}
+      {modal === 'account' && (
+        <AccountFormModal key={editId ?? 'create'} isOpen onClose={closeModal} editId={editId} />
+      )}
 
       {modal === 'import' && <ImportModal isOpen onClose={closeModal} />}
 

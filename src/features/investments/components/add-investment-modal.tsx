@@ -51,6 +51,7 @@ const createInvestmentSchema = (t: ReturnType<typeof useTranslations>) =>
       ),
     created_at: z.string().min(1, t('validation.dateRequired')),
     currency: z.enum(CURRENCIES),
+    expectedVersion: z.string().nullable().optional(),
   });
 
 interface AddInvestmentModalProps {
@@ -136,7 +137,8 @@ export default function AddInvestmentModal({
     editId,
     onClose,
     buildPayload,
-    createAction: createInvestmentAction,
+    createAction: ({ expectedVersion: _version, ...payload }, operationId) =>
+      createInvestmentAction(payload, operationId),
     updateAction: (id, payload, operationId) =>
       updateInvestmentAction({ id, ...payload }, operationId),
     getSuccessToast,

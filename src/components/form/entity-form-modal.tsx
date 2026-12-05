@@ -43,18 +43,21 @@ export interface EntityFormModalFooterActions {
   openDeleteDialog?: () => void;
 }
 
-export interface EntityFormModalProps<T extends FieldValues> {
+export interface EntityFormModalProps<
+  TInput extends FieldValues,
+  TOutput extends FieldValues = TInput,
+> {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   description?: string;
-  schema: ZodType<T, T>;
-  defaultValues: DefaultValues<T>;
-  resetValues?: DefaultValues<T>;
-  onSubmit: EntityFormSubmitHandler<T>;
-  children: (form: UseFormReturn<T>) => ReactNode;
+  schema: ZodType<TOutput, TInput>;
+  defaultValues: DefaultValues<TInput>;
+  resetValues?: DefaultValues<TInput>;
+  onSubmit: EntityFormSubmitHandler<TOutput, TInput>;
+  children: (form: UseFormReturn<TInput, unknown, TOutput>) => ReactNode;
   footer?: (
-    form: UseFormReturn<T>,
+    form: UseFormReturn<TInput, unknown, TOutput>,
     isSubmitting: boolean,
     actions: EntityFormModalFooterActions
   ) => ReactNode;
@@ -74,12 +77,12 @@ export interface EntityFormModalProps<T extends FieldValues> {
         title: string;
         backLabel: string;
         onBack: () => void;
-        render: (form: UseFormReturn<T>) => ReactNode;
+        render: (form: UseFormReturn<TInput, unknown, TOutput>) => ReactNode;
       }
     | undefined;
 }
 
-export function EntityFormModal<T extends FieldValues>({
+export function EntityFormModal<TInput extends FieldValues, TOutput extends FieldValues = TInput>({
   isOpen,
   onClose,
   title,
@@ -102,14 +105,14 @@ export function EntityFormModal<T extends FieldValues>({
   loadFailed = false,
   onRetryLoad,
   step,
-}: EntityFormModalProps<T>) {
+}: EntityFormModalProps<TInput, TOutput>) {
   const tStatus = useTranslations('FormStatus');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteOutcomeUncertain, setDeleteOutcomeUncertain] = useState(false);
   const [canRetryDelete, setCanRetryDelete] = useState(false);
 
-  const form = useForm<T>({
+  const form = useForm<TInput, unknown, TOutput>({
     resolver: zodResolver(schema),
     defaultValues,
   });
@@ -269,7 +272,9 @@ export function EntityFormModal<T extends FieldValues>({
                   {tStatus('verifyOutcome')}
                 </button>
               ) : null}
-              {!deleteOutcomeUncertain && recoveryState === 'verify' && onSubmit.verifyPending ? (
+              {!deleteOutcomeUncertain &&
+              (recoveryState === 'verify' || recoveryState === 'reenter') &&
+              onSubmit.verifyPending ? (
                 <button
                   type="button"
                   className="min-h-11 self-start underline"

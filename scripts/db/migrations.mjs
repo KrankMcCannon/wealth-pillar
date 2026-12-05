@@ -65,19 +65,33 @@ async function assertLegacyJournal(executor) {
     throw new Error('Unknown historical migration; adoption refused');
 }
 
-/** Administrative executor only. The caller owns the outer transaction. */
+/**
+ * Administrative executor only. The caller owns the outer transaction.
+ * @param {import('postgres').TransactionSql} executor
+ * @param {string} [mode]
+ * @param {number} [targetVersion]
+ * @param {(file: ReturnType<typeof migrationFiles>[number]) => Promise<void | (() => Promise<void> | void)>} [beforeMigration]
+ */
 export async function migrateDatabase(
   executor,
   mode = 'migrate',
-  targetVersion = Number.MAX_SAFE_INTEGER
+  targetVersion = Number.MAX_SAFE_INTEGER,
+  beforeMigration
 ) {
   if (!['migrate', 'adopt', 'verify'].includes(mode))
     throw new Error('Expected migrate, adopt or verify');
+  // Catalog deparsing depends on search_path (e.g. extensions.uuid_generate_v4).
+  // Use the baseline path for both fresh installs and later standalone verification.
+  await executor`set local search_path = public, extensions`;
   const [version] = await executor`select current_setting('server_version_num')::int as version`;
   if (version.version < 170000) throw new Error('PostgreSQL 17 or newer is required');
-  await executor`select pg_advisory_xact_lock(hashtextextended('wealth-pillar:migrations', 0))`;
   await executor`set local lock_timeout = '5s'`;
   await executor`set local statement_timeout = '60s'`;
+  if (mode === 'verify') {
+    await executor`select pg_advisory_xact_lock_shared(hashtextextended('wealth-pillar:migrations', 0))`;
+  } else {
+    await executor`select pg_advisory_xact_lock(hashtextextended('wealth-pillar:migrations', 0))`;
+  }
   await assertLegacyJournal(executor);
   const files = migrationFiles().filter((file) => file.version <= targetVersion);
   const [journal] =
@@ -122,7 +136,9 @@ export async function migrateDatabase(
   if (mode === 'adopt' || mode === 'verify')
     return { applied: applied.length, pending: files.length - applied.length };
   for (const file of files.slice(applied.length)) {
+    const verify = await beforeMigration?.(file);
     await executor.unsafe(file.sql);
+    if (verify) await verify();
     assertMigrationCatalog(
       file.catalog,
       await readCatalog(executor),

@@ -3,6 +3,15 @@ import { renderHook, act } from '@testing-library/react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useEntityFormSubmit } from './use-entity-form-submit';
 
+vi.mock('@/providers/user-provider', () => ({ useCurrentUser: vi.fn() }));
+vi.mock('@/lib/utils/pending-financial-operations', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/utils/pending-financial-operations')>()),
+  findPendingFinancialSlot: vi.fn().mockResolvedValue(undefined),
+  verifyRegisteredFinancialOperation: vi.fn(),
+  runPendingFinancialOperation: vi.fn(),
+  verifyPendingFinancialOperation: vi.fn(),
+  replayPendingFinancialOperation: vi.fn(),
+}));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 
 const toastMock = vi.fn();
@@ -222,6 +231,78 @@ it('holds ownership across remounts and rolls back only a confirmed late failure
     expect(refreshAfterUncertain).toHaveBeenCalledTimes(2);
     second.unmount();
   } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('replays the exact confirmed command and ID while the first transport is unresolved', async () => {
+  vi.useFakeTimers();
+  const id = '00000000-0000-4000-8000-000000000001';
+  const form = createFormMock();
+  form.getValues = vi.fn(() => ({ name: 'changed draft' })) as unknown as typeof form.getValues;
+  const onClose = vi.fn();
+  const buildPayload = vi.fn((values: FormValues) => ({ ...values }));
+  let original!: (value: { data: { id: string }; error: null }) => void;
+  const createAction = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          original = resolve;
+        })
+    )
+    .mockResolvedValueOnce({ data: { id: 'authoritative' }, error: null });
+  const actor = (await import('@/providers/user-provider')).useCurrentUser;
+  vi.mocked(actor).mockReturnValueOnce({ id: 'owner', group_id: 'group' } as never);
+  vi.mocked(actor).mockReturnValue({ id: 'owner', group_id: 'group' } as never);
+  const registry = await import('@/lib/utils/pending-financial-operations');
+  vi.mocked(registry.runPendingFinancialOperation).mockImplementation(
+    (_scope, _kind, _payload, execute, acquired) => {
+      acquired?.(id, false);
+      return execute(id);
+    }
+  );
+  vi.mocked(registry.verifyPendingFinancialOperation).mockResolvedValue({ status: 'unconfirmed' });
+  vi.mocked(registry.replayPendingFinancialOperation).mockImplementation(
+    (_scope, _kind, _payload, operationId, execute) => execute(operationId)
+  );
+  const { result } = renderHook(() =>
+    useEntityFormSubmit<FormValues, FormValues, { id: string }>({
+      isEditMode: false,
+      operationKinds: { create: 'create', update: 'update' },
+      onClose,
+      buildPayload,
+      createAction,
+      updateAction: vi.fn(),
+      getSuccessToast: () => ({ title: 'saved', description: 'done' }),
+      errorToast: { title: 'error' },
+      unknownErrorMessage: 'error',
+    })
+  );
+  try {
+    await act(async () => {
+      const first = result.current({ name: 'confirmed' }, form);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await first;
+    });
+    expect(result.current.recoveryState).toBe('verify');
+    await act(async () => {
+      await result.current.verifyPending?.(form);
+    });
+    expect(result.current.recoveryState).toBe('retry');
+    await act(async () => {
+      await result.current.retryPending?.(form);
+    });
+    expect(createAction.mock.calls).toEqual([
+      [{ name: 'confirmed' }, id],
+      [{ name: 'confirmed' }, id],
+    ]);
+    expect(buildPayload).toHaveBeenCalledTimes(1);
+    expect(form.getValues).not.toHaveBeenCalled();
+    await act(async () => original({ data: { id: 'late' }, error: null }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.mocked(actor).mockReset();
     vi.useRealTimers();
   }
 });

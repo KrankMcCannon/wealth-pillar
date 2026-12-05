@@ -38,7 +38,8 @@ export interface AssetAllocationSlice {
 export interface PortfolioResult {
   investments: EnrichedInvestment[];
   summary: PortfolioSummary;
-  assetAllocation: AssetAllocationSlice[];
+  investedAllocation: AssetAllocationSlice[];
+  marketValueAllocation: AssetAllocationSlice[] | null;
 }
 
 export interface InvestmentsOverviewResult extends PortfolioResult {

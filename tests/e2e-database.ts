@@ -6,7 +6,11 @@ import { requireE2EEnvironment } from './e2e-environment';
 
 export function fixtureDatabase() {
   requireE2EEnvironment();
-  return postgres(process.env.DATABASE_URL!, { prepare: false, max: 2, onnotice: () => {} });
+  return postgres(process.env.E2E_DATABASE_ADMIN_URL!, {
+    prepare: false,
+    max: 2,
+    onnotice: () => {},
+  });
 }
 export async function seedE2EDatabase(clerkId: string, email: string) {
   const db = fixtureDatabase();
@@ -20,7 +24,18 @@ export async function seedE2EDatabase(clerkId: string, email: string) {
     ownsDatabase = true;
     // Playwright's CommonJS transform cannot load import.meta from the native
     // migration modules. Run the same migrator in a native Node ESM process.
-    await promisify(execFile)(process.execPath, ['tests/e2e-migrate.mjs']);
+    const run = promisify(execFile);
+    const migration = await run(process.execPath, ['tests/e2e-migrate.mjs']);
+    process.stdout.write(migration.stdout);
+    // Verify the committed fixture from a new read-only admin transaction, just
+    // as release operators do. Same-transaction tests can hide session drift.
+    await run(
+      process.execPath,
+      ['--import', 'tsx', 'scripts/db/migrate.ts', 'verify', '--require-current'],
+      {
+        env: { ...process.env, DATABASE_ADMIN_URL: process.env.E2E_DATABASE_ADMIN_URL },
+      }
+    );
     const groupId = randomUUID();
     const userId = randomUUID();
     const accountId = randomUUID();

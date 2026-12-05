@@ -10,6 +10,7 @@ import { InvestmentRepository } from '@/server/repositories/investment.repositor
 import { getBatchMarketDataUseCase } from '../market-data/market-data.use-cases';
 
 vi.mock('@/server/repositories/db-executor', () => ({
+  consistentFinancialRead: (work: (tx: object) => unknown) => work({}),
   financialTransaction: (work: (tx: object) => unknown) => work({}),
 }));
 
@@ -24,7 +25,6 @@ vi.mock('@/server/repositories/investment.repository', () => ({
     update: vi.fn(),
     create: vi.fn(),
     findByUsers: vi.fn(),
-    getTotalsByUsers: vi.fn(),
   },
 }));
 
@@ -64,11 +64,6 @@ describe('resolveInvestmentsTargetUserIds', () => {
 describe('getInvestmentsOverviewUseCase', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(InvestmentRepository.getTotalsByUsers).mockResolvedValue({
-      totalInvested: 100,
-      totalTaxPaid: 0,
-      count: 1,
-    });
   });
 
   it('deduplicates repository and market fetches', async () => {
@@ -100,7 +95,8 @@ describe('getInvestmentsOverviewUseCase', () => {
     const result = await getInvestmentsOverviewUseCase('user-1');
 
     expect(InvestmentRepository.findByUser).toHaveBeenCalledTimes(1);
-    expect(InvestmentRepository.getTotalsByUsers).toHaveBeenCalledWith(['user-1']);
+    expect(result.summary.totalInvested).toBe(100);
+    expect(result.summary.totalReturn).toBe(-90);
     expect(getBatchMarketDataUseCase).toHaveBeenCalledTimes(1);
     expect(getBatchMarketDataUseCase).toHaveBeenCalledWith(['AAA']);
     expect(result.investments).toHaveLength(1);
@@ -123,7 +119,10 @@ describe('getInvestmentsOverviewUseCase', () => {
     await getInvestmentsOverviewUseCase(['user-1', 'user-2']);
 
     expect(InvestmentRepository.findByUsers).toHaveBeenCalledTimes(1);
-    expect(InvestmentRepository.findByUsers).toHaveBeenCalledWith(['user-1', 'user-2']);
+    expect(InvestmentRepository.findByUsers).toHaveBeenCalledWith(
+      ['user-1', 'user-2'],
+      expect.any(Object)
+    );
     expect(InvestmentRepository.findByUser).not.toHaveBeenCalled();
   });
 });
@@ -139,9 +138,10 @@ describe('investment purchase rates', () => {
     await updateInvestmentUseCase('lot', 'owner', { name: 'Renamed' });
     expect(InvestmentRepository.update).toHaveBeenCalledWith(
       'lot',
-      expect.objectContaining({ currency_rate: '0.86' }),
+      expect.objectContaining({ currency_rate: undefined }),
       'owner',
-      expect.any(Object)
+      expect.any(Object),
+      null
     );
   });
   it('obtains purchase FX automatically and ignores a client-supplied fixed rate', async () => {
@@ -165,7 +165,8 @@ describe('investment purchase rates', () => {
       'lot',
       expect.objectContaining({ currency_rate: '0.86' }),
       'owner',
-      expect.any(Object)
+      expect.any(Object),
+      null
     );
   });
   it('does not write a guessed rate when the free provider is unavailable', async () => {
