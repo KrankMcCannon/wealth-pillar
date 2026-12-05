@@ -106,7 +106,7 @@ test.describe('Dashboard navigation', () => {
     const navHandle = await navElement.elementHandle();
     expect(navHandle).not.toBeNull();
 
-    await navElement.getByRole('link', { name: /Movimenti|Activity/i }).click();
+    await navElement.getByRole('link', { name: 'Movimenti' }).click();
     await page.waitForURL(/\/transactions/, { timeout: 10000 });
 
     const stillConnected = await page.evaluate((element) => element.isConnected, navHandle);

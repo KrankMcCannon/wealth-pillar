@@ -136,7 +136,7 @@ test('keeps both tabs readable on mobile and desktop and recovers from an empty 
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
-    await expect(page.getByRole('heading', { name: 'Transazioni', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Movimenti', exact: true })).toBeVisible();
     await expect(page.getByText('Totale caricato', { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`transactions-${width}.png`) });
     await page.getByRole('tab', { name: 'Ricorrenti', exact: true }).click();
