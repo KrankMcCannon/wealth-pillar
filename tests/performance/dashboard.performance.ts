@@ -11,8 +11,8 @@ type Mode = (typeof modes)[number];
 type Route = {
   label: string;
   path: string;
-  waitForContent: (page: Page) => Promise<void>;
-  link?: string;
+  ready: Readonly<{ selector: string; textPattern: string }>;
+  viaMainNav?: boolean;
 };
 type Sample = {
   contentMs: number;
@@ -49,7 +49,8 @@ async function measure(page: Page, route: Route, mode: Mode): Promise<Sample> {
     await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toBeVisible();
     const link = page
       .getByRole('navigation', { name: 'Navigazione principale' })
-      .getByRole('link', { name: route.link!, exact: true });
+      .getByRole('link')
+      .and(page.locator(`a[href=${JSON.stringify(target.pathname)}]`));
     const targetHref = await link.getAttribute('href');
     if (!targetHref || new URL(targetHref, origin).pathname !== target.pathname)
       throw new Error('Browser baseline link no longer points to its expected route');
@@ -70,7 +71,22 @@ async function measure(page: Page, route: Route, mode: Mode): Promise<Sample> {
 
   await page.waitForURL(target.href);
   requireLocal(page.url());
-  await route.waitForContent(page);
+  // Assertions retry with backoff and can quantize the sample into large
+  // buckets. Observe actual visible ledger text on the browser paint clock.
+  const visible = await page.waitForFunction(
+    ({ selector, textPattern }) => {
+      const pattern = new RegExp(textPattern);
+      return Array.from(document.querySelectorAll(selector)).some(
+        (element) =>
+          element.getClientRects().length > 0 &&
+          getComputedStyle(element).visibility === 'visible' &&
+          pattern.test(element.textContent ?? '')
+      );
+    },
+    route.ready,
+    { polling: 'raf', timeout: 10_000 }
+  );
+  await visible.dispose();
   // Measure on a paint frame after the content wait, not when the app shell
   // or a loading fallback alone first arrives.
   const timings = await page.evaluate(
@@ -122,54 +138,36 @@ test('captures an authenticated synthetic mobile navigation baseline', async ({
     {
       label: 'home',
       path: '/it/home',
-      waitForContent: async (page) =>
-        expect(
-          page
-            .locator('section[aria-labelledby="home-spendable-heading"]')
-            .getByText(/\d.*€/)
-            .first()
-        ).toBeVisible(),
+      ready: {
+        selector: 'section[aria-labelledby="home-spendable-heading"]',
+        textPattern: '[0-9].*€',
+      },
     },
     {
       label: 'reports',
       path: '/it/reports',
-      link: 'Rapporti',
-      waitForContent: async (page) =>
-        expect(
-          page.locator('section[aria-labelledby="reports-hero-heading"]').getByText(/\d.*€/).first()
-        ).toBeVisible(),
+      viaMainNav: true,
+      ready: {
+        selector: 'section[aria-labelledby="reports-hero-heading"]',
+        textPattern: '[0-9].*€',
+      },
     },
     {
       label: 'transactions',
       path: '/it/transactions',
-      link: 'Transazioni',
-      waitForContent: async (page) =>
-        expect(
-          page
-            .locator('#main-transactions')
-            .getByText(/E2E Seed/)
-            .first()
-        ).toBeVisible(),
+      viaMainNav: true,
+      ready: { selector: '#main-transactions', textPattern: 'E2E Seed' },
     },
     {
       label: 'budgets',
       path: '/it/budgets',
-      link: 'Budget',
-      waitForContent: async (page) =>
-        expect(
-          page.getByRole('link', { name: /Apri dettagli budget: E2E Food Budget/ })
-        ).toBeVisible(),
+      viaMainNav: true,
+      ready: { selector: 'a[href^="/it/budgets/"]', textPattern: 'E2E Food Budget' },
     },
     {
       label: 'account-detail',
       path: `/it/accounts/${encodeURIComponent(fixture.accountId)}`,
-      waitForContent: async (page) =>
-        expect(
-          page
-            .locator('#main-account-detail')
-            .getByText(/E2E Seed/)
-            .first()
-        ).toBeVisible(),
+      ready: { selector: '#main-account-detail', textPattern: 'E2E Seed' },
     },
   ];
 
@@ -190,7 +188,7 @@ test('captures an authenticated synthetic mobile navigation baseline', async ({
         await setupClerkTestingToken({ page });
         direct.push(await measure(page, route, 'fresh-context'));
         reload.push(await measure(page, route, 'same-context-reload'));
-        if (route.link) links.push(await measure(page, route, 'hydrated-link'));
+        if (route.viaMainNav) links.push(await measure(page, route, 'hydrated-link'));
         if (outsideLocalhost) throw new Error('Browser baseline left the local measured origin');
       } finally {
         // Clerk intercepts FAPI with a route. Closing it mid-flight causes
@@ -219,7 +217,7 @@ test('captures an authenticated synthetic mobile navigation baseline', async ({
     host: { platform: process.platform, architecture: process.arch, node: process.version },
     network: 'unthrottled loopback; not mobile field data',
     timing:
-      'From document navigation start or a hydrated link click to two animation frames after a meaningful data selector is visible.',
+      'From document navigation start or a hydrated link click to two animation frames after a paint-frame observer sees the expected visible data.',
     results: results.map(({ route, mode, samples }) => {
       const durations = samples.map(({ contentMs }) => contentMs);
       return {
