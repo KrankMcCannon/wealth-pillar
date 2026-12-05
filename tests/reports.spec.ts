@@ -92,6 +92,12 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
   const changes = page.getByRole('region', { name: 'Cosa è cambiato' });
   await expect(changes).toBeVisible();
   await expect(page.getByText(/Confronto a pari giorni/)).toBeVisible();
+  for (const width of [390, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
   await page
     .getByRole('region', { name: 'Dove spendi di più' })
     .getByRole('link', { name: /E2E Food/ })

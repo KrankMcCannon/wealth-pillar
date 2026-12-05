@@ -198,3 +198,28 @@ it('reconciles the scoped R3 projections and both independent windows with R1 de
     expect(result.comparisonWindow).toEqual({ start: '2026-03-28', end: '2026-03-28' });
   }
 });
+
+it('links the previous and current driver amounts to different exact R1 totals', async () => {
+  const actor = viewer(admin, 'admin');
+  const result = await getReportsPageDataUseCase(group, [admin, member, otherMember], actor, {
+    preset: 'custom',
+    customStart: '2026-03-30',
+    customEnd: '2026-03-30',
+  });
+  const row = result.comparison!.drivers[0]!;
+  expect(row).toMatchObject({ id: category, previous: 3.5, current: 500, delta: 496.5 });
+  expect(result.comparison?.expenseDelta).toBe(496.43);
+  expect(result.comparison?.otherExpenseDelta).toBe(-0.07);
+
+  for (const [bounds, total] of [
+    [result.comparisonWindow!, row.previous],
+    [result.comparisonCurrentWindow!, row.current],
+  ] as const) {
+    const detail = await getReportContributionsPage(actor, {
+      startDate: bounds.start,
+      endDate: bounds.end,
+      category: row.id,
+    });
+    expect(detail.total).toBe(total);
+  }
+});
