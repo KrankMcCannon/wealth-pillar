@@ -54,10 +54,16 @@ test('smoke cannot pass with only setup/teardown, skipped, missing or flaky case
   ]) {
     assert.throws(() => testEvidence('smoke', { stats: { ...passing, ...override }, suites }));
   }
-  assert.throws(
-    () => testEvidence('smoke', { stats: passing, suites: [{ specs: specs.slice(1) }] }),
-    /Missing passing smoke case: accounts.spec.ts/
+  assert.equal(
+    testEvidence('smoke', { stats: passing, suites: [{ specs: [...specs].reverse() }] }),
+    passing.expected
   );
+  for (const [file, title] of smokeCases) {
+    const remaining = specs.filter((spec) => spec.file !== file || spec.title !== title);
+    assert.throws(() => testEvidence('smoke', { stats: passing, suites: [{ specs: remaining }] }), {
+      message: `Missing passing smoke case: ${file} > ${title}`,
+    });
+  }
   assert.throws(
     () => testEvidence('smoke', { stats: passing, suites: [{ specs: specs.slice(0, -1) }] }),
     /Missing passing smoke cleanup project/
