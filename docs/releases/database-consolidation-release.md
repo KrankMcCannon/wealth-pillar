@@ -1,7 +1,7 @@
 # Database consolidation: release procedure
 
 This is a preparation and review procedure, not authorization to change a hosted
-database, provision paid features, modify Netlify, or deploy. Use a separate
+database, provision paid features, modify hosting, or deploy. Use a separate
 Preview database first. Never print URLs, credentials, SQL parameters or financial
 rows in logs or tickets.
 
@@ -19,10 +19,9 @@ rows in logs or tickets.
    interrupt busy workloads; choose a maintenance window and observe blockers.
    The preflight compares the legacy group-member array with `users.group_id`;
    later membership changes maintain the legacy array for rollback compatibility.
-4. Verify the Netlify plan supports the Frankfurt Functions region, connection
-   budget and direct network path. DNS previously returned IPv6 only for the
-   direct endpoint; verify IPv6 and TLS in the deployed Preview. If the path needs
-   the paid IPv4 add-on, obtain explicit cost approval before enabling it.
+4. Verify the Frankfurt Functions region and the connection budget in the
+   [production runbook](vercel-production.md). Keep TLS verification enabled.
+   Do not provision paid networking without explicit approval.
 5. Configure a Preview with separate test data and secrets, then validate region,
    certificate, repeated warm invocations, connections, permissions, recovery and
    server-side p95. Compare against an equivalent pre-change workload. The local
@@ -99,7 +98,7 @@ separate from `DATABASE_URL`; never use the runtime role for DDL.
 4. `pnpm db:verify` checks the journal and final catalog. Compare association
    backfills and accounting invariants using aggregate-only checks. Keep the legacy
    columns and sync triggers in place for application rollback.
-5. With a separately approved deployment, set the Functions region and direct
+5. With a separately approved deployment, verify the Functions region and restricted
    runtime URL, deploy, and verify functionality, role grants, TLS and connections.
    Verify the default pool watchdog with Preview fault tests before production;
    enable telemetry for that validation. The

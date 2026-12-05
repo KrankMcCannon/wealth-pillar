@@ -24,7 +24,9 @@ describe('opt-in performance telemetry', () => {
 
   it('records only allowed timings and an outcome; isolates concurrent flows', async () => {
     vi.stubEnv('WP_PERF_TELEMETRY', 'true');
-    vi.stubEnv('AWS_REGION', 'eu-central-1');
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('VERCEL_REGION', 'fra1');
+    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'a'.repeat(40));
     vi.mocked(headers).mockResolvedValue(new Headers({ 'x-wealth-request-id': requestId }));
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const secret = 'never record a description or amount';
@@ -53,7 +55,8 @@ describe('opt-in performance telemetry', () => {
           requestId,
           flow: 'reference-data',
           outcome: 'completed',
-          region: 'eu-central-1',
+          region: 'fra1',
+          commit: 'a'.repeat(40),
           stagesMs: { 'used-categories': expect.any(Number) },
         }),
         expect.objectContaining({

@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { buildHostedRelease, RELEASE_CONTRACT } from './netlify-build.mjs';
+import { buildHostedRelease, RELEASE_CONTRACT } from './hosted-build.mjs';
 
 export function resolveVercelRelease(env) {
   if (

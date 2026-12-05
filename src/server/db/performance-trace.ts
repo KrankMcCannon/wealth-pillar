@@ -91,8 +91,8 @@ export function tracePerformance<T>(
     } finally {
       try {
         const vercel = process.env.VERCEL === '1';
-        const region = vercel ? process.env.VERCEL_REGION : process.env.AWS_REGION;
-        const commit = vercel ? process.env.VERCEL_GIT_COMMIT_SHA : process.env.COMMIT_REF;
+        const region = vercel ? process.env.VERCEL_REGION : undefined;
+        const commit = vercel ? process.env.VERCEL_GIT_COMMIT_SHA : undefined;
         // eslint-disable-next-line no-console -- opt-in allowlisted performance record
         console.info(
           JSON.stringify({
@@ -103,11 +103,7 @@ export function tracePerformance<T>(
             durationMs: round(performance.now() - start),
             outcome,
             firstInRuntimeForFlow,
-            region:
-              region &&
-              (vercel ? /^[a-z]{3}\d+$/.test(region) : /^[a-z]{2}(?:-[a-z]+)+-\d+$/.test(region))
-                ? region
-                : null,
+            region: region && /^[a-z]{3}\d+$/.test(region) ? region : null,
             stagesMs: Object.fromEntries(
               Object.entries(active.stages).map(([key, ms]) => [key, round(ms)])
             ),

@@ -21,7 +21,7 @@ into the app's `.env`, the clipboard of a shared session, chat, logs, or a
 For hosted operation, create the GitHub environment `production-db` and
 restrict its deployment branches to **master only** before adding the
 `DATABASE_MIGRATION_URL` environment secret. Do not install it as a repository
-secret or reuse Netlify runtime credentials. Protect `master` with Quality
+secret or reuse hosted runtime credentials. Protect `master` with Quality
 required and review code that executes in the production job. Add an approval
 gate if available and desired. The workflow must exist on the default branch
 before it can be dispatched. There is no new Supabase project.
@@ -44,10 +44,13 @@ connection while committing leaves the outcome unconfirmed; run the read-only
 status command before retrying. Hash mismatches, schema drift and unexpected
 data stop execution. Do not repair the journal to bypass a failed check.
 
-Netlify remains a separate release step. Its build verifies the required schema
-with the application role and fails closed if migration has not finished. If a
-Git-triggered Netlify build raced the migration, retry that deploy after the
-migration is confirmed. Do not run admin SQL inside a Next.js build or request.
+Vercel's Git-triggered build is separate: it can start before this workflow.
+For migration-dependent changes, deploy a backwards-compatible expansion first,
+verify `pending: 0` on the approved production database, then release the app
+that depends on it. If the read-only Vercel preflight blocks a raced build,
+verify migration success and current master, then build that exact Git commit
+again as `KrankMcCannon` and confirm the public receipt. Never use admin SQL
+inside a Next.js build or request. See the [production runbook](vercel-production.md).
 
 ## Historical cleanup before 0004
 
