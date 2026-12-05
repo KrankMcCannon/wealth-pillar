@@ -27,10 +27,9 @@ registrare e gli ultimi movimenti. Su tablet budget e ricorrenze sono affiancati
 - Il saldo non dipende dal calcolo dei budget né dalla lettura delle
   ricorrenze o dei movimenti. Ogni sezione ha un fallback e distingue
   indisponibilità da zero o assenza di dati. Non si caricano categorie o
-  grafici per la Home. Il prefetch automatico della barra riguarda un solo
-  percorso vicino (Home o Transazioni) e solo la struttura della pagina;
-  l’avvio delle letture di Home e Transazioni è rimandato alla navigazione
-  effettiva. Il bootstrap della sessione legge in parallelo preferenze,
+  grafici per la Home. La barra prepara solo l’involucro della Home per
+  il ritorno; le letture partono alla navigazione. Non pre-carica
+  Transazioni: il confronto iniziale aveva mostrato transizioni più lente. Il bootstrap della sessione legge in parallelo preferenze,
   lingua e, solo per gli admin, le persone del gruppo.
 
 ## Validazione

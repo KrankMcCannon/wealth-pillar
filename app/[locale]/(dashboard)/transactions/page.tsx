@@ -4,7 +4,6 @@
  * Keyset list window (30 rows); load-more via server action.
  */
 
-import { navigation } from 'next/cache';
 import { resolvePageContext } from '@/lib/auth/page-auth';
 import { getTransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
 import { isAdmin } from '@/lib/utils/permissions';
@@ -25,8 +24,6 @@ async function TransactionsPageData({
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }>) {
-  // The Home tab may prefetch this route's shell, not its ledger.
-  await navigation();
   const [{ currentUser, groupUsers, groupId }, resolvedSearchParams] = await Promise.all([
     resolvePageContext(params),
     searchParams,

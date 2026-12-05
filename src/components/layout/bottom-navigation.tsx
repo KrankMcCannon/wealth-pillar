@@ -27,9 +27,9 @@ export function BottomNavigation() {
       {NAV_ITEMS.map((item) => {
         const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
         const label = t(item.labelKey);
-        // Warm one destination's shell, not its authenticated financial data.
-        const warmShell =
-          pathname === '/home' ? item.href === '/transactions' : item.href === '/home';
+        // Warm only the Home return shell. A speculative Transactions shell
+        // made the measured transition from Home slower with this route tree.
+        const warmShell = pathname !== '/home' && item.href === '/home';
         return (
           <Link
             key={item.href}
