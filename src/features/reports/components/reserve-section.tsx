@@ -23,20 +23,15 @@ export function ReserveSection({ savings, movementsHref }: ReserveSectionProps) 
 
   return (
     <section aria-labelledby="reports-reserve-heading" className={stitchHome.scanSection}>
-      <h3 id="reports-reserve-heading" className={stitchHome.scanSectionTitle}>
+      <h2 id="reports-reserve-heading" className={stitchHome.scanSectionTitle}>
         {t('title')}
-      </h3>
+      </h2>
       {!empty && <p className="text-base font-semibold tabular-nums text-foreground">{netLabel}</p>}
       {empty ? (
-        <div className={`${stitchReports.emptyWell} flex flex-col items-center gap-2`}>
-          <p>{t('empty')}</p>
-          <Link href="/transactions" className={stitchHome.viewAllLink}>
-            {t('addTransfer')}
-          </Link>
-        </div>
+        <p className="text-sm text-muted-foreground">{t('empty')}</p>
       ) : (
         <>
-          <p className={stitchReports.kpiPair}>
+          <p className="text-sm text-muted-foreground">
             {t('savingsMeta', {
               deposits: formatMoney(savings.deposits),
               withdrawals: formatMoney(savings.withdrawals),

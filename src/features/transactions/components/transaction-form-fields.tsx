@@ -35,6 +35,7 @@ interface TransactionFormFieldsProps {
   filteredAccounts: Account[];
   destinationAccounts: Account[];
   shouldDisableUserField: boolean;
+  fixedUserLabel?: string | undefined;
   userFieldHelperText?: string | undefined;
   isSubmitting: boolean;
   allowTransfers?: boolean;
@@ -49,6 +50,7 @@ export function TransactionFormFields({
   filteredAccounts,
   destinationAccounts,
   shouldDisableUserField,
+  fixedUserLabel,
   isSubmitting,
   allowTransfers = true,
   accountDisabled = false,
@@ -166,6 +168,11 @@ export function TransactionFormFields({
             placeholder={t('fields.user.placeholder')}
             disabled={shouldDisableUserField || isSubmitting}
           />
+        ) : fixedUserLabel ? (
+          <dl className="flex min-w-0 justify-between gap-3 px-4 py-3 text-sm">
+            <dt className="shrink-0 text-muted-foreground">{t('fields.user.label')}</dt>
+            <dd className="min-w-0 break-words text-right">{fixedUserLabel}</dd>
+          </dl>
         ) : null}
       </div>
     </>

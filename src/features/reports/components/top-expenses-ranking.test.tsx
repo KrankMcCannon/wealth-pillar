@@ -67,7 +67,7 @@ describe('TopExpensesRanking', () => {
       'true'
     );
     expect(screen.getByText('Health')).toBeInTheDocument();
-    expect(screen.getAllByText('€20')).toHaveLength(2);
+    expect(screen.getAllByText('€-20')).toHaveLength(2);
   });
 
   it('expands the remaining categories with working drill-down links and can collapse again', () => {
@@ -98,7 +98,7 @@ describe('TopExpensesRanking', () => {
 
   it('keeps expense adjustments visible even when there are no attributable category rows', () => {
     render(<TopExpensesRanking items={[]} periodExpenses={100} />);
-    expect(screen.getByTestId('reports-remaining-categories')).toHaveTextContent('€100');
+    expect(screen.getByTestId('reports-remaining-categories')).toHaveTextContent('€-100');
     expect(screen.queryByText('empty')).not.toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe('TopExpensesRanking', () => {
     const remaining = screen.getByTestId('reports-remaining-categories');
 
     expect(remaining.textContent).toContain('9 more categories');
-    expect(remaining.textContent).toContain('€90');
+    expect(remaining.textContent).toContain('€-90');
   });
 
   it('does not throw or show remaining when period expenses are zero', () => {
@@ -163,7 +163,7 @@ describe('TopExpensesRanking', () => {
 
     expect(remaining.textContent).toContain('remainingSpending');
     expect(remaining.textContent).not.toContain('Other');
-    expect(remaining.textContent).toContain('€30');
+    expect(remaining.textContent).toContain('€-30');
   });
 
   it('renders a non-interactive remaining row and links category rows by key', () => {
@@ -182,7 +182,7 @@ describe('TopExpensesRanking', () => {
     const remaining = screen.getByTestId('reports-remaining-categories');
     expect(remaining.querySelector('a')).toBeNull();
     expect(remaining.textContent).toContain('remainingSpending');
-    expect(remaining.textContent).toContain('€10');
+    expect(remaining.textContent).toContain('€-10');
   });
 
   it('shows budget credits so category rows sum to net spent', () => {
@@ -208,6 +208,7 @@ describe('TopExpensesRanking', () => {
     expect(screen.getByText('Hair')).toBeTruthy();
     expect(screen.getByText('Refund')).toBeTruthy();
     expect(screen.getByText('incomeOffset')).toBeTruthy();
+    expect(screen.getByText('+€41')).toHaveClass('text-income');
     expect(screen.getByText('55% of spend')).toBeTruthy();
     expect(screen.getByText('45% of spend')).toBeTruthy();
     expect(screen.queryByText('80% of spend')).toBeNull();

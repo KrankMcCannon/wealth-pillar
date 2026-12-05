@@ -34,6 +34,21 @@ const transaction: Transaction = {
 };
 
 describe('TransactionRow', () => {
+  it('does not repeat the movement kind as a category on a transfer', () => {
+    render(
+      <TransactionRow
+        transaction={{ ...transaction, type: 'transfer', to_account_id: 'a2' }}
+        getCategoryLabel={() => ' MOVEMENTTYPE.TRANSFER '}
+        accountNames={{ a1: 'Checking', a2: 'Savings' }}
+        onEditTransaction={vi.fn()}
+      />
+    );
+
+    const row = screen.getByTestId('transaction-row-tx-1');
+    expect(row).toHaveTextContent('movementType.transfer · transferDirection');
+    expect(row).not.toHaveTextContent('MOVEMENTTYPE.TRANSFER');
+  });
+
   it('renders a Home-style button with test id and meta', () => {
     const onEdit = vi.fn();
     render(

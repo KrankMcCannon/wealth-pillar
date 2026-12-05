@@ -50,7 +50,14 @@ export const TransactionRow = memo(function TransactionRow({
     !peer && getCategoryLabel(transaction.category),
     direction || accountNames?.[transaction.account_id],
   ]
-    .filter(Boolean)
+    .map((label) => (label || '').trim())
+    .filter(
+      (label, index, labels) =>
+        label &&
+        labels.findIndex(
+          (other) => other.toLocaleLowerCase(locale) === label.toLocaleLowerCase(locale)
+        ) === index
+    )
     .join(' · ');
 
   return (
@@ -63,9 +70,7 @@ export const TransactionRow = memo(function TransactionRow({
         t('actions.editAria', {
           description: transaction.description,
           amount: amountLabel,
-        }) +
-        ' · ' +
-        meta
+        }) + (meta ? ' · ' + meta : '')
       }
     >
       <span className="inline-flex items-baseline gap-0.5">

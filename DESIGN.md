@@ -72,6 +72,8 @@ Reuse shadcn/Radix. Restyle via tokens.
 
 **Card.** One radius, one hairline, optional `shadow-sm`. Do not nest cards. Home spendable is a section, not a trophy metric with three chips.
 
+**Financial summaries.** Put the selected dates and totals before comparisons and optional detail. Apply income and expense colors only to money coming in or going out, with a sign and a visible label. Keep net balances, spending differences, and static category shares neutral. Give each value or context one visible home; keep explanations for exceptional states or genuinely ambiguous totals.
+
 **List row.** Min-height 44px, title + meta, amount tabular on the right. Income/expense colour + sign.
 
 **Dialog / sheet.** Bottom sheet on mobile for create/edit. Handle, title, one primary at the bottom, Escape + restore focus. Confirmation names the object and the consequence.

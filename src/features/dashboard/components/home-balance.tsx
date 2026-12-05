@@ -20,7 +20,7 @@ export function HomeBalance({
   return (
     <section
       aria-labelledby="home-spendable-heading"
-      className={cn(stitchHome.briefingPanel, 'gap-3 border-primary/20 bg-primary/5')}
+      className={cn(stitchHome.briefingPanel, 'gap-2')}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h2 id="home-spendable-heading" className={stitchHome.sectionEyebrow}>
@@ -43,14 +43,15 @@ export function HomeBalance({
           {spendable}
         </Amount>
       </p>
-      <p className="text-sm text-muted-foreground">{t('spendableHint')}</p>
       {reserve !== 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t('reserveLabel')}:{' '}
-          <Amount type="balance" size="sm" className="inline text-foreground">
-            {reserve}
-          </Amount>
-        </p>
+        <dl className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/50 pt-2 text-sm">
+          <dt className="text-muted-foreground">{t('reserveLabel')}</dt>
+          <dd className="ml-auto">
+            <Amount type="balance" size="sm">
+              {reserve}
+            </Amount>
+          </dd>
+        </dl>
       ) : null}
     </section>
   );

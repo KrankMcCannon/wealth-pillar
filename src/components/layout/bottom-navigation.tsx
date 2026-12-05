@@ -20,27 +20,26 @@ export function BottomNavigation() {
   const t = useTranslations('BottomNav');
 
   return (
-    <nav
-      className={cn(shell.bottomBar, shell.bottomBarPad, shell.bottomNav)}
-      aria-label={t('ariaNav')}
-    >
-      {NAV_ITEMS.map((item) => {
-        const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
-        const label = t(item.labelKey);
+    <nav className={cn(shell.bottomBar, shell.bottomBarPad)} aria-label={t('ariaNav')}>
+      <div className={shell.bottomNav}>
+        {NAV_ITEMS.map((item) => {
+          const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const label = t(item.labelKey);
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            prefetch={false}
-            className={shell.bottomNavItem}
-            aria-current={pathname === item.href ? 'page' : isCurrent ? 'location' : undefined}
-            title={label}
-          >
-            <BottomNavItemChrome Icon={item.icon} label={label} isCurrent={isCurrent} />
-          </Link>
-        );
-      })}
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              prefetch={false}
+              className={shell.bottomNavItem}
+              aria-current={pathname === item.href ? 'page' : isCurrent ? 'location' : undefined}
+              title={label}
+            >
+              <BottomNavItemChrome Icon={item.icon} label={label} isCurrent={isCurrent} />
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

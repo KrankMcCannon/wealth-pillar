@@ -104,7 +104,7 @@ export default function BudgetsContent({
 
           {userBudgetSummary ? (
             <>
-              <h2 className="text-sm font-medium text-muted-foreground">
+              <h2 className="sr-only">
                 {ux('context', {
                   name:
                     groupUsers.find((u) => u.id === budgetContextUserId)?.name ??
@@ -133,6 +133,13 @@ export default function BudgetsContent({
                     srHeading: t('hero.srHeading'),
                   }}
                 />
+              ) : null}
+              {userBudgetSummary.budgets.length > 0 ? (
+                <div className="divide-y divide-border/40 border-t border-border/40">
+                  <SectionDisclosure label={ux('trend')}>
+                    <BudgetChart spent={chartAggregateSpent} chartData={chartData} />
+                  </SectionDisclosure>
+                </div>
               ) : null}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold">{ux('envelopes')}</h2>
@@ -215,13 +222,6 @@ export default function BudgetsContent({
                     />
                   ))}
               </div>
-              {userBudgetSummary.budgets.length > 0 ? (
-                <div className="divide-y divide-border/40 border-t border-border/40">
-                  <SectionDisclosure label={ux('trend')}>
-                    <BudgetChart spent={chartAggregateSpent} chartData={chartData} />
-                  </SectionDisclosure>
-                </div>
-              ) : null}
             </>
           ) : null}
 

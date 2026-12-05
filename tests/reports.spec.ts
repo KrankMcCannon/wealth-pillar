@@ -41,7 +41,7 @@ test('offers last calendar year and opens empty dates in the current month', asy
   await page.getByRole('button', { name: 'Altro', exact: true }).click();
   await page.getByRole('button', { name: 'Anno scorso', exact: true }).click();
   await expect(page).toHaveURL(/preset=last_year/);
-  await expect(page.getByText(/Confronto tra periodi di calendario completi/)).toBeVisible();
+  await expect(page.getByText('Mesi o anni interi')).toBeVisible();
   const previousYear = new Date().getFullYear() - 1;
   await expect(page.getByRole('status').filter({ hasText: `${previousYear}` })).toContainText(
     `${previousYear}`
@@ -100,7 +100,16 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
   await expect(topExpenses.getByRole('progressbar')).toHaveCount(0);
   const changes = page.getByRole('region', { name: 'Come sono cambiate le spese' });
   await expect(changes).toBeVisible();
-  await expect(page.getByText(/Confronto a pari giorni/)).toBeVisible();
+  await expect(changes.getByText('A pari giorni')).toBeVisible();
+  const summary = page.getByRole('region', { name: 'Saldo del periodo' });
+  await expect(summary).toBeVisible();
+  await expect(summary.getByRole('meter')).toHaveCount(0);
+  await expect(
+    summary.getByText('Uscite', { exact: true }).locator('..').getByText(/^-.*€/)
+  ).toBeVisible();
+  expect(await summary.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(
+    await changes.evaluate((node) => node.getBoundingClientRect().top)
+  );
   for (const width of [320, 390, 820]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -125,7 +134,7 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
   // outside the matched range. A fixed custom day always includes the seed.
   const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
   await page.goto(`/it/reports?preset=custom&customStart=${day}&customEnd=${day}`);
-  await expect(changes.getByText(/in più di spesa/).first()).toBeVisible();
+  await expect(changes.getByText(/in più$/).first()).toBeVisible();
   await expect(changes).not.toContainText(/\+\s*\d/);
   const minimumContrast = await changes.evaluate((panel) => {
     const root = document.documentElement;

@@ -110,14 +110,15 @@ export default function AccountsContent({
                 {accountStats.reserveBalance}
               </Amount>
             </dd>
-            <dt className="text-muted-foreground">{t('totalBalanceLabel')}</dt>
-            <dd className="text-right">
+            <dt className="border-t border-border/50 pt-2 font-medium">
+              {t('totalCashBalanceLabel')}
+            </dt>
+            <dd className="border-t border-border/50 pt-2 text-right">
               <Amount type={accountStats.totalBalance < 0 ? 'expense' : 'balance'} size="sm">
                 {accountStats.totalBalance}
               </Amount>
             </dd>
           </dl>
-          <p className="mt-2 text-sm text-muted-foreground">{t('balanceCompositionDescription')}</p>
         </header>
       ) : null}
 

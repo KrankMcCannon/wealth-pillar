@@ -45,33 +45,27 @@ function RankingRowBody({
 
   return (
     <>
-      <div className={stitchReports.rankingRowHeader}>
-        <span className="flex min-w-0 items-center gap-2">
-          <span
-            className="size-2.5 shrink-0 rounded-full bg-muted-foreground"
-            style={
-              row.key !== 'remaining' && row.color ? { backgroundColor: row.color } : undefined
-            }
-            aria-hidden
-          />
+      <div className={cn(stitchReports.rankingRowHeader, 'flex-wrap')}>
+        <span className="flex min-w-0 flex-[1_1_10ch] items-center gap-2">
           <span
             className={cn(
               stitchReports.rankingLabel,
-              'truncate',
+              'min-w-0 break-words',
               row.key === 'remaining' && 'text-muted-foreground'
             )}
           >
             {row.name}
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap">
           <span
             className={cn(
               stitchReports.rankingAmount,
               isCredit ? stitchHome.amountIncome : 'text-expense'
             )}
           >
-            {formatMoney(row.total)}
+            {isCredit ? '+' : ''}
+            {formatMoney(-row.total || 0)}
           </span>
           {showChevron ? (
             <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
@@ -126,9 +120,9 @@ export function TopExpensesRanking({
   if (showEmpty) {
     return (
       <section aria-labelledby="reports-top-expenses-heading" className={stitchHome.briefingPanel}>
-        <h3 id="reports-top-expenses-heading" className={stitchHome.scanSectionTitle}>
+        <h2 id="reports-top-expenses-heading" className={stitchHome.scanSectionTitle}>
           {t('title')}
-        </h3>
+        </h2>
         <div className={stitchReports.emptyWell}>{t('empty')}</div>
       </section>
     );
@@ -136,9 +130,9 @@ export function TopExpensesRanking({
 
   return (
     <section aria-labelledby="reports-top-expenses-heading" className={stitchHome.briefingPanel}>
-      <h3 id="reports-top-expenses-heading" className={stitchHome.scanSectionTitle}>
+      <h2 id="reports-top-expenses-heading" className={stitchHome.scanSectionTitle}>
         {t('title')}
-      </h3>
+      </h2>
       <div id={listId} className="flex flex-col">
         {visible.map((row) => {
           const href = hrefForCategory?.(row.key, row.id);

@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, MoreVertical } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   DropdownMenu,
@@ -42,16 +42,13 @@ export function BudgetPeriodHeader({
     : ux('noActiveCycle');
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-        <CalendarDays className={stitchBudgets.periodHeaderIcon} aria-hidden />
-        <span className="break-words">{periodLabel}</span>
-      </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <p className="min-w-0 break-words text-sm text-muted-foreground">{periodLabel}</p>
 
       <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          className="inline-flex min-h-11 rounded-lg bg-primary px-3 items-center text-sm font-semibold text-primary-foreground focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-ring"
           disabled={disabled}
           onClick={onStartSalaryPeriod}
         >

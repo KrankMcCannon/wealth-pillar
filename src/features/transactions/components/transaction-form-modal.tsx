@@ -91,10 +91,7 @@ function TransactionFormModalBody({
   );
   const previousUserIdRef = useRef<string | null>(null);
   const person = groupUsers.find((user) => user.id === watchedUserId)?.name?.trim();
-  const source = filteredAccounts.find((account) => account.id === watchedAccountId)?.name;
-  const destination = destinationAccounts.find(
-    (account) => account.id === watchedToAccountId
-  )?.name;
+  const { toast } = useToast();
 
   useEffect(() => {
     if (watchedType !== 'transfer') {
@@ -110,6 +107,7 @@ function TransactionFormModalBody({
     const destinationIsValid = destinationAccounts.some((acc) => acc.id === watchedToAccountId);
     if (!destinationIsValid) {
       setValue('to_account_id', '');
+      toast({ title: t('destinationCleared'), variant: 'info' });
     }
   }, [
     watchedType,
@@ -118,6 +116,8 @@ function TransactionFormModalBody({
     destinationAccounts,
     setValue,
     clearErrors,
+    t,
+    toast,
   ]);
 
   useEffect(() => {
@@ -133,7 +133,15 @@ function TransactionFormModalBody({
     }
 
     if (!accountIsValid || (previousUserId && previousUserId !== watchedUserId)) {
-      setValue('account_id', getDefaultAccountIdForUser(watchedUserId, accounts, groupUsers));
+      const next = getDefaultAccountIdForUser(watchedUserId, accounts, groupUsers);
+      setValue('account_id', next);
+      if (previousUserId && next !== watchedAccountId) {
+        const name = filteredAccounts.find((account) => account.id === next)?.name;
+        toast({
+          title: name ? t('sourceChanged', { account: name }) : t('sourceCleared'),
+          variant: 'info',
+        });
+      }
     }
 
     previousUserIdRef.current = watchedUserId;
@@ -145,41 +153,23 @@ function TransactionFormModalBody({
     accounts,
     groupUsers,
     setValue,
+    t,
+    toast,
   ]);
 
   return (
-    <>
-      {person || source ? (
-        <p
-          role="status"
-          aria-atomic="true"
-          className="min-w-0 break-words px-4 pt-3 text-sm text-muted-foreground"
-        >
-          {t('contextSummary', {
-            person: person || t('contextPersonFallback'),
-            source: source || t('contextAccountFallback'),
-          })}
-          {watchedType === 'transfer' ? (
-            <span className="block">
-              {destination
-                ? t('contextDestination', { account: destination })
-                : t('contextDestinationMissing')}
-            </span>
-          ) : null}
-        </p>
-      ) : null}
-      <TransactionFormFields
-        form={form}
-        groupUsers={groupUsers}
-        categories={categories}
-        filteredAccounts={filteredAccounts}
-        destinationAccounts={destinationAccounts}
-        shouldDisableUserField={shouldDisableUserField}
-        userFieldHelperText={userFieldHelperText}
-        isSubmitting={isSubmitting}
-        categoryPickerStep={categoryPickerStep}
-      />
-    </>
+    <TransactionFormFields
+      form={form}
+      groupUsers={groupUsers}
+      categories={categories}
+      filteredAccounts={filteredAccounts}
+      destinationAccounts={destinationAccounts}
+      shouldDisableUserField={shouldDisableUserField}
+      fixedUserLabel={person}
+      userFieldHelperText={userFieldHelperText}
+      isSubmitting={isSubmitting}
+      categoryPickerStep={categoryPickerStep}
+    />
   );
 }
 

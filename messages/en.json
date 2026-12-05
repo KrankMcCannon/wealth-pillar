@@ -422,10 +422,10 @@
     "home": "Back to home"
   },
   "ReportsContent": {
-    "comparisonFullCalendar": "Full calendar periods: {current} and {previous}",
-    "comparisonToDate": "Equal days to date: {current} and {previous}",
-    "comparisonPreviousRange": "Previous range comparison: {current} and {previous}",
-    "comparisonLimited": "The previous period is shorter. Days without a match stay in the summary, but not in the comparison.",
+    "comparisonFullCalendar": "Full calendar periods",
+    "comparisonToDate": "Same days to date",
+    "comparisonPreviousRange": "Equal-length periods",
+    "comparisonLimited": "Summary: all dates. Comparison: matching days only.",
     "headerTitle": "Reports",
     "incompleteData": "Some transactions fall outside this calculation. Totals may be partial.",
     "insightsTitle": "Accounts and budget periods",
@@ -433,7 +433,6 @@
     "dateComparisonEntry": "Compare spending by date",
     "dateComparisonUnavailable": "No comparison is available for these dates.",
     "budgetCyclesEntry": "Budget cycles",
-    "budgetCyclesDescription": "Lists cycles that overlap the report dates. Open a cycle for its full range; for closed cycles, compare budget envelopes with the previous cycle.",
     "insightsDescription": "Accounts and budget periods when you need a deeper view.",
     "updating": "Updating report…",
     "previousData": "Data still refers to {range}.",
@@ -461,7 +460,7 @@
         "down": "Net cash flow fell by {amount}",
         "same": "Net cash flow unchanged"
       },
-      "driverTitle": "Categories with the largest changes",
+      "driverTitle": "Biggest changes by category",
       "detailLink": "{category} transactions, {range}: {amount}",
       "unchanged": "No spending changes by category.",
       "other": {
@@ -487,19 +486,10 @@
       "quickRanges": "More periods"
     },
     "Hero": {
-      "netIncrease": "Net cash flow up {percent}",
-      "netDecrease": "Net cash flow down {percent}",
-      "netUnchanged": "Net cash flow unchanged",
       "srHeading": "Period summary",
-      "netFlow": "Income minus expenses",
+      "netFlow": "Net cash flow",
       "incomeThisPeriod": "Income",
-      "expenseThisPeriod": "Expenses",
-      "splitAria": "Income {income}, expenses {expense}",
-      "noComparison": "There isn’t a previous period to compare yet.",
-      "vsLastMonth": "vs last month",
-      "vsLastWeek": "vs last week",
-      "vsLastYear": "vs last year",
-      "vsPreviousRange": "vs previous range"
+      "expenseThisPeriod": "Expenses"
     },
     "Reserve": {
       "netDeposited": "{amount} net moved into reserves",
@@ -507,8 +497,7 @@
       "netUnchanged": "Reserves unchanged",
       "title": "Reserve",
       "savingsMeta": "Deposits {deposits} · withdrawals {withdrawals}",
-      "empty": "No transfers in or out of reserve in this range.",
-      "addTransfer": "Add a transfer",
+      "empty": "No reserve movements.",
       "viewMoves": "{count, plural, one {View # movement} other {View # movements}}",
       "viewMovesAria": "View reserve movements in this range, {count}"
     },
@@ -1052,11 +1041,9 @@
       "accountFallback": "account"
     },
     "FormModal": {
-      "contextSummary": "For {person} · From {source}",
-      "contextPersonFallback": "the selected person",
-      "contextAccountFallback": "account not selected",
-      "contextDestination": "To {account}",
-      "contextDestinationMissing": "Choose a destination account that works with the source account.",
+      "sourceChanged": "Account updated: {account}",
+      "sourceCleared": "Choose a source account",
+      "destinationCleared": "Choose another destination account",
       "usageChecking": "Checking category usage…",
       "usageUnavailable": "Could not check category usage. Reopen this form to try deleting it again.",
       "validation": {
@@ -1453,7 +1440,6 @@
     "recurringAsideLabel": "Upcoming recurring payments",
     "skipToContent": "Skip to available funds, budget, and upcoming payments",
     "spendableLabel": "Available to spend",
-    "spendableHint": "Everyday accounts and cash. Excludes savings and expected income.",
     "reserveLabel": "Reserve",
     "spendableViewAll": "Accounts",
     "budgetTitle": "Active budgets",
@@ -1575,10 +1561,10 @@
         "recalculateErrorDescription": "Failed to recalculate account"
       },
       "investmentHeading": "Investment portfolio",
-      "investmentDescription": "View holdings and forecasts separately from your account balance.",
+      "investmentDescription": "Investments are separate from account balances.",
       "investmentLink": "Go to investments",
       "balanceCompositionLabel": "How the balance is made up",
-      "balanceCompositionDescription": "The total balance includes spendable funds and reserves, not the value of the investment portfolio."
+      "totalCashBalanceLabel": "Total in accounts"
     },
     "List": {
       "dailyHeading": "Everyday accounts",
@@ -2100,7 +2086,7 @@
       "limit": "Limit",
       "history": "History",
       "envelopes": "Budgets",
-      "trend": "Spending history",
+      "trend": "Cumulative spending",
       "method": "How to read these amounts",
       "missing": "Summary unavailable. Reload the page to retry.",
       "retry": "Reload",
@@ -2127,7 +2113,7 @@
       "overLabel": "Limit exceeded",
       "previousPeriod": "Closing period",
       "inclusiveRange": "{start} – {end}, inclusive",
-      "activeSince": "Active cycle since {start}",
+      "activeSince": "Since {start}",
       "noActiveCycle": "No active cycle",
       "cycleRecordedInHistory": "Cycle closed and saved to history",
       "nextPeriod": "New start date",
