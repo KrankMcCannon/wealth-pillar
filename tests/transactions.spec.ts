@@ -370,6 +370,7 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/it/transactions');
   await page.locator('[data-testid="transactions-fab-add"]:visible').click();
+  await expect(page).toHaveURL(/[?&]modal=transaction(?:&|$)/);
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Descrizione', { exact: true }).fill(description);
   await dialog.locator('input[placeholder="0,00"]').fill('10');
@@ -377,6 +378,15 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
   await dialog.getByRole('option', { name: 'E2E Food', exact: true }).click();
   await dialog.getByRole('button', { name: 'Crea transazione', exact: true }).click();
   await expect(dialog).toBeHidden();
+  // Closing the drawer updates React immediately, but nuqs flushes the URL
+  // separately. Do not start a document navigation during that URL update.
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/it/transactions' &&
+      !url.searchParams.has('modal') &&
+      !url.searchParams.has('editId')
+  );
+  await expect(page.getByText('Transazione creata', { exact: true })).toBeVisible();
   // Create through the application; raw fixture INSERTs don't invalidate Home's tagged cache.
   try {
     for (const [locale, width, zoom] of [
