@@ -52,7 +52,7 @@ The latter mock the network outcome and do not test server receipt resolution.
 Creation and edits are checked immediately
 and after reload. The full browser matrix remains a separate command.
 
-The CI `Isolated application preview` job is required by `Quality`. It is only accessible inside the GitHub runner and replaces the public Netlify Deploy Preview. A failed, cancelled,
+The CI `Isolated application preview` job is required by `Quality`. It is only accessible inside the GitHub runner and is the only supported application preview. A failed, cancelled,
 missing or skipped smoke job fails that gate. Configure repository secrets
 `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `E2E_USER_EMAIL` using a
 Clerk development instance and a dedicated existing test user. No production

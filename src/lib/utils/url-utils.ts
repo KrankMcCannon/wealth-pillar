@@ -38,7 +38,7 @@ export function getBaseUrl(): string {
  *
  * @example
  * getAbsoluteUrl('/it/home')
- * // => 'https://app.netlify.app/it/home'
+ * // => 'https://app.vercel.app/it/home'
  */
 export function getAbsoluteUrl(path: string): string {
   if (!path.startsWith('/')) {

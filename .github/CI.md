@@ -17,11 +17,11 @@ database, backup, credentials or provider settings are used; the disposable
 service and synthetic fixtures do not survive the runner. No auth material,
 financial fixtures or browser reports are published as artifacts.
 
-| Check             | Evidence                                                                                                                                                 | Does not prove                                                                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Unit / PostgreSQL | Nonempty reports, no skipped/failed cases, isolated DB                                                                                                   | Live Supabase catalog or data                                                                       |
-| Isolated preview  | Committed upgrade, strict journal/catalog verification, production-mode Next server with `pool_user`, real Clerk development, nine or more browser cases | Netlify edge/runtime parity or a public preview URL. The two IndexedDB cases mock network outcomes. |
-| Production build  | Deployable Next build with synthetic config                                                                                                              | Reachability, database migration status or actual Clerk keys                                        |
+| Check             | Evidence                                                                                                                                                 | Does not prove                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Unit / PostgreSQL | Nonempty reports, no skipped/failed cases, isolated DB                                                                                                   | Live Supabase catalog or data                                                                 |
+| Isolated preview  | Committed upgrade, strict journal/catalog verification, production-mode Next server with `pool_user`, real Clerk development, nine or more browser cases | Vercel runtime parity or a public preview URL. The two IndexedDB cases mock network outcomes. |
+| Production build  | Deployable Next build with synthetic config                                                                                                              | Reachability, database migration status or actual Clerk keys                                  |
 
 PRs run on GitHub's merge candidate. The same gate applies to code and
 dependency updates, including Dependabot majors. The static job runs
@@ -43,13 +43,10 @@ Fork PRs without Clerk development secrets fail closed; move reviewed code
 to a trusted branch. Never use `pull_request_target` to execute fork code
 with secrets.
 
-Netlify Deploy Previews and Branch Deploys are intentionally skipped in tracked
-configuration. They cannot fall back to the production database: even if a
-preview build is forced, its deployment preflight rejects the context before
-opening a connection. Confirm in Netlify site settings that production secrets
-are scoped to Production only, not shared with PRs, and disable automatic
-Deploy Previews and Branch Deploys there as defense in depth. This repository
-does not change account settings. There is no persistent public preview URL.
+Hosted Vercel application previews and branch deploys are intentionally disabled.
+A forced preview is rejected before the guarded build attempts a DB connection;
+production variables and secrets must also be scoped to Production only. The
+isolated CI preview is the only supported application preview.
 
 ## Performance and caches
 
@@ -74,21 +71,14 @@ durations, not p95. Compare GitHub job duration and step timings on cold and war
 runs; report CI wall time separately from compute minutes.
 Do not declare a speedup from one warm run or trade away coverage for it.
 
-## Netlify and production jobs
+## Vercel and production jobs
 
-The currently linked Supabase project reported PostgreSQL 17.4 and journal
-versions 0 through 3 during the audit. CI exercises ordinary PostgreSQL 17
-on a maintained image, not that exact managed patch or platform. Verify the
-real target and catalog before production promotion.
+CI uses Node 24 via `.nvmrc`; Vercel uses Node 24.x with platform-managed patches.
+Set the non-secret `WP_PRODUCTION_SUPABASE_REF` and the restricted `pool_user`
+`DATABASE_URL` in Vercel Production only. No preview database or migration/admin
+DSN belongs in Vercel. Use the [production runbook](../docs/releases/vercel-production.md)
+to verify exact source, Functions region and release receipt.
 
-- CI and Netlify builds use Node 24 via `.nvmrc`; deployed Next server-handler
-  metadata for preview and production reported `nodejs24.x`. Check the Functions
-  runtime again after deploy; the Netlify CLI/build Node is not that evidence.
-- In Netlify, set the non-secret `WP_PRODUCTION_SUPABASE_REF` in Production
-  Builds. Scope `DATABASE_URL` to Production Builds and Functions only. No
-  preview database or `WP_PREVIEW_SUPABASE_REF` is needed. Only `pool_user`
-  DSNs for the approved Supabase project are accepted; never put the admin DSN
-  in Netlify.
 - The build checks endpoint identity before opening a connection, then checks
   the required schema and SELECT privileges in a read-only transaction without
   fetching rows. Next embeds only the expected project fingerprint, not
@@ -112,5 +102,4 @@ real target and catalog before production promotion.
 References: [GitHub required checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks),
 [GitHub cache semantics](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching),
 [Playwright CI](https://playwright.dev/docs/ci), [Playwright headless shell](https://playwright.dev/docs/browsers),
-[Netlify deploy contexts](https://docs.netlify.com/deploy/deploy-types/deploy-previews/),
-[Netlify Functions runtime](https://docs.netlify.com/build/functions/configuration/).
+[Vercel Git deployments](https://vercel.com/docs/git).

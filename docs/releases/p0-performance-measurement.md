@@ -61,9 +61,9 @@ di raccolta dal browser. Il mark User Timing del registro è solo locale e
 richiede il mark di acquisizione esplicito nella pagina.
 
 `firstInRuntimeForFlow` significa prima osservazione di quella fase in quella
-istanza Node, non misura il cold start della piattaforma. `region` è il valore
-`AWS_REGION` del runtime se presente, altrimenti è sconosciuta; non ricavare la
-regione Netlify dalla CDN né dal progetto Supabase. Disattivare le opzioni dopo
+istanza Node, non misura il cold start della piattaforma. In produzione,
+`region` e `commit` si basano sui metadati Vercel `VERCEL_REGION` e
+`VERCEL_GIT_COMMIT_SHA`; non dedurre la regione dalla CDN né da Supabase. Disattivare le opzioni dopo
 la verifica; mai esportare log grezzi. Nessuna opzione è stata attivata in
 produzione da P0.
 
@@ -74,5 +74,5 @@ utile su dispositivo reale. Su produzione osservare i normali utilizzi
 autorizzati in una finestra concordata: niente movimenti di prova sul DB
 famiglia. Distinguere il costo iniziale del documento dal tap idratato,
 dalla prima apertura del form e dal commit; se il POST è lento solo ospitato,
-verificare latenza Netlify–PostgreSQL, pool e cold start prima di cambiare
+verificare latenza Vercel–PostgreSQL, pool e cold start prima di cambiare
 indici o lock. Le misure locali non sostituiscono questa verifica.

@@ -1,5 +1,8 @@
 # R0: readiness and measured rollout
 
+> Historical record only. This pilot procedure does not apply to current releases.
+> Follow the [Vercel production runbook](vercel-production.md) instead.
+
 R0 leaves the UI and database schema unchanged. It adds a reproducible synthetic
 baseline and an **opt-in** route from successful Quality to verified production
 publication. The current Git-triggered Netlify release stays in effect until a

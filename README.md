@@ -94,7 +94,7 @@
 ### Prerequisites
 
 - **Node.js** 24 LTS (run `nvm use` to match the exact version in `.nvmrc`; Vercel manages updates within Node 24)
-- **pnpm** 10.x (used in CI and Netlify)
+- **pnpm** 10.x (pinned in `packageManager`)
 - **Supabase** account (PostgreSQL database)
 - **Clerk** account (authentication)
 - **Twelve Data** API key (investment price data)
@@ -340,17 +340,13 @@ pnpm test:e2e:ui
 
 ## 🚢 Deployment
 
-### Netlify
+Vercel Production uses the connected GitHub `master` branch, Node 24 and the
+Frankfurt Functions region. The build performs a read-only database preflight;
+migrations use a separate protected GitHub Actions workflow. The functional
+preview uses disposable PostgreSQL inside GitHub Actions, not production.
 
-The project is configured for Netlify via `netlify.toml`:
-
-```bash
-pnpm build
-```
-
-Netlify uses Node 26.13.0 and `pnpm run build`.
-
-Ensure all environment variables listed above are set in your deployment platform.
+See the [Vercel production runbook](docs/releases/vercel-production.md)
+and [CI gates](.github/CI.md) for environment scope and release verification.
 
 ---
 

@@ -6,7 +6,7 @@ import { installDatabaseTelemetry } from './telemetry';
 import { createManagedPostgresClient } from './managed-postgres-client';
 import { requireRuntimeTarget } from './deployment-target';
 
-// The non-secret fingerprint is baked into the Netlify artifact at build time.
+// The non-secret fingerprint is baked into the Vercel artifact at build time.
 const deploymentTarget = process.env.WP_RUNTIME_DB_TARGET_SHA256;
 const connectionString = deploymentTarget
   ? requireRuntimeTarget(process.env.DATABASE_URL, deploymentTarget)
@@ -39,8 +39,8 @@ if (process.env.DB_TELEMETRY_ENABLED === 'true' && !globalForDb.pgTelemetryInsta
     process.stdout.write(
       JSON.stringify({
         ...event,
-        environment: process.env.CONTEXT ?? process.env.NODE_ENV,
-        release: process.env.COMMIT_REF ?? 'local',
+        environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
+        release: process.env.VERCEL_GIT_COMMIT_SHA ?? 'local',
       }) + '\n'
     )
   );

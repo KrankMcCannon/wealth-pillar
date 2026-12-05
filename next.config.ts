@@ -6,7 +6,7 @@ const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
   // Only a non-secret digest is embedded; DATABASE_URL stays server-side at runtime.
-  ...((process.env.NETLIFY === 'true' || process.env.VERCEL === '1') && {
+  ...(process.env.VERCEL === '1' && {
     env: { WP_RUNTIME_DB_TARGET_SHA256: expectedDeploymentFingerprint(process.env) },
   }),
   reactCompiler: true,

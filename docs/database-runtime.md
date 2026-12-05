@@ -57,13 +57,10 @@ Complete that contract before declaring the architectural migration finished.
 
 The migration and release procedure is in [database-consolidation-release.md](releases/database-consolidation-release.md).
 The schema expansion and compatibility columns must precede the application that
-uses relational reads and durable commands. The production URL and region have not
-been changed by this code. Before activation, verify the Netlify plan permits `fra`,
-select that Functions region, provide a direct URL in the correct environment
-scope, and test TLS and network connectivity from a Preview against a separate
-test database. The previously inspected direct endpoint resolved only to IPv6;
-current DNS and the deployed runtime must be checked again. If IPv4 is required,
-price and approve the Supabase add-on first.
+uses relational reads and durable commands. Use the [Vercel production runbook](releases/vercel-production.md)
+for the Frankfurt Functions region and restricted production runtime DSN.
+Keep TLS verification enabled. CI uses disposable PostgreSQL for functional
+preview testing; the production preflight itself uses read-only SQL.
 
 The synthetic benchmark is `pnpm db:benchmark` against the isolated test DB.
 It measures repository workloads, not hosted request latency. It does not by
@@ -73,4 +70,4 @@ claims can be made.
 
 References: [Postgres.js tracing](https://github.com/porsager/postgres/blob/v4.0.0/README.md#tracing),
 [Supabase direct connections](https://supabase.com/docs/guides/database/connecting-to-postgres),
-[Netlify Functions region](https://docs.netlify.com/build/functions/configuration/#region).
+[Vercel Functions region](https://vercel.com/docs/functions/configuring-functions/region).

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { buildVercel, resolveVercelRelease } from './vercel-build.mjs';
-import { RELEASE_CONTRACT, RELEASE_RECEIPT_PATH } from './netlify-build.mjs';
+import { RELEASE_CONTRACT, RELEASE_RECEIPT_PATH } from './hosted-build.mjs';
 
 const sha = 'a'.repeat(40);
 const env = {

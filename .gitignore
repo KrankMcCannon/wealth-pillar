@@ -51,7 +51,7 @@ CLAUDE.md
 
 # Clerk
 /.clerk/
-# Local Netlify folder
+# Local metadata from retired hosting
 .netlify
 
 # Playwright
@@ -86,5 +86,5 @@ scripts/ai-harness/__pycache__/
 
 /ci-reports/
 
-# Generated Netlify release receipt
+# Generated production release receipt
 /public/wealth-pillar-release.json

@@ -35,19 +35,6 @@ const isProtectedDashboardRoute = createRouteMatcher([
 /** Onboarding richiede sessione Clerk ma non ancora il profilo DB. */
 const isOnboardingRoute = createRouteMatcher(['/:locale/onboarding(.*)', '/onboarding(.*)']);
 
-const CLERK_NETLIFY_VARY =
-  'cookie=__session,cookie=__client_uat,cookie=__clerk_db_jwt,query=__clerk_netlify_cache_bust';
-
-function withClerkNetlifyVary(response: NextResponse): NextResponse {
-  const current = response.headers.get('Netlify-Vary');
-  if (current?.includes('cookie=__session')) return response;
-  response.headers.set(
-    'Netlify-Vary',
-    current ? `${current},${CLERK_NETLIFY_VARY}` : CLERK_NETLIFY_VARY
-  );
-  return response;
-}
-
 const isServerActionRequest = (request: Request) =>
   request.method === 'POST' && Boolean(request.headers.get('next-action'));
 
@@ -66,7 +53,7 @@ const clerkProxy = clerkMiddleware(async (auth, request) => {
   if (homePath) {
     const url = request.nextUrl.clone();
     url.pathname = homePath;
-    return withClerkNetlifyVary(NextResponse.redirect(url));
+    return NextResponse.redirect(url);
   }
 
   const isServerAction = isServerActionRequest(request);
@@ -82,17 +69,15 @@ const clerkProxy = clerkMiddleware(async (auth, request) => {
   }
 
   if (isApiOrTrpcRequest(pathname))
-    return withClerkNetlifyVary(NextResponse.next({ request: { headers: requestHeaders } }));
+    return NextResponse.next({ request: { headers: requestHeaders } });
 
   // Skip locale redirects for Server Action requests only.
   // Other RSC/page requests still need next-intl middleware for locale routing.
   if (isServerAction) {
-    return withClerkNetlifyVary(NextResponse.next({ request: { headers: requestHeaders } }));
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  return withClerkNetlifyVary(
-    handleI18nRouting(new NextRequest(request, { headers: requestHeaders }))
-  );
+  return handleI18nRouting(new NextRequest(request, { headers: requestHeaders }));
 });
 
 export default clerkProxy;

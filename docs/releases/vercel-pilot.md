@@ -1,5 +1,8 @@
 # Pilot Vercel · Wealth Pillar
 
+> Historical record only. This pilot procedure does not apply to current releases.
+> Follow the [Vercel production runbook](vercel-production.md) instead.
+
 Netlify remains the serving deployment during the pilot. Do not change DNS,
 webhook destinations, or scheduled jobs until the cutover decision.
 
