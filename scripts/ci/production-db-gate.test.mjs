@@ -57,11 +57,11 @@ test('GitHub migration job remains serialized and gated before applying producti
     new URL('../../.github/workflows/db-migrate.yml', import.meta.url),
     'utf8'
   );
-  assert.match(yaml, /group: wealth-pillar-production-database\n  cancel-in-progress: false/);
+  assert.match(yaml, /group: wealth-pillar-production-database\n {2}cancel-in-progress: false/);
   assert.match(yaml, /environment: production-db/);
   assert.match(yaml, /require-approved-master\.mjs/);
   assert.ok(
     yaml.indexOf('require-approved-master.mjs') < yaml.indexOf('db:release --production --apply')
   );
-  assert.doesNotMatch(yaml, /deployments: write|build.hook|^  publish:/im);
+  assert.doesNotMatch(yaml, /deployments: write|build.hook|^ {2}publish:/im);
 });
