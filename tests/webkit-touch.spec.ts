@@ -47,6 +47,5 @@ test('keeps report actions reachable with larger text in dark mode', async ({ pa
   await expect(page).toHaveURL(/#reports-spending-comparison$/);
   await cycles.locator('summary').tap();
   await expect(cycles).toHaveAttribute('open', '');
-  const cycleDescription = cycles.getByText(/lists cycles that overlap the report dates/i);
-  await expect(cycleDescription).toBeVisible();
+  await expect(cycles.getByRole('group', { name: 'E2E User', exact: true })).toBeVisible();
 });
