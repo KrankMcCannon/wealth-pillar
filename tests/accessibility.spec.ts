@@ -12,13 +12,17 @@ async function expectReflow(page: Page, width: number) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 }
 
-test('opens Accounts from the keyboard and restores focus after editing', async ({ page }) => {
+test('opens Accounts from the keyboard and restores focus after editing', async ({
+  page,
+  browserName,
+}) => {
   const { accountId } = readFixture();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 320, height: 850 });
   await page.goto('/it/home');
   await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toBeVisible();
-  await page.keyboard.press('Tab');
+  // WebKit's default keyboard navigation uses Option-Tab to include links.
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   const skip = page.getByRole('link', { name: 'Vai al contenuto' });
   await expect(skip).toBeFocused();
   expect(await skip.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe('solid');

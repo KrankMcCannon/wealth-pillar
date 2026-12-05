@@ -1,5 +1,6 @@
 'use client';
 
+import { focusModalOpener } from '@/lib/navigation/focus-modal-opener';
 import { Suspense, use } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
@@ -87,7 +88,10 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
           <div className="flex min-w-0 flex-col items-start gap-1">
             <button
               type="button"
-              onClick={() => openModal('transaction')}
+              onClick={(event) => {
+                focusModalOpener(event.currentTarget);
+                openModal('transaction');
+              }}
               aria-describedby={selectedMemberName ? 'home-add-movement-context' : undefined}
               className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-fit"
             >
