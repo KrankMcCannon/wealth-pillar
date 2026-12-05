@@ -43,7 +43,7 @@ import { TransactionsRepository } from '@/server/repositories/transactions.repos
 import { resolveAccountLiquidity } from '@/lib/utils/account-classification';
 import { getReserveContributions } from '@/server/use-cases/pages/reserve-contributions-page.use-case';
 import { fetchTransactionsWindow } from '@/server/use-cases/pages/transactions-page.use-case';
-import { getDashboardPageData } from '@/server/use-cases/pages/dashboard.use-case';
+import { getDashboardSections } from '@/server/use-cases/pages/dashboard.use-case';
 import {
   getAccountDetailPageData,
   getAccountsPageData,
@@ -610,14 +610,41 @@ it('reconciles signed reserve contributions without disclosing raw member entrie
   expect(legacy.transactions).toEqual([]);
 });
 
+it('loads only the requested Home activity scope and excludes rows after the Rome day', async () => {
+  const { financialDateKey, financialDateTime } = await import('@/lib/utils/financial-date');
+  const today = financialDateTime(new Date());
+  for (const [description, date] of [
+    ['Posted Home row', financialDateKey(today)],
+    ['Future Home row', financialDateKey(today.plus({ days: 1 }))],
+  ] as const) {
+    await client`insert into transactions(description,amount,type,category,date,account_id,user_id,group_id)
+      values(${description},1,'expense','synthetic_food',${date},${account},${actorId},${group})`;
+  }
+  const visible = await RecentActivityRepository.byGroupScopes(
+    group,
+    [actorId],
+    await AccountsRepository.findByGroup(group),
+    { includeGroup: false, today: financialDateKey(today) }
+  );
+  expect(visible.all).toEqual([]);
+  expect(visible.byUserId[actorId]?.map((transaction) => transaction.description)).toEqual([
+    'Posted Home row',
+  ]);
+});
+
 it('keeps dashboard, accounts and account activity consistent after create, edit and delete', async () => {
   const assertBalances = async (expected: number) => {
+    const slices = getDashboardSections(group, actor);
     const [dashboard, accounts] = await Promise.all([
-      getDashboardPageData(group, actor),
+      slices.balances,
       getAccountsPageData(group, [actorId], actor),
+      slices.users,
+      slices.budgets,
+      slices.upcoming,
+      slices.recent,
     ]);
-    expect(dashboard.balanceViewModel.spendableBalanceAll).toBe(expected);
-    expect(dashboard.balanceViewModel.spendableByUserId[actorId]).toBe(expected);
+    expect(dashboard.spendableBalanceAll).toBe(expected);
+    expect(dashboard.spendableByUserId[actorId]).toBe(expected);
     expect(accounts.statsAll.spendableBalance).toBe(expected);
     expect(accounts.statsByUserId[actorId]?.spendableBalance).toBe(expected);
     expect(dashboard.accountBalances).toEqual(accounts.accountBalances);

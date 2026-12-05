@@ -13,5 +13,3 @@ export {
 } from './components';
 
 // Hooks
-export { useDashboardContent } from './hooks';
-export type { UseDashboardContentParams, UseDashboardContentReturn } from './hooks';

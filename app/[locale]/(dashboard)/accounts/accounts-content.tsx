@@ -7,6 +7,8 @@
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout';
+import { useSearchParams } from 'next/navigation';
+import { parseHomeReturnTo } from '@/lib/navigation/return-to';
 import { usePageHeader } from '@/hooks/use-page-header';
 import { AccountsList, useAccountsContent } from '@/features/accounts';
 import { Amount } from '@/components/ui/primitives';
@@ -52,9 +54,10 @@ export default function AccountsContent({
   const showUserPicker =
     (currentUser.role === 'admin' || currentUser.role === 'superadmin') && groupUsers.length > 1;
 
+  const homeReturnTo = parseHomeReturnTo(useSearchParams());
   usePageHeader({
     title: t('headerTitle'),
-    backHref: '/home',
+    backHref: homeReturnTo ?? '/home',
   });
 
   const negative = accountStats.spendableBalance < 0;

@@ -1,10 +1,6 @@
 import { AccessScope } from '@/lib/permissions/access-scope';
 import type { Account, User } from '@/lib/types';
-import {
-  computeAccountsStatsViewModel,
-  computeDashboardBalanceViewModel,
-} from '@/server/use-cases/accounts/account.logic';
-import type { DashboardPageData } from '@/server/use-cases/pages/dashboard.use-case';
+import { computeAccountsStatsViewModel } from '@/server/use-cases/accounts/account.logic';
 import type { AccountsPageData } from '@/server/use-cases/pages/accounts-page.use-case';
 import type { BudgetsPageData } from '@/server/use-cases/pages/budgets-page.use-case';
 import type { BudgetDetailPageData } from '@/server/use-cases/pages/budget-detail-page.types';
@@ -23,34 +19,6 @@ function pickAccountBalances(
     }
   }
   return scoped;
-}
-
-/** Restrict dashboard payload to data the current user is allowed to see. */
-export function scopeDashboardPageData(
-  data: DashboardPageData,
-  currentUser: User
-): DashboardPageData {
-  const scope = AccessScope.for(currentUser);
-  if (scope.isAdmin) return data;
-
-  const accounts = scope.filterShared(data.accounts);
-  const accountBalances = pickAccountBalances(data.accountBalances, accounts);
-
-  const mine = data.recentActivityByScope.byUserId[scope.viewerId] ?? [];
-
-  return {
-    accounts,
-    recentActivityByScope: {
-      all: mine,
-      byUserId: { [scope.viewerId]: mine },
-    },
-    budgetPeriods: scope.pickUserRecord(data.budgetPeriods),
-    recurringSeries: scope.filterShared(data.recurringSeries),
-    categories: data.categories,
-    accountBalances,
-    budgetsByUser: scope.pickUserRecord(data.budgetsByUser),
-    balanceViewModel: computeDashboardBalanceViewModel(accounts, accountBalances, [scope.viewerId]),
-  };
 }
 
 /** Restrict accounts page payload to the current member's accounts and stats. */

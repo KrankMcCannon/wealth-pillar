@@ -12,7 +12,7 @@ import { AccessScope } from '@/lib/permissions/access-scope';
  * @param roles - One or more roles to check against
  * @returns true if user has any of the specified roles
  */
-export function hasRole(user: User | null, ...roles: RoleType[]): boolean {
+export function hasRole(user: Pick<User, 'role'> | null, ...roles: RoleType[]): boolean {
   if (!user?.role) return false;
   return roles.includes(user.role as RoleType);
 }
@@ -20,7 +20,7 @@ export function hasRole(user: User | null, ...roles: RoleType[]): boolean {
 /**
  * Convenience helpers for common role checks
  */
-export const isAdmin = (user: User | null) => hasRole(user, 'admin', 'superadmin');
+export const isAdmin = (user: Pick<User, 'role'> | null) => hasRole(user, 'admin', 'superadmin');
 export const isMember = (user: User | null) => hasRole(user, 'member');
 export const isSuperAdmin = (user: User | null) => hasRole(user, 'superadmin');
 

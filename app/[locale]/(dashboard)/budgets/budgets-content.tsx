@@ -8,6 +8,8 @@ import { use, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { PageFab, HomeDashboardMain } from '@/components/layout';
 import { Link } from '@/i18n/routing';
+import { useSearchParams } from 'next/navigation';
+import { parseHomeReturnTo } from '@/lib/navigation/return-to';
 import { usePageHeader } from '@/hooks/use-page-header';
 import UserSelector from '@/components/shared/user-selector';
 import {
@@ -77,7 +79,9 @@ export default function BudgetsContent({
   const [isEditClosingDateModalOpen, setIsEditClosingDateModalOpen] = useState(false);
   const [periodStatusMessage, setPeriodStatusMessage] = useState('');
 
+  const homeReturnTo = parseHomeReturnTo(useSearchParams());
   usePageHeader({
+    ...(homeReturnTo ? { backHref: homeReturnTo } : {}),
     title: t('title'),
   });
 

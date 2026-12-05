@@ -1,162 +1,112 @@
-import { describe, it, expect, vi } from 'vitest';
-import { Suspense } from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, act, fireEvent, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import HomeContent from '../../../../app/[locale]/(dashboard)/home/home-content';
-import type { DashboardPageData } from '@/server/use-cases/pages/dashboard.use-case';
 
+const state = vi.hoisted(() => ({ selected: undefined as string | undefined, openModal: vi.fn() }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
   useLocale: () => 'en',
 }));
-
 vi.mock('@/i18n/routing', () => ({
-  useRouter: () => ({ push: vi.fn() }),
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
   ),
 }));
-
 vi.mock('@/hooks', () => ({
   useUserFilter: () => ({
-    selectedGroupFilter: 'all',
-    selectedUserId: undefined,
+    selectedGroupFilter: state.selected ?? 'all',
     setSelectedGroupFilter: vi.fn(),
   }),
-  usePermissions: () => ({ effectiveUserId: 'u1', isMember: true }),
 }));
-
+vi.mock('@/hooks/state/use-user-filter', () => ({
+  useUserFilter: () => ({ selectedUserId: state.selected, setSelectedGroupFilter: vi.fn() }),
+}));
 vi.mock('@/lib/navigation/url-state', () => ({
-  useModalState: () => ({ openModal: vi.fn() }),
+  useModalState: () => ({ openModal: state.openModal }),
 }));
+vi.mock('@/hooks/use-page-header', () => ({ usePageHeader: vi.fn() }));
 
-vi.mock('@/hooks/use-page-header', () => ({
-  usePageHeader: vi.fn(),
-}));
+type Props = ComponentProps<typeof HomeContent>;
+function props(overrides: Partial<Props> = {}): Props {
+  return {
+    viewer: { id: 'u1', role: 'member' },
+    users: Promise.resolve([
+      { id: 'u1', name: 'Alex' },
+      { id: 'u2', name: 'Sam' },
+    ]),
+    balances: Promise.resolve({
+      totalBalanceAll: 555,
+      spendableBalanceAll: 550,
+      reserveBalanceAll: 5,
+      totalBalanceByUserId: { u1: 112, u2: 234 },
+      spendableByUserId: { u1: 110, u2: 231 },
+      reserveByUserId: { u1: 2, u2: 3 },
+    }),
+    budgets: Promise.resolve({ all: [], byUserId: { u1: [], u2: [] } }),
+    upcoming: Promise.resolve({ all: [], byUserId: { u1: [], u2: [] } }),
+    recent: Promise.resolve({ all: [], byUserId: { u1: [], u2: [] } }),
+    ...overrides,
+  };
+}
 
-vi.mock('@/components/layout', () => ({
-  HomeDashboardMain: ({ children }: { children: React.ReactNode }) => (
-    <main data-testid="home-main">{children}</main>
-  ),
-}));
-
-const currentUser = {
-  id: 'u1',
-  name: 'Alex',
-  email: 'alex@example.com',
-  role: 'member',
-  group_id: 'g1',
-  created_at: '2024-01-01',
-  updated_at: '2024-01-01',
-};
-
-const adminUser = { ...currentUser, role: 'admin' };
-const otherUser = { ...currentUser, id: 'u2', name: 'Sam', email: 'sam@example.com' };
-
-const dashboardData: DashboardPageData = {
-  accounts: [],
-  recentActivityByScope: {
-    all: [
-      {
-        id: 'tx1',
-        user_id: 'u1',
-        group_id: 'g1',
-        amount: -10,
-        category: 'food',
-        date: '2024-06-01',
-        type: 'expense',
-        account_id: 'a1',
-        description: 'Lunch',
-        created_at: '2024-01-01',
-        updated_at: '2024-01-01',
-      },
-    ],
-    byUserId: {
-      u1: [
-        {
-          id: 'tx1',
-          user_id: 'u1',
-          group_id: 'g1',
-          amount: -10,
-          category: 'food',
-          date: '2024-06-01',
-          type: 'expense',
-          account_id: 'a1',
-          description: 'Lunch',
-          created_at: '2024-01-01',
-          updated_at: '2024-01-01',
-        },
-      ],
-    },
-  },
-  budgetPeriods: { u1: null },
-  recurringSeries: [],
-  categories: [],
-  accountBalances: {},
-  budgetsByUser: {},
-  balanceViewModel: {
-    totalBalanceAll: 0,
-    spendableBalanceAll: 0,
-    reserveBalanceAll: 0,
-    totalBalanceByUserId: {},
-    spendableByUserId: {},
-    reserveByUserId: {},
-  },
-};
-
-async function renderHome(user: typeof currentUser, groupUsers: Array<typeof currentUser>) {
-  const dashboardDataPromise = Promise.resolve(dashboardData);
+async function show(overrides?: Partial<Props>) {
   await act(async () => {
-    render(
-      <Suspense fallback={<div data-testid="loading" />}>
-        <HomeContent
-          currentUser={user as never}
-          groupUsers={groupUsers as never}
-          dashboardDataPromise={dashboardDataPromise}
-        />
-      </Suspense>
-    );
+    render(<HomeContent {...props(overrides)} />);
   });
 }
 
-describe('HomeContent', () => {
-  it('renders the briefing sections without a header user picker', async () => {
-    await renderHome(currentUser, [currentUser]);
+beforeEach(() => {
+  state.selected = undefined;
+  state.openModal.mockClear();
+});
 
-    expect(await screen.findByTestId('home-main')).toBeInTheDocument();
-    expect(screen.getByText('spendableLabel')).toBeInTheDocument();
-    expect(screen.getByText('spendableHint')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /spendableViewAll/ }).getAttribute('href')).toBe(
-      '/accounts'
-    );
-    expect(screen.getAllByRole('link', { name: /spendableViewAll/ })).toHaveLength(1);
-    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      'budgetTitle',
-      'upcomingTitle',
-      'recentActivityTitle',
-    ]);
-    expect(screen.queryByTestId('action-menu')).not.toBeInTheDocument();
-    expect(screen.queryByRole('radiogroup', { name: 'contextLabel' })).not.toBeInTheDocument();
+describe('HomeContent', () => {
+  it('renders the balance and add action while the budget is still loading', async () => {
+    const budget = Promise.withResolvers<Awaited<Props['budgets']>>();
+    await show({ budgets: budget.promise });
+    const hero = await screen.findByRole('region', { name: 'spendableLabel', busy: false });
+    expect(within(hero).getByText(/110/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'budgetTitle', busy: true })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'addMovement' }));
+    expect(state.openModal).toHaveBeenCalledWith('transaction');
+    await act(async () => budget.resolve(null));
+    expect(
+      within(screen.getByRole('region', { name: 'budgetTitle' })).getByText('sectionUnavailable')
+    ).toBeVisible();
+    expect(within(hero).getByText(/110/)).toBeInTheDocument();
+    expect(screen.queryByText('budgetEmpty')).not.toBeInTheDocument();
   });
 
-  it('shows the shared user filter chips for an admin with multiple members', async () => {
-    await renderHome(adminUser, [adminUser, otherUser]);
+  it('keeps the admin perspective across accounts, budgets and movements', async () => {
+    state.selected = 'u2';
+    await show({ viewer: { id: 'u1', role: 'admin' } });
+    const hero = await screen.findByRole('region', { name: 'spendableLabel', busy: false });
+    expect(within(hero).getByText(/231/)).toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    const url = new URL(
+      screen.getByRole('link', { name: 'spendableViewAll' }).getAttribute('href')!,
+      'https://test.local'
+    );
+    expect(url.searchParams.get('user')).toBe('u2');
+    expect(url.searchParams.get('from')).toBe('/home?user=u2');
+    const upcoming = new URL(
+      (await screen.findByRole('link', { name: 'upcomingViewAll' })).getAttribute('href')!,
+      'https://test.local'
+    );
+    expect(upcoming.searchParams.get('tab')).toBe('Recurrent');
+    expect(upcoming.searchParams.get('user')).toBe('u2');
+  });
 
-    const userSelector = await screen.findByRole('radiogroup', {
-      name: 'contextLabel',
-    });
-
-    expect(userSelector).toBeInTheDocument();
-
-    const userOptions = screen.getAllByRole('radio', {
-      name: 'selectUserAria',
-    });
-
-    expect(userOptions).toHaveLength(3);
-    expect(userOptions[0]).toHaveAttribute('aria-checked', 'true');
-    expect(userOptions[1]).toHaveAttribute('aria-checked', 'false');
-    expect(userOptions[2]).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('all')).toBeInTheDocument();
-    expect(screen.getByText('Alex')).toBeInTheDocument();
-    expect(screen.getByText('Sam')).toBeInTheDocument();
+  it('ignores a member-supplied peer filter and never links to it', async () => {
+    state.selected = 'u2';
+    await show();
+    const hero = await screen.findByRole('region', { name: 'spendableLabel', busy: false });
+    expect(within(hero).getByText(/110/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'spendableViewAll' })).toHaveAttribute(
+      'href',
+      '/accounts?from=%2Fhome'
+    );
   });
 });

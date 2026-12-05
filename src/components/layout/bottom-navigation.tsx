@@ -27,11 +27,14 @@ export function BottomNavigation() {
       {NAV_ITEMS.map((item) => {
         const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
         const label = t(item.labelKey);
+        // Warm one destination's shell, not its authenticated financial data.
+        const warmShell =
+          pathname === '/home' ? item.href === '/transactions' : item.href === '/home';
         return (
           <Link
             key={item.href}
             href={item.href}
-            prefetch={false}
+            prefetch={warmShell ? 'auto' : false}
             className={shell.bottomNavItem}
             aria-current={isCurrent ? 'page' : undefined}
             title={label}

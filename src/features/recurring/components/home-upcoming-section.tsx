@@ -1,45 +1,35 @@
 'use client';
 
-import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { Amount } from '@/components/ui/primitives/amount';
 import { PlainListRow } from '@/components/ui/layout/plain-list-row';
-import { buildRecurringView } from '@/lib/recurring/recurring-view';
+import type { DecoratedRecurringSeries } from '@/lib/recurring/recurring-view';
 import type { RecurringTransactionSeries } from '@/lib/types';
 import { stitchHome } from '@/styles/home-design-foundation';
 import { cn } from '@/lib/utils';
 
-const UPCOMING_MAX_ITEMS = 3;
-
 interface HomeUpcomingSectionProps {
-  series: RecurringTransactionSeries[];
-  selectedUserId?: string | undefined;
+  upcoming: DecoratedRecurringSeries[];
+  href: string;
   onEditRecurringSeries: (series: RecurringTransactionSeries) => void;
 }
 
 export function HomeUpcomingSection({
-  series,
-  selectedUserId,
+  upcoming,
+  href,
   onEditRecurringSeries,
 }: HomeUpcomingSectionProps) {
   const t = useTranslations('HomeContent');
   const tSeries = useTranslations('Recurring.SeriesCard');
 
-  const upcoming = useMemo(() => {
-    const view = buildRecurringView(series, {
-      ...(selectedUserId ? { selectedUserId } : {}),
-    });
-    return view.upcomingSeries.slice(0, UPCOMING_MAX_ITEMS);
-  }, [selectedUserId, series]);
-
   return (
-    <section aria-labelledby="home-upcoming-heading" className={stitchHome.scanSection}>
+    <section aria-labelledby="home-upcoming-heading" className={stitchHome.briefingPanel}>
       <div className={stitchHome.scanSectionHeader}>
         <h2 id="home-upcoming-heading" className={stitchHome.scanSectionTitle}>
           {t('upcomingTitle')}
         </h2>
-        <Link href="/transactions?tab=Recurrent" className={cn(stitchHome.viewAllLink, 'min-w-0')}>
+        <Link href={href} prefetch={false} className={cn(stitchHome.viewAllLink, 'min-w-0')}>
           {t('upcomingViewAll')}
         </Link>
       </div>

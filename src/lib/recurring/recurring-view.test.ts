@@ -1,7 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import type { RecurringTransactionSeries } from '@/lib/types';
 import { buildRecurringView } from './recurring-view';
-import * as recurringCalculations from './recurring-calculations';
+import { financialDateTime } from '@/lib/utils/financial-date';
+
+const reference = financialDateTime('2026-12-05T23:15:00Z');
 
 function createSeries(
   overrides: Partial<RecurringTransactionSeries> & Pick<RecurringTransactionSeries, 'id'>
@@ -26,51 +28,32 @@ function createSeries(
 }
 
 describe('buildRecurringView', () => {
-  beforeEach(() => {
-    vi.spyOn(recurringCalculations, 'calculateDaysUntilDue').mockImplementation((series) => {
-      const daysById: Record<string, number> = {
-        upcoming: 3,
-        due: 0,
-        overdue: -2,
-        paused: 5,
-        laterMonthly: 18,
-        laterYearly: 40,
-        'other-user': 1,
-      };
-      return daysById[series.id] ?? 10;
-    });
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('filters by selected user and decorates each series once', () => {
+  it('filters by selected user and uses the accounting day across midnight UTC', () => {
     const series = [
-      createSeries({ id: 'upcoming', user_ids: ['user-1'] }),
+      createSeries({ id: 'upcoming', user_ids: ['user-1'], due_day: 9 }),
       createSeries({ id: 'other-user', user_ids: ['user-2'] }),
     ];
 
-    const view = buildRecurringView(series, { selectedUserId: 'user-1' });
+    const view = buildRecurringView(series, { selectedUserId: 'user-1', reference });
 
     expect(view.visibleSeriesCount).toBe(1);
     expect(view.filteredSeries).toHaveLength(1);
     expect(view.filteredSeries[0]?.id).toBe('upcoming');
     expect(view.filteredSeries[0]?.daysUntilDue).toBe(3);
-    expect(recurringCalculations.calculateDaysUntilDue).toHaveBeenCalledTimes(1);
+    expect(view.filteredSeries[0]?.nextExecutionDate).toBe('2026-12-09');
   });
 
   it('sorts by due date and splits upcoming from later monthly/yearly', () => {
     const series = [
-      createSeries({ id: 'upcoming' }),
-      createSeries({ id: 'due' }),
-      createSeries({ id: 'overdue' }),
-      createSeries({ id: 'laterMonthly' }),
+      createSeries({ id: 'upcoming', due_day: 9 }),
+      createSeries({ id: 'due', due_day: 6 }),
+      createSeries({ id: 'overdue', frequency: 'once', start_date: '2026-12-04' }),
+      createSeries({ id: 'laterMonthly', due_day: 24 }),
       createSeries({ id: 'laterYearly', frequency: 'yearly' }),
-      createSeries({ id: 'paused', is_active: false }),
+      createSeries({ id: 'paused', is_active: false, due_day: 11 }),
     ];
 
-    const view = buildRecurringView(series);
+    const view = buildRecurringView(series, { reference });
 
     expect(view.filteredSeries.map((item) => item.id)).toEqual([
       'overdue',
@@ -89,12 +72,12 @@ describe('buildRecurringView', () => {
 
   it('applies maxItems after sort', () => {
     const series = [
-      createSeries({ id: 'overdue' }),
-      createSeries({ id: 'due' }),
-      createSeries({ id: 'upcoming' }),
+      createSeries({ id: 'overdue', frequency: 'once', start_date: '2026-12-04' }),
+      createSeries({ id: 'due', due_day: 6 }),
+      createSeries({ id: 'upcoming', due_day: 9 }),
     ];
 
-    const view = buildRecurringView(series, { maxItems: 2 });
+    const view = buildRecurringView(series, { maxItems: 2, reference });
 
     expect(view.filteredSeries).toHaveLength(2);
     expect(view.filteredSeries.map((item) => item.id)).toEqual(['overdue', 'due']);
@@ -106,7 +89,7 @@ describe('buildRecurringView', () => {
       createSeries({ id: 'paused', type: 'expense', amount: 600, is_active: false }),
     ];
 
-    const view = buildRecurringView(series);
+    const view = buildRecurringView(series, { reference });
 
     expect(view.monthlyTotals.totalIncome).toBe(1200);
     expect(view.monthlyTotals.totalExpenses).toBe(0);
@@ -119,7 +102,7 @@ describe('buildRecurringView', () => {
       createSeries({ id: 'exp', type: 'expense', amount: 400 }),
     ];
 
-    const view = buildRecurringView(series);
+    const view = buildRecurringView(series, { reference });
 
     expect(view.monthlyTotals.totalIncome).toBe(1500);
     expect(view.monthlyTotals.totalExpenses).toBe(400);

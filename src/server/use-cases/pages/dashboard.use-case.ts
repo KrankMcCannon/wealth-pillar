@@ -1,141 +1,154 @@
 import { CACHE_TAGS } from '@/lib/cache/config';
-import type {
-  Account,
-  BudgetPeriod,
-  Category,
-  RecurringTransactionSeries,
-  Transaction,
-  User,
-  UserBudgetSummary,
-} from '@/lib/types';
-import { RECENT_ACTIVITY_LIMIT } from '@/server/db/query-limits';
-import { scopeDashboardPageData } from '@/server/permissions/scope-page-data';
+import { AccessScope } from '@/lib/permissions/access-scope';
+import { buildRecurringView, type DecoratedRecurringSeries } from '@/lib/recurring/recurring-view';
+import type { Account, BudgetPeriod, Transaction, User } from '@/lib/types';
+import { financialDateKey, financialDateTime } from '@/lib/utils/financial-date';
+import { withDatabaseOperation } from '@/server/db/telemetry';
+import { RecentActivityRepository } from '@/server/repositories/recent-activity.repository';
 import {
   getAccountsByGroupDeduped,
-  getAllCategoriesDeduped,
   getGroupUsersByGroupIdDeduped,
 } from '@/server/request-cache/services';
 import { cacheLife, cacheTag } from 'next/cache';
-import {
-  computeDashboardBalanceViewModel,
-  type DashboardBalanceViewModel,
-} from '../accounts/account.logic';
+import { computeDashboardBalanceViewModel } from '../accounts/account.logic';
 import { getActiveBudgetPeriodsForUsersUseCase } from '../budget-periods/get-active-budget-periods-for-users.use-case';
 import { buildBudgetsByUserPure } from '../budgets/budget.logic';
 import { getBudgetsByGroupUseCase } from '../budgets/get-budgets.use-case';
 import { getBudgetPeriodTransactionsUseCase } from '../budgets/get-budget-period-transactions.use-case';
 import { getSeriesByGroupUseCase } from '../recurring/recurring.use-cases';
-import { transactionInvolvesUser } from '@/server/ledger';
-import { RecentActivityRepository } from '@/server/repositories/recent-activity.repository';
-import { withDatabaseOperation } from '@/server/db/telemetry';
+import { buildHomeBudgetBriefing } from './home-budget-briefing';
 
-export interface RecentActivityByScope {
-  all: Transaction[];
-  byUserId: Record<string, Transaction[]>;
+export interface HomeByScope<T> {
+  all: T;
+  byUserId: Record<string, T>;
 }
 
-export function buildRecentActivityByScope(
-  transactions: Transaction[],
-  userIds: string[],
-  accounts: Account[] = []
-): RecentActivityByScope {
-  const byUserId: Record<string, Transaction[]> = {};
-  for (const userId of userIds) {
-    byUserId[userId] = [];
-  }
-  for (const tx of transactions) {
-    for (const userId of userIds) {
-      const bucket = byUserId[userId];
-      if (!bucket || bucket.length >= RECENT_ACTIVITY_LIMIT) continue;
-      if (!transactionInvolvesUser(tx, userId, accounts)) continue;
-      bucket.push(tx);
-    }
-  }
+export type RecentActivityByScope = HomeByScope<Transaction[]>;
+
+/** Authenticate at the page boundary. Only authorized, independently resolving slices cross RSC. */
+export function getDashboardSections(groupId: string, viewer: User) {
+  if (!groupId || viewer.group_id !== groupId) throw new Error('NOT_FOUND');
+  const scope = AccessScope.for(viewer);
+  const now = financialDateTime(new Date());
+  // Shares the account read between slices, but neither a ledger scan nor a
+  // group-user lookup is an input to the critical balance for a member.
+  const accounts = withDatabaseOperation('dashboard', () => getAccountsByGroupDeduped(groupId));
+  const users = scope.isAdmin
+    ? withDatabaseOperation('dashboard', () => getGroupUsersByGroupIdDeduped(groupId))
+    : Promise.resolve([viewer]);
+
   return {
-    all: transactions.slice(0, RECENT_ACTIVITY_LIMIT),
-    byUserId,
+    users,
+    balances: accounts.then((all) => computeHomeBalances(scope, all)),
+    budgets: users.then((visibleUsers) =>
+      withDatabaseOperation('dashboard', () => getCachedHomeBudgets(groupId, visibleUsers))
+    ),
+    upcoming: Promise.all([
+      users,
+      withDatabaseOperation('dashboard', () => getSeriesByGroupUseCase(groupId)),
+    ]).then(([visibleUsers, series]): HomeByScope<DecoratedRecurringSeries[]> => {
+      const decorated = buildRecurringView(scope.filterShared(series), {
+        reference: now,
+      }).upcomingSeries;
+      return {
+        all: scope.isAdmin ? decorated.slice(0, 3) : [],
+        byUserId: Object.fromEntries(
+          visibleUsers.map(({ id }) => [
+            id,
+            decorated.filter((item) => item.user_ids.includes(id)).slice(0, 3),
+          ])
+        ),
+      };
+    }),
+    recent: Promise.all([users, accounts]).then(([visibleUsers, allAccounts]) =>
+      withDatabaseOperation('dashboard', () =>
+        getCachedHomeRecent(
+          groupId,
+          visibleUsers.map((user) => user.id),
+          allAccounts,
+          scope.isAdmin,
+          financialDateKey(now)
+        )
+      )
+    ),
   };
 }
 
-export interface DashboardPageData {
-  accounts: Account[];
-  recentActivityByScope: RecentActivityByScope;
-  budgetPeriods: Record<string, BudgetPeriod | null>;
-  recurringSeries: RecurringTransactionSeries[];
-  categories: Category[];
-  accountBalances: Record<string, number>;
-  budgetsByUser: Record<string, UserBudgetSummary>;
-  balanceViewModel: DashboardBalanceViewModel;
+function computeHomeBalances(scope: AccessScope, allAccounts: Account[]) {
+  const accounts = scope.filterShared(allAccounts);
+  const accountBalances = Object.fromEntries(
+    accounts.map((account) => {
+      const balance = Number(account.balance);
+      if (account.balance == null || !Number.isFinite(balance))
+        throw new Error('Invalid account balance');
+      return [account.id, balance];
+    })
+  );
+  const userIds = scope.isAdmin
+    ? [...new Set(accounts.flatMap((account) => account.user_ids))]
+    : [scope.viewerId];
+  return {
+    ...computeDashboardBalanceViewModel(accounts, accountBalances, userIds),
+    accountBalances,
+  };
 }
 
-/**
- * Fetch dashboard data scoped to the current user's role.
- */
-export async function getDashboardPageData(
-  groupId: string,
-  currentUser: User
-): Promise<DashboardPageData> {
-  const data = await withDatabaseOperation('dashboard', () => getCachedDashboardPageData(groupId));
-  return scopeDashboardPageData(data, currentUser);
-}
-
-async function getCachedDashboardPageData(groupId: string): Promise<DashboardPageData> {
+async function getCachedHomeBudgets(groupId: string, visibleUsers: User[]) {
   'use cache';
   cacheLife('minutes');
-  cacheTag(`group:${groupId}:transactions`);
-  cacheTag(`group:${groupId}:budgets`);
-  cacheTag(`group:${groupId}:accounts`);
-  cacheTag(CACHE_TAGS.BUDGET_PERIODS);
-  cacheTag(CACHE_TAGS.RECURRING_SERIES);
-  cacheTag(`group:${groupId}:recurring`);
-  cacheTag(`group:${groupId}:categories`, `group:00000000-0000-0000-0000-000000000000:categories`);
+  cacheTag(
+    `group:${groupId}:transactions`,
+    `group:${groupId}:accounts`,
+    `group:${groupId}:budgets`
+  );
+  cacheTag(CACHE_TAGS.BUDGET_PERIODS, CACHE_TAGS.GROUP_USERS(groupId));
+  for (const { id } of visibleUsers) cacheTag(CACHE_TAGS.USER_BUDGET_PERIODS(id));
 
-  const groupUsers = await getGroupUsersByGroupIdDeduped(groupId);
-  const userIds = groupUsers.map((u) => u.id);
-  for (const id of userIds) cacheTag(CACHE_TAGS.USER_BUDGET_PERIODS(id), `user:${id}:recurring`);
-  cacheTag(CACHE_TAGS.GROUP_USERS(groupId));
-
-  const [accounts, budgets, recurringSeries, categories, periodMap] = await Promise.all([
-    getAccountsByGroupDeduped(groupId),
+  const userIds = visibleUsers.map(({ id }) => id);
+  const [budgets, periods] = await Promise.all([
     getBudgetsByGroupUseCase(groupId),
-    getSeriesByGroupUseCase(groupId),
-    getAllCategoriesDeduped(groupId),
     getActiveBudgetPeriodsForUsersUseCase(userIds),
   ]);
-
-  const budgetPeriods: Record<string, BudgetPeriod | null> = {};
-  userIds.forEach((userId) => {
-    budgetPeriods[userId] = periodMap?.[userId] ?? null;
-  });
-
-  const [budgetTransactions, recentActivityByScope] = await Promise.all([
-    getBudgetPeriodTransactionsUseCase(groupId, userIds, budgetPeriods),
-    RecentActivityRepository.byGroupScopes(groupId, userIds, accounts),
-  ]);
-  const budgetsByUser = buildBudgetsByUserPure(
-    groupUsers,
-    budgets,
-    budgetTransactions,
-    budgetPeriods,
-    undefined,
-    accounts
+  const activeUsers = visibleUsers.filter(
+    ({ id }) => periods[id] && budgets.some((budget) => budget.user_id === id && budget.amount > 0)
   );
+  const budgetPeriods: Record<string, BudgetPeriod | null> = Object.fromEntries(
+    activeUsers.map(({ id }) => [id, periods[id] ?? null])
+  );
+  if (!activeUsers.length) return buildHomeBudgetBriefing({}, userIds);
+  // Same exact budget math and complete ledger as Budget. Do not fetch chart or category metadata.
+  const now = new Date();
+  const [accounts, ledger] = await Promise.all([
+    getAccountsByGroupDeduped(groupId),
+    getBudgetPeriodTransactionsUseCase(
+      groupId,
+      activeUsers.map(({ id }) => id),
+      budgetPeriods,
+      now
+    ),
+  ]);
+  return buildHomeBudgetBriefing(
+    buildBudgetsByUserPure(activeUsers, budgets, ledger, budgetPeriods, now, accounts),
+    userIds
+  );
+}
 
-  const accountBalances: Record<string, number> = {};
-  accounts.forEach((a) => {
-    accountBalances[a.id] = Number(a.balance) || 0;
+async function getCachedHomeRecent(
+  groupId: string,
+  userIds: string[],
+  accounts: Account[],
+  includeGroup: boolean,
+  today: string
+): Promise<RecentActivityByScope> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(
+    `group:${groupId}:transactions`,
+    `group:${groupId}:accounts`,
+    CACHE_TAGS.GROUP_USERS(groupId)
+  );
+  return RecentActivityRepository.byGroupScopes(groupId, userIds, accounts, {
+    includeGroup,
+    today,
   });
-
-  const balanceViewModel = computeDashboardBalanceViewModel(accounts, accountBalances, userIds);
-
-  return {
-    accounts,
-    recentActivityByScope,
-    budgetPeriods,
-    recurringSeries,
-    categories,
-    accountBalances,
-    budgetsByUser,
-    balanceViewModel,
-  };
 }
