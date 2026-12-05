@@ -17,10 +17,14 @@ type Side = (typeof sides)[number];
 export function ReportSpendingChanges({
   comparison,
   periods,
+  basis,
+  limitation,
   href,
 }: {
   comparison: ReportsComparison;
   periods: Record<Side, string>;
+  basis?: string | undefined;
+  limitation?: string | undefined;
   href: (driver: ReportSpendingDriver, side: Side) => string;
 }) {
   const titleId = useId();
@@ -34,6 +38,7 @@ export function ReportSpendingChanges({
       <h2 className={stitchHome.scanSectionTitle} id={titleId}>
         {t('title')}
       </h2>
+      {basis ? <p className="text-sm text-muted-foreground">{basis}</p> : null}
       <p className="text-lg font-semibold tabular-nums text-foreground">
         {t(`spending.${direction(comparison.expenseDelta)}`, {
           amount: amount(comparison.expenseDelta),
@@ -54,6 +59,7 @@ export function ReportSpendingChanges({
           </div>
         ))}
       </dl>
+      {limitation ? <p className="text-sm text-muted-foreground">{limitation}</p> : null}
       <p className="border-t border-border/60 pt-3 text-sm text-muted-foreground">
         {t(`net.${direction(comparison.netDelta)}`, { amount: amount(comparison.netDelta) })}
       </p>

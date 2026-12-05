@@ -422,10 +422,10 @@
     "home": "Torna alla home"
   },
   "ReportsContent": {
-    "comparisonFullCalendar": "Confronto tra periodi di calendario completi: {current} e {previous}",
-    "comparisonToDate": "Confronto a pari giorni: {current} e {previous}",
-    "comparisonPreviousRange": "Confronto con il periodo precedente: {current} e {previous}",
-    "comparisonLimited": "Il periodo precedente è più corto. I giorni senza corrispondenza restano nel riepilogo, ma non nella differenza.",
+    "comparisonFullCalendar": "Mesi o anni interi",
+    "comparisonToDate": "A pari giorni",
+    "comparisonPreviousRange": "Stessa durata",
+    "comparisonLimited": "Riepilogo: tutte le date. Confronto: solo i giorni in comune.",
     "headerTitle": "Rapporti",
     "incompleteData": "Alcuni movimenti non rientrano nel calcolo. I totali possono essere parziali.",
     "insightsTitle": "Conti e periodi budget",
@@ -433,10 +433,9 @@
     "dateComparisonEntry": "Confronto spese per date",
     "dateComparisonUnavailable": "Non c’è un confronto disponibile per queste date.",
     "budgetCyclesEntry": "Cicli budget",
-    "budgetCyclesDescription": "Sono elencati i cicli che toccano le date del rapporto. Apri un ciclo per vedere il suo intervallo completo; nei cicli chiusi puoi confrontare le buste con il ciclo precedente.",
     "insightsDescription": "Conti e periodi budget, quando ti serve più dettaglio.",
     "updating": "Aggiornamento del rapporto…",
-    "previousData": "Dati ancora riferiti a {range}.",
+    "previousData": "{range} ancora in vista.",
     "periodLabel": "{range}",
     "comparisonRange": "Confronto: {range}",
     "detailsLoading": "Caricamento dei periodi budget…",
@@ -452,16 +451,16 @@
         "previous": "Periodo precedente"
       },
       "spending": {
-        "up": "{amount} in più di spesa",
-        "down": "{amount} in meno di spesa",
+        "up": "{amount} in più",
+        "down": "{amount} in meno",
         "same": "Spesa invariata"
       },
       "net": {
-        "up": "Saldo entrate e uscite in aumento di {amount}",
-        "down": "Saldo entrate e uscite in calo di {amount}",
-        "same": "Saldo entrate e uscite invariato"
+        "up": "Saldo: {amount} in più",
+        "down": "Saldo: {amount} in meno",
+        "same": "Saldo invariato"
       },
-      "driverTitle": "Categorie con le variazioni maggiori",
+      "driverTitle": "Categorie che incidono di più",
       "detailLink": "Movimenti di {category}, {range}: {amount}",
       "unchanged": "Nessuna variazione di spesa per categoria.",
       "other": {
@@ -487,19 +486,10 @@
       "quickRanges": "Altri periodi"
     },
     "Hero": {
-      "netIncrease": "Saldo in aumento del {percent}",
-      "netDecrease": "Saldo in calo del {percent}",
-      "netUnchanged": "Saldo invariato",
       "srHeading": "Riepilogo del periodo",
-      "netFlow": "Entrate meno uscite",
+      "netFlow": "Saldo del periodo",
       "incomeThisPeriod": "Entrate",
-      "expenseThisPeriod": "Uscite",
-      "splitAria": "Entrate {income}, uscite {expense}",
-      "noComparison": "Non c’è ancora un periodo precedente da confrontare.",
-      "vsLastMonth": "rispetto al mese scorso",
-      "vsLastWeek": "rispetto alla settimana scorsa",
-      "vsLastYear": "rispetto all’anno scorso",
-      "vsPreviousRange": "rispetto al periodo precedente"
+      "expenseThisPeriod": "Uscite"
     },
     "Reserve": {
       "netDeposited": "Accantonati {amount} netti",
@@ -507,8 +497,7 @@
       "netUnchanged": "Riserva invariata",
       "title": "Riserva",
       "savingsMeta": "Versamenti {deposits} · prelievi {withdrawals}",
-      "empty": "Nessun movimento da o verso la riserva in questo intervallo.",
-      "addTransfer": "Aggiungi un trasferimento",
+      "empty": "Nessun movimento di riserva.",
       "viewMoves": "{count, plural, one {Vedi # movimento} other {Vedi # movimenti}}",
       "viewMovesAria": "Vedi i movimenti della riserva in questo intervallo, {count}"
     },
@@ -1052,11 +1041,9 @@
       "accountFallback": "conto"
     },
     "FormModal": {
-      "contextSummary": "Per {person} · Da {source}",
-      "contextPersonFallback": "la persona selezionata",
-      "contextAccountFallback": "conto da scegliere",
-      "contextDestination": "A {account}",
-      "contextDestinationMissing": "Scegli un conto di destinazione compatibile con il conto di partenza.",
+      "sourceChanged": "Conto aggiornato: {account}",
+      "sourceCleared": "Scegli un conto di partenza",
+      "destinationCleared": "Scegli un nuovo conto di destinazione",
       "usageChecking": "Verifica dell’utilizzo della categoria…",
       "usageUnavailable": "Non posso verificare l’utilizzo della categoria. Riapri il modulo per riprovare a eliminarla.",
       "validation": {
@@ -1453,7 +1440,6 @@
     "recurringAsideLabel": "Pagamenti ricorrenti in arrivo",
     "skipToContent": "Vai a disponibilità, budget e scadenze",
     "spendableLabel": "Disponibile da spendere",
-    "spendableHint": "Saldo di conti quotidiani e contanti. Non include risparmi o entrate previste.",
     "reserveLabel": "Riserva",
     "spendableViewAll": "Conti",
     "budgetTitle": "Budget attivi",
@@ -1575,10 +1561,10 @@
         "recalculateErrorDescription": "Impossibile ricalcolare il conto"
       },
       "investmentHeading": "Portafoglio investimenti",
-      "investmentDescription": "Consulta le posizioni e le simulazioni, separate dal saldo dei conti.",
+      "investmentDescription": "Investimenti separati dai saldi dei conti.",
       "investmentLink": "Vai agli investimenti",
       "balanceCompositionLabel": "Come si compone il saldo",
-      "balanceCompositionDescription": "Il saldo totale comprende spendibile e riserve, non il valore del portafoglio investimenti."
+      "totalCashBalanceLabel": "Totale conti"
     },
     "List": {
       "dailyHeading": "Conti quotidiani",
@@ -2100,7 +2086,7 @@
       "limit": "Limite",
       "history": "Storico",
       "envelopes": "Budget",
-      "trend": "Andamento spese",
+      "trend": "Spesa cumulata",
       "method": "Come leggere questi importi",
       "missing": "Riepilogo non disponibile. Ricarica la pagina per riprovare.",
       "retry": "Ricarica",
@@ -2127,7 +2113,7 @@
       "overLabel": "Limite superato",
       "previousPeriod": "Chiusura periodo",
       "inclusiveRange": "{start} – {end}, date incluse",
-      "activeSince": "Ciclo attivo dal {start}",
+      "activeSince": "Dal {start}",
       "noActiveCycle": "Nessun ciclo attivo",
       "cycleRecordedInHistory": "Ciclo chiuso nello storico",
       "nextPeriod": "Nuovo inizio",

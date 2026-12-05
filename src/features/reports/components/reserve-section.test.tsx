@@ -45,7 +45,7 @@ describe('ReserveSection', () => {
     expect(screen.queryByText('empty')).toBeNull();
   });
 
-  it('shows empty copy and a transfer link when nothing moved', () => {
+  it('shows a quiet empty state without offering an unrelated action', () => {
     render(
       <ReserveSection
         movementsHref="/transactions?type=transfer"
@@ -54,9 +54,6 @@ describe('ReserveSection', () => {
     );
 
     expect(screen.getByText('empty')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'addTransfer' })).toHaveAttribute(
-      'href',
-      '/transactions'
-    );
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

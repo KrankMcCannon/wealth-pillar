@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setupClerkTestingToken } from '@clerk/testing/playwright';
 import { test, expect } from './fixtures';
 
 test('shows the seeded ledger and loads another page', async ({ page }) => {
@@ -370,6 +371,7 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/it/transactions');
   await page.locator('[data-testid="transactions-fab-add"]:visible').click();
+  await expect(page).toHaveURL(/[?&]modal=transaction(?:&|$)/);
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Descrizione', { exact: true }).fill(description);
   await dialog.locator('input[placeholder="0,00"]').fill('10');
@@ -377,6 +379,15 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
   await dialog.getByRole('option', { name: 'E2E Food', exact: true }).click();
   await dialog.getByRole('button', { name: 'Crea transazione', exact: true }).click();
   await expect(dialog).toBeHidden();
+  // Closing the drawer updates React immediately, but nuqs flushes the URL
+  // separately. Do not start a document navigation during that URL update.
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/it/transactions' &&
+      !url.searchParams.has('modal') &&
+      !url.searchParams.has('editId')
+  );
+  await expect(page.getByText('Transazione creata', { exact: true })).toBeVisible();
   // Create through the application; raw fixture INSERTs don't invalidate Home's tagged cache.
   try {
     for (const [locale, width, zoom] of [
@@ -384,37 +395,44 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
       ['it', 390, 1],
       ['en', 640, 2],
     ] as const) {
-      await page.setViewportSize({ width, height: 900 });
       for (const route of ['transactions', 'home'] as const) {
-        await page.goto(`/${locale}/${route}${route === 'transactions' ? query : ''}`);
-        if (zoom === 2) await page.locator('html').evaluate((e) => (e.style.zoom = '2'));
-        const row =
-          route === 'transactions'
-            ? page
-                .locator('[data-testid^="transaction-row-"]:visible')
-                .filter({ hasText: description })
-            : page.getByRole('button', { name: new RegExp(description) });
-        const amount = row.getByText(locale === 'it' ? /-10,00/ : /-€10\.00/);
-        await expect(amount).toBeVisible();
-        const geometry = await amount.evaluate((e) => {
-          const range = document.createRange();
-          range.selectNodeContents(e);
-          const lines = [
-            ...new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.y)),
-          ];
-          return {
-            count: lines.length,
-            overflow: document.documentElement.scrollWidth > window.innerWidth,
-          };
-        });
-        expect(geometry, `${locale}/${route} at ${width}px, zoom ${zoom}`).toEqual({
-          count: 1,
-          overflow: false,
-        });
+        // Each measurement opens a fresh document. A routed update from the
+        // form's page must not compete with Playwright's hard navigation.
+        const measurement = await page.context().newPage();
+        try {
+          await setupClerkTestingToken({ page: measurement });
+          await measurement.setViewportSize({ width, height: 900 });
+          await measurement.goto(`/${locale}/${route}${route === 'transactions' ? query : ''}`);
+          if (zoom === 2) await measurement.locator('html').evaluate((e) => (e.style.zoom = '2'));
+          const row =
+            route === 'transactions'
+              ? measurement
+                  .locator('[data-testid^="transaction-row-"]:visible')
+                  .filter({ hasText: description })
+              : measurement.getByRole('button', { name: new RegExp(description) });
+          const amount = row.getByText(locale === 'it' ? /-10,00/ : /-€10\.00/);
+          await expect(amount).toBeVisible();
+          const geometry = await amount.evaluate((e) => {
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const lines = [
+              ...new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.y)),
+            ];
+            return {
+              count: lines.length,
+              overflow: document.documentElement.scrollWidth > window.innerWidth,
+            };
+          });
+          expect(geometry, `${locale}/${route} at ${width}px, zoom ${zoom}`).toEqual({
+            count: 1,
+            overflow: false,
+          });
+        } finally {
+          await measurement.close();
+        }
       }
     }
   } finally {
-    await page.goto(`/it/transactions${query}`);
     const created = page
       .locator('[data-testid^="transaction-row-"]:visible')
       .filter({ hasText: description });

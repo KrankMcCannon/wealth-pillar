@@ -33,7 +33,7 @@ test('explains partial transaction days and shows the included categories', asyn
 });
 test('makes the trend available with keyboard values and a data table', async ({ page }) => {
   await page.goto('/it/budgets');
-  await page.getByText('Andamento spese', { exact: true }).click();
+  await page.getByText('Spesa cumulata', { exact: true }).click();
   const slider = page.getByRole('slider', { name: 'Giorno da consultare' });
   await slider.focus();
   await page.keyboard.press('Home');

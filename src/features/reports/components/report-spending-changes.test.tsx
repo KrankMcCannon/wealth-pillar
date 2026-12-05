@@ -47,8 +47,8 @@ it('explains direction without signed amounts and names each drill-in by period 
     </NextIntlClientProvider>
   );
   const region = screen.getByRole('region', { name: 'Come sono cambiate le spese' });
-  expect(within(region).getByText('20 € in meno di spesa')).toBeInTheDocument();
-  expect(within(region).getByText('Saldo entrate e uscite in calo di 6 €')).toBeInTheDocument();
+  expect(within(region).getByText('20 € in meno')).toBeInTheDocument();
+  expect(within(region).getByText('Saldo: 6 € in meno')).toBeInTheDocument();
   expect(
     within(region).getByText('Altre categorie e rettifiche: 10 € in più di spesa')
   ).toBeInTheDocument();

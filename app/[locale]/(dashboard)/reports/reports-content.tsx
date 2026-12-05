@@ -202,74 +202,23 @@ export default function ReportsContent({
           <span className="mt-1 block">
             {t('previousData', { range: formatRange(data.currentWindow) })}
           </span>
-        ) : data.comparisonWindow ? (
-          <span className="mt-1 block">
-            {t(
-              data.comparisonMode === 'fullCalendar'
-                ? 'comparisonFullCalendar'
-                : data.comparisonMode === 'toDate'
-                  ? 'comparisonToDate'
-                  : 'comparisonPreviousRange',
-              {
-                current: formatRange(data.comparisonCurrentWindow ?? data.currentWindow),
-                previous: formatRange(data.comparisonWindow),
-              }
-            )}
-            {data.comparisonCurrentWindow &&
-            data.comparisonCurrentWindow.end !== data.currentWindow.end ? (
-              <span className="mt-1 block">{t('comparisonLimited')}</span>
-            ) : null}
-          </span>
         ) : null}
       </div>
       <HomeDashboardMain id="main-reports" ariaBusy={isPending} className="pt-2">
         <div className={stitchReports.sectionStack}>
-          <div className="min-w-0 rounded-xl border border-border/60 px-3">
-            <a
-              href="#reports-spending-comparison"
-              className="inline-flex min-h-12 items-center rounded-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {t('dateComparisonEntry')}
-            </a>
-            <SectionDisclosure
-              id="budget-periods"
-              label={t('budgetCyclesEntry')}
-              className="scroll-mt-36 border-t border-border/40"
-              open={insightsOpen}
-              onToggle={(event) => handleInsightsToggle(event.currentTarget.open)}
-            >
-              {insightsOpen ? (
-                <div className="flex flex-col gap-3">
-                  <p className="text-sm text-muted-foreground">{t('budgetCyclesDescription')}</p>
-                  <ReportPeriodsDetails
-                    key={`${data.currentWindow.start}:${data.currentWindow.end}`}
-                    window={data.currentWindow}
-                    scope={selectedScope}
-                    users={groupUsers}
-                    viewerId={currentUser.id}
-                    hrefForPeriod={(period) =>
-                      buildReportsPeriodHref({
-                        periodId: period.id,
-                        preset,
-                        customRange,
-                        scope: selectedScope,
-                        periodsOpen: insightsOpen,
-                      })
-                    }
-                  />
-                </div>
-              ) : null}
-            </SectionDisclosure>
-          </div>
-
           <ReportsHero
             netFlow={section.netFlow}
             income={section.income}
             expenses={section.expenses}
-            omitComparison
           />
 
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <a
+            href="#reports-spending-comparison"
+            className="inline-flex min-h-11 w-fit items-center rounded-sm text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {t('dateComparisonEntry')}
+          </a>
+          <div className="min-w-0 space-y-4">
             <TopExpensesRanking
               items={section.topExpenses}
               periodExpenses={section.expenses}
@@ -296,6 +245,18 @@ export default function ReportsContent({
               {data.comparison && data.comparisonWindow && data.comparisonCurrentWindow ? (
                 <ReportSpendingChanges
                   comparison={data.comparison}
+                  basis={t(
+                    data.comparisonMode === 'fullCalendar'
+                      ? 'comparisonFullCalendar'
+                      : data.comparisonMode === 'toDate'
+                        ? 'comparisonToDate'
+                        : 'comparisonPreviousRange'
+                  )}
+                  limitation={
+                    data.comparisonCurrentWindow.end !== data.currentWindow.end
+                      ? t('comparisonLimited')
+                      : undefined
+                  }
                   periods={{
                     current: formatRange(data.comparisonCurrentWindow),
                     previous: formatRange(data.comparisonWindow),
@@ -341,12 +302,42 @@ export default function ReportsContent({
             )}
           />
 
-          <SectionDisclosure label={t('accountDetailsTitle')} className="border-t border-border/40">
-            <AccountBreakdownSection
-              rows={section.accountBreakdown}
-              totalWealth={section.totalWealth}
-            />
-          </SectionDisclosure>
+          <div className="min-w-0 divide-y divide-border/40 rounded-xl border border-border/60 px-3">
+            <SectionDisclosure
+              id="budget-periods"
+              label={t('budgetCyclesEntry')}
+              className="scroll-mt-36"
+              open={insightsOpen}
+              onToggle={(event) => handleInsightsToggle(event.currentTarget.open)}
+            >
+              {insightsOpen ? (
+                <div className="flex flex-col gap-3">
+                  <ReportPeriodsDetails
+                    key={`${data.currentWindow.start}:${data.currentWindow.end}`}
+                    window={data.currentWindow}
+                    scope={selectedScope}
+                    users={groupUsers}
+                    viewerId={currentUser.id}
+                    hrefForPeriod={(period) =>
+                      buildReportsPeriodHref({
+                        periodId: period.id,
+                        preset,
+                        customRange,
+                        scope: selectedScope,
+                        periodsOpen: insightsOpen,
+                      })
+                    }
+                  />
+                </div>
+              ) : null}
+            </SectionDisclosure>
+            <SectionDisclosure label={t('accountDetailsTitle')}>
+              <AccountBreakdownSection
+                rows={section.accountBreakdown}
+                totalWealth={section.totalWealth}
+              />
+            </SectionDisclosure>
+          </div>
         </div>
       </HomeDashboardMain>
     </div>

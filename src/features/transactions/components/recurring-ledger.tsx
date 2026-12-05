@@ -458,7 +458,9 @@ function SeriesRow({
           : item.scheduleStatus === 'recorded'
             ? ledger('recordedToday')
             : item.nextExecutionDate
-              ? `${due} (${formatDateShort(item.nextExecutionDate, locale)})`
+              ? days > 7 || !Number.isFinite(days)
+                ? formatDateShort(item.nextExecutionDate, locale)
+                : due
               : ledger('statusEnded');
   const meta = [t(`frequency.${item.frequency}`), dateLabel, accountName]
     .filter(Boolean)

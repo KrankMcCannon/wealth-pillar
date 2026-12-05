@@ -76,13 +76,24 @@ test.describe('Dashboard navigation', () => {
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);
+      const nav = page.getByRole('navigation', { name: 'Navigazione principale' });
+      await expect
+        .poll(() =>
+          nav.evaluate((node) => [
+            node.getBoundingClientRect().left,
+            node.getBoundingClientRect().right,
+          ])
+        )
+        .toEqual([0, width]);
     }
     await page.setViewportSize({ width: 360, height: 800 });
     await main.getByRole('button', { name: 'Aggiungi movimento' }).click();
     const form = page.getByRole('dialog');
     await expect(form).toBeVisible();
-    const context = form.getByRole('status').filter({ hasText: /Per .* · Da / });
-    await expect(context).toContainText('E2E Account');
+    await expect(form.getByRole('combobox', { name: 'Conto origine' })).toContainText(
+      'E2E Account'
+    );
+    await expect(form.getByText(/Per .* · Da /)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(form).not.toBeVisible();
     await budget.click();

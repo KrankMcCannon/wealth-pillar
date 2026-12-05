@@ -91,17 +91,19 @@ export function ModalAmountField<T extends FieldValues, TOutput extends FieldVal
   return (
     <ModalFormField variant="hero">
       <section className={s.amountSection}>
-        {resolvedLabel ? (
-          <label htmlFor={fieldId} id={`${fieldId}-label`} className={s.amountEyebrow}>
-            {resolvedLabel}
-          </label>
-        ) : null}
-        <div className={s.amountRow}>
-          <span className={s.amountCurrency} aria-hidden>
-            {currency ?? (accountingInput ? '€' : preferred.symbol)}
-          </span>
-          {input}
+        <div className={s.amountEyebrow}>
+          {resolvedLabel ? (
+            <label htmlFor={fieldId} id={`${fieldId}-label`}>
+              {resolvedLabel}
+            </label>
+          ) : null}
+          {!(accountingInput && preferred.currency !== 'EUR') ? (
+            <span aria-hidden className="font-semibold">
+              {currency ?? (accountingInput ? '€' : preferred.symbol)}
+            </span>
+          ) : null}
         </div>
+        <div className={s.amountRow}>{input}</div>
       </section>
       {counterpart}
       {error?.message ? <ModalFieldError id={errorId} message={error.message} /> : null}
