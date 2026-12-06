@@ -246,7 +246,7 @@ export default function PeriodDetailContent({
 
   return (
     <>
-      <HomeDashboardMain id="main-report-period-detail">
+      <HomeDashboardMain id={overview ? 'main-report-period-detail' : `main-report-period-${view}`}>
         <div className={stitchReports.sectionStack}>
           {!overview ? <p className="text-sm text-muted-foreground">{periodLabel}</p> : null}
           {overview ? (
