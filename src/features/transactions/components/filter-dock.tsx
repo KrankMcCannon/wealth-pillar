@@ -2,6 +2,7 @@
 
 import type { ReactNode, KeyboardEvent } from 'react';
 import { FilterChip } from '@/components/ui/filters';
+import { useMounted } from '@/hooks/use-mounted';
 
 export function FilterDock({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-2">{children}</div>;
@@ -18,6 +19,7 @@ export function CompactSegments<T extends string>({
   selected: T;
   onSelect: (key: T) => void;
 }) {
+  const mounted = useMounted();
   return (
     <div
       role="radiogroup"
@@ -25,7 +27,7 @@ export function CompactSegments<T extends string>({
       className="flex flex-wrap gap-1.5 pb-0.5"
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
         const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
-        if (!keys.includes(event.key)) return;
+        if (!mounted || !keys.includes(event.key)) return;
         event.preventDefault();
         const radios = Array.from(
           event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')
@@ -56,6 +58,7 @@ export function CompactSegments<T extends string>({
             role="radio"
             label={label}
             active={isSelected}
+            disabled={!mounted}
             tabIndex={isSelected ? 0 : -1}
             onClick={() => onSelect(option.key)}
           />

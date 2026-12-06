@@ -7,7 +7,7 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import { X } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { Category, Account } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -52,6 +52,7 @@ export function TransactionFilters({
   onClearBudgetFilter,
 }: TransactionFiltersProps) {
   const t = useTranslations('Transactions.Filters');
+  const locale = useLocale();
   const [activeDrawer, setActiveDrawer] = useState<'category' | 'account' | null>(null);
   const [customRangeOpen, setCustomRangeOpen] = useState(
     () => !isPresetDateRange(filters.dateRange)
@@ -117,7 +118,7 @@ export function TransactionFilters({
   );
 
   const moreDateLabel =
-    filters.dateRange === 'custom' ? getDateChipLabel(filters, t) : t('quickRange.more');
+    filters.dateRange === 'custom' ? getDateChipLabel(filters, t, locale) : t('quickRange.more');
 
   const accountFilterDrawer = (
     <DrawerNested

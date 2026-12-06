@@ -75,9 +75,10 @@ export function getActiveFilterDescriptors(
 export function getActiveFilterLabel(
   descriptor: ActiveFilterDescriptor,
   filters: TransactionFiltersState,
-  t: ReturnType<typeof useTranslations>
+  t: ReturnType<typeof useTranslations>,
+  locale?: string
 ): string {
-  if (descriptor.key === 'date') return getDateChipLabel(filters, t);
+  if (descriptor.key === 'date') return getDateChipLabel(filters, t, locale);
   if (descriptor.key === 'reserve') return t('chips.reserve');
   if (descriptor.key === 'categories') {
     return descriptor.names.map((name) => name ?? t('unavailable.category')).join(', ');
@@ -149,19 +150,23 @@ export function isQuickPeriodSelected(
 
 export function getDateChipLabel(
   filters: TransactionFiltersState,
-  t: ReturnType<typeof useTranslations>
+  t: ReturnType<typeof useTranslations>,
+  locale?: string
 ): string {
   if (filters.dateRange === 'all') return t('chips.period');
   if (filters.dateRange === 'custom') {
-    if (filters.startDate && filters.endDate) {
-      return `${formatDateShort(filters.startDate)} - ${formatDateShort(filters.endDate)}`;
+    const { startDate, endDate } = filters;
+    if (startDate && endDate) {
+      const start = formatDateShort(startDate, locale);
+      const end = formatDateShort(endDate, locale);
+      const startYear = startDate.slice(0, 4);
+      const endYear = endDate.slice(0, 4);
+      return startYear !== endYear
+        ? `${start} ${startYear} – ${end} ${endYear}`
+        : `${start} – ${end}`;
     }
-    if (filters.startDate) {
-      return t('customRange.from', { date: formatDateShort(filters.startDate) });
-    }
-    if (filters.endDate) {
-      return t('customRange.until', { date: formatDateShort(filters.endDate) });
-    }
+    if (startDate) return t('customRange.from', { date: formatDateShort(startDate, locale) });
+    if (endDate) return t('customRange.until', { date: formatDateShort(endDate, locale) });
     return t('dateOptions.custom');
   }
   return getDateLabel(filters.dateRange, t);

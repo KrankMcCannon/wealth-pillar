@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from 'next-intl';
 import {
   clearAdvancedFilters,
   clearAllFilters,
   defaultFiltersState,
   getActiveFilterDescriptors,
   getAdvancedFiltersCount,
+  getDateChipLabel,
   isPresetDateRange,
   isQuickPeriodSelected,
 } from './filter-helpers';
@@ -132,4 +134,17 @@ describe('active advanced filter descriptors', () => {
       withoutBudget
     );
   });
+});
+
+it('renders a cross-year calendar range in the interface language', () => {
+  const filters = {
+    ...defaultFiltersState,
+    dateRange: 'custom' as const,
+    startDate: '2025-12-30',
+    endDate: '2026-01-03',
+  };
+  const messages: Record<string, string> = {};
+  const t = createTranslator({ locale: 'en', messages });
+  expect(getDateChipLabel(filters, t, 'en')).toBe('30 Dec 2025 – 3 Jan 2026');
+  expect(getDateChipLabel(filters, t, 'it')).toMatch(/30 dic\.? 2025 – 3 gen\.? 2026/);
 });

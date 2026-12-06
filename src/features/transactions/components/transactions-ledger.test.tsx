@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { SetStateAction } from 'react';
 import { TransactionsLedger } from './transactions-ledger';
 import type { Transaction } from '@/lib/types';
@@ -26,13 +26,20 @@ vi.mock('@/features/transactions', () => ({
   TransactionFilters: ({
     filters,
     onFiltersChange,
+    onClearBudgetFilter,
   }: {
     filters: TransactionFiltersState;
     onFiltersChange: (filters: TransactionFiltersState) => void;
+    onClearBudgetFilter?: () => void;
   }) => (
-    <button onClick={() => onFiltersChange({ ...filters, accountId: 'cash', dateRange: 'month' })}>
-      Draft account
-    </button>
+    <>
+      <button
+        onClick={() => onFiltersChange({ ...filters, accountId: 'cash', dateRange: 'month' })}
+      >
+        Draft account
+      </button>
+      {onClearBudgetFilter ? <button onClick={onClearBudgetFilter}>Exit budget</button> : null}
+    </>
   ),
 }));
 
@@ -188,6 +195,7 @@ describe('TransactionsLedger filter button', () => {
   it('shows how many advanced filters are set', () => {
     renderLedger({ dateRange: 'month', accountId: 'a1' });
     const button = screen.getByRole('button', { name: 'filtersActiveAria' });
+    expect(button).toHaveTextContent('filters');
     expect(button).toHaveTextContent('2');
     expect(button).toHaveAttribute('aria-haspopup', 'dialog');
     expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -268,6 +276,7 @@ describe('TransactionsLedger filter button', () => {
     };
     const { setFilters } = renderLedger(applied);
     fireEvent.click(screen.getByRole('button', { name: 'Remove Revolut' }));
+    expect(screen.getByRole('button', { name: 'filtersActiveAria' })).toHaveFocus();
     expect(setFilters).toHaveBeenCalledExactlyOnceWith({
       ...filters,
       ...applied,
@@ -293,6 +302,16 @@ describe('TransactionsLedger spendable', () => {
     renderLedger();
     expect(screen.getByText(/2293,07\s€/)).toBeInTheDocument();
     mockStoreAccounts.mockReturnValue([]);
+  });
+
+  it('does not track scroll for a filtered ledger that hides the spendable bar', () => {
+    const listen = vi.spyOn(window, 'addEventListener');
+    try {
+      renderLedger({ type: 'expense' });
+      expect(listen.mock.calls.some(([event]) => event === 'scroll')).toBe(false);
+    } finally {
+      listen.mockRestore();
+    }
   });
 
   it('hides the spendable total when a ledger filter is on', () => {
@@ -333,6 +352,36 @@ describe('staged advanced filters', () => {
     expect(onApplyAdvancedFilters).toHaveBeenCalledExactlyOnceWith({
       ...filters,
       accountId: 'all',
+      type: 'expense',
+      searchQuery: 'rent',
+      startDate: null,
+      endDate: null,
+    });
+  });
+
+  it('keeps the source account, search and type when exiting a budget', () => {
+    const onApplyAdvancedFilters = vi.fn();
+    const applied = {
+      accountId: 'a1',
+      budgetId: 'b1',
+      categoryKeys: ['food', 'fuel'],
+      dateRange: 'month' as const,
+      searchQuery: 'rent',
+      type: 'expense' as const,
+    };
+    renderLedger(applied, {
+      accountOrigin: { id: 'a1', name: 'Revolut', href: '/accounts/a1' },
+      onApplyAdvancedFilters,
+      onClearBudgetFilter: vi.fn(),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'filtersActiveAria' }));
+    const drawer = within(screen.getByRole('dialog'));
+    fireEvent.click(drawer.getByRole('button', { name: 'Exit budget' }));
+    expect(onApplyAdvancedFilters).not.toHaveBeenCalled();
+    fireEvent.click(drawer.getByRole('button', { name: 'applyFilters' }));
+    expect(onApplyAdvancedFilters).toHaveBeenCalledExactlyOnceWith({
+      ...filters,
+      accountId: 'a1',
       type: 'expense',
       searchQuery: 'rent',
       startDate: null,

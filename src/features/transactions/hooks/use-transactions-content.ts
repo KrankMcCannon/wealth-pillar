@@ -3,10 +3,10 @@ import { useShallow } from 'zustand/react/shallow';
 import { useSearchParams } from 'next/navigation';
 import { useIdNameMap } from '@/hooks';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { clearAdvancedFilters } from '../components/filters/filter-helpers';
 import {
   getLedgerAccountOrigin,
   resetLedgerFilters,
+  resetLedgerAdvancedFilters,
   type LedgerAccountOrigin,
 } from '../components/filters/ledger-origin';
 import type { TransactionFiltersState } from '@/server/use-cases/transactions/transaction.logic';
@@ -315,15 +315,15 @@ export function useTransactionsContent({
     [filters, pushQuery]
   );
 
-  const handleClearBudgetFilter = useCallback(() => {
-    pushQuery(clearAdvancedFilters(filters), selectedUserId, null);
-  }, [pushQuery, selectedUserId, filters]);
-
   const accountNames = useIdNameMap(accounts);
   const accountOrigin = useMemo(
     () => getLedgerAccountOrigin(searchParams, filters.accountId, accountNames),
     [searchParams, filters.accountId, accountNames]
   );
+
+  const handleClearBudgetFilter = useCallback(() => {
+    pushQuery(resetLedgerAdvancedFilters(filters, accountOrigin), selectedUserId, null);
+  }, [pushQuery, selectedUserId, filters, accountOrigin]);
 
   const handleClearFilters = useCallback(() => {
     pushQuery(resetLedgerFilters(filters, accountOrigin), selectedUserId, null);

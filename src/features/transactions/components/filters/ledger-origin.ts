@@ -1,6 +1,6 @@
 import { parseReturnTo } from '@/lib/navigation/return-to';
 import type { TransactionFiltersState } from '@/server/use-cases/transactions/transaction.logic';
-import { clearAllFilters, getActiveFiltersCount } from './filter-helpers';
+import { clearAdvancedFilters, clearAllFilters, getActiveFiltersCount } from './filter-helpers';
 
 export type LedgerAccountOrigin = Readonly<{ id: string; name: string; href: string }>;
 
@@ -36,5 +36,14 @@ export function resetLedgerFilters(
   accountOrigin?: LedgerAccountOrigin
 ) {
   const reset = clearAllFilters(filters);
+  return accountOrigin ? { ...reset, accountId: accountOrigin.id } : reset;
+}
+
+/** Advanced reset keeps a real account drill-in, independently of the visible draft. */
+export function resetLedgerAdvancedFilters(
+  filters: TransactionFiltersState,
+  accountOrigin?: LedgerAccountOrigin
+) {
+  const reset = clearAdvancedFilters(filters);
   return accountOrigin ? { ...reset, accountId: accountOrigin.id } : reset;
 }

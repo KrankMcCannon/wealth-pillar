@@ -32,6 +32,9 @@ test.describe('Dashboard navigation', () => {
     await expect(view).toContainText('Movimenti del conto: E2E Account');
     const originalAccount = ledgerUrl.searchParams.get('from');
     expect(originalAccount).toBe(`/accounts/${fixture.accountId}?user=${fixture.userId}`);
+    const filtersTrigger = page.getByRole('button', { name: 'Filtri', exact: true });
+    await expect(filtersTrigger).toHaveText('Filtri');
+    await expect(filtersTrigger).toBeEnabled();
 
     await page.getByRole('searchbox').fill('nessun movimento sintetico corrispondente');
     await expect(page.getByText('Nessun risultato con i filtri applicati.')).toBeVisible();
