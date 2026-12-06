@@ -111,9 +111,14 @@ test('loads category usage on demand and keeps a used category protected', async
 
 test('ignores retired bank notification links and leaves settings usable', async ({ page }) => {
   await page.goto('/it/settings?modal=settings:notifications');
+  // The route heading is set by the mounted Settings screen, not its skeleton.
+  await expect(
+    page.getByRole('banner').getByRole('heading', { name: 'Impostazioni', level: 1 })
+  ).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Importa dalle notifiche/ })).toHaveCount(0);
   await page.getByRole('link', { name: /Gestisci categorie/ }).click();
+  await expect(page).toHaveURL(/\/it\/settings\/categories$/);
   await expect(page.locator('#main-settings-categories')).toBeVisible();
 
   await page.goto('/it/settings?modal=settings:categories');

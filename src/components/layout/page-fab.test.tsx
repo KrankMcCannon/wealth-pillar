@@ -1,8 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { PageFab } from './page-fab';
 
 describe('PageFab', () => {
+  it('does not expose an enabled action before hydration', () => {
+    const html = renderToString(<PageFab onClick={vi.fn()} ariaLabel="Add" />);
+    expect(html).toMatch(/<button[^>]+disabled=""/);
+    render(<PageFab onClick={vi.fn()} ariaLabel="Add" />);
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
+  });
+
   it('focuses the opener before opening a drawer even if the click did not focus it', () => {
     const open = vi.fn(() => {
       expect(screen.getByRole('button', { name: 'Add' })).toHaveFocus();
