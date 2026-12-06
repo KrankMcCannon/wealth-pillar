@@ -163,8 +163,14 @@ test('registers an invitation without email delivery and lists it after reload',
   await expect(entry).toBeVisible();
   // A well-formed but unknown cursor does not fall back to the first page.
   await page.goto(`/it/settings/invitations?before=${randomUUID()}`);
-  await expect(main.getByText('Nessun altro invito in attesa.')).toBeVisible();
-  await main.getByRole('link', { name: 'Inviti più recenti' }).click();
+  // Query the live accessibility tree rather than hidden streaming markup.
+  const empty = pending.getByRole('status');
+  await expect(empty).toHaveCount(1);
+  await expect(empty).toHaveText('Nessun altro invito in attesa.');
+  await expect(entry).toHaveCount(0);
+  const newest = main.getByRole('link', { name: 'Inviti più recenti' });
+  await expect(newest).toHaveCount(1);
+  await newest.click();
   await expect(entry).toHaveCount(1);
   await expect(entry).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
