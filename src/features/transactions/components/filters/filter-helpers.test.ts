@@ -143,7 +143,7 @@ it('renders a cross-year calendar range in the interface language', () => {
     startDate: '2025-12-30',
     endDate: '2026-01-03',
   };
-  const t = createTranslator({ locale: 'en', messages: {} as Record<string, string> });
+  const t = createTranslator({ locale: 'en', messages: {} });
   expect(getDateChipLabel(filters, t, 'en')).toBe('30 Dec 2025 – 3 Jan 2026');
   expect(getDateChipLabel(filters, t, 'it')).toMatch(/30 dic\.? 2025 – 3 gen\.? 2026/);
 });
