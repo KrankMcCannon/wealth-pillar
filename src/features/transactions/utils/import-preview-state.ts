@@ -14,13 +14,12 @@ export function restorePreviewChoices(
       (['account_id', 'user_id', 'date', 'description', 'amount', 'type'] as const).every(
         (field) => prior[field] === row[field]
       );
-    return same
-      ? {
-          ...row,
-          include: canSelectImportRow(row) && prior.include,
-          category: categories.has(prior.category) ? prior.category : row.category,
-        }
-      : row;
+    const suggested = categories.has(row.category) ? row.category : '';
+    return {
+      ...row,
+      include: same ? canSelectImportRow(row) && prior.include : row.include,
+      category: same && categories.has(prior.category) ? prior.category : suggested,
+    };
   });
 }
 export function canSelectImportRow(row: Pick<PrepareImportRowResult, 'status'>): boolean {
@@ -35,6 +34,16 @@ export function setPreviewSelection(
     visibleIds.has(row.rowId) ? { ...row, include: include && canSelectImportRow(row) } : row
   );
 }
+export function countSelectedRowsWithoutCategory(
+  rows: PreviewRow[],
+  categories: ReadonlySet<string>
+): number {
+  return rows.reduce(
+    (count, row) => count + Number(row.include && !categories.has(row.category)),
+    0
+  );
+}
+
 export function summarizeImportSelection(rows: PreviewRow[]) {
   const accounts = new Map<
     string,

@@ -14,6 +14,7 @@ import { CategorySelect } from '@/components/form/category-select';
 import { CompactSegments } from '../filter-dock';
 
 import {
+  countSelectedRowsWithoutCategory,
   restorePreviewChoices,
   setPreviewSelection,
   summarizeImportSelection,
@@ -42,14 +43,13 @@ import { toSelectOptions, sortSelectOptions } from '@/components/form/form-selec
 import type { Account } from '@/lib/types';
 import { ImportPreviewRow, type PreviewRow } from './import-preview-row';
 
-type ImportStep = 'upload' | 'mapping' | 'preview' | 'result';
+import { ImportPageSurface, type ImportStep } from './import-page-surface';
 
 type ProductMappingForm = Record<string, string>;
 
-interface ImportModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
+type ImportWorkflowProps =
+  | { surface?: 'modal'; isOpen: boolean; onClose: () => void }
+  | { surface: 'page'; backHref: string };
 
 function mappingUserField(productKey: string): string {
   return `user_${productKey}`;
@@ -135,7 +135,10 @@ function GroupMappingFields({
   );
 }
 
-export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalProps>) {
+export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
+  const page = props.surface === 'page';
+  const isOpen = page || props.isOpen;
+  const onClose = page ? undefined : props.onClose;
   const { format: formatCurrencyLocale } = useCurrency();
 
   const t = useTranslations('Transactions.ImportModal');
@@ -147,6 +150,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
   const groupUsers = useRequiredGroupUsers();
   const accounts = useAccounts();
   const categories = useCategories();
+  const categoryKeys = useMemo(() => new Set(categories.map(({ key }) => key)), [categories]);
   const { toast } = useToast();
 
   const mappingFormId = useId();
@@ -165,6 +169,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
   const step = commitStatus === 'confirmed' ? 'result' : draftStep;
   const [isBusy, setIsBusy] = useState(false);
   const [fileName, setFileName] = useState('');
+  const [uploadError, setUploadError] = useState(false);
   const [previewStatus, setPreviewStatus] = useState('all');
   const [previewPage, setPreviewPage] = useState(0);
   const previewHeadingRef = useRef<HTMLParagraphElement>(null);
@@ -187,6 +192,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
     setPreviewRows([]);
     setIsBusy(false);
     setFileName('');
+    setUploadError(false);
     setPreviewStatus('all');
     setPreviewPage(0);
     mappingForm.reset({});
@@ -195,7 +201,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
   const handleClose = useCallback(() => {
     resetState();
     resetCommit();
-    onClose();
+    onClose?.();
   }, [onClose, resetState, resetCommit]);
 
   const handleFileChange = useCallback(
@@ -205,6 +211,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
       if (!file) return;
 
       setIsBusy(true);
+      setUploadError(false);
       setFileName(file.name);
       try {
         const parsed = await parseImportFile(file);
@@ -218,22 +225,13 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
         }
         mappingForm.reset(defaults);
         setStep('mapping');
-      } catch (error) {
-        toast({
-          title: t('errors.parseFailed'),
-          description:
-            error instanceof ActionTimeoutError
-              ? tStatus('timeout')
-              : error instanceof Error
-                ? error.message
-                : t('errors.generic'),
-          variant: 'destructive',
-        });
+      } catch {
+        setUploadError(true);
       } finally {
         setIsBusy(false);
       }
     },
-    [defaultUserId, mappingForm, t, tStatus, toast]
+    [defaultUserId, mappingForm]
   );
 
   const handlePrepare = mappingForm.handleSubmit(async (values) => {
@@ -307,13 +305,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
           row.suggestedCategory,
         user_id: userByRowId.get(row.rowId) ?? defaultUserId,
       }));
-      setPreviewRows((previous) =>
-        restorePreviewChoices(
-          preparedRows,
-          previous,
-          new Set(categories.map((category) => category.key))
-        )
-      );
+      setPreviewRows((previous) => restorePreviewChoices(preparedRows, previous, categoryKeys));
       setPreviewPage(0);
       setStep('preview');
     } catch (error) {
@@ -339,6 +331,8 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
       return;
     }
 
+    if (countSelectedRowsWithoutCategory(selected, categoryKeys) > 0) return;
+
     await runCommit({
       group_id: groupId,
       rows: selected.map((row) => ({
@@ -358,7 +352,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
           : {}),
       })),
     });
-  }, [groupId, previewRows, runCommit, t, toast]);
+  }, [categoryKeys, groupId, previewRows, runCommit, t, toast]);
 
   // Referential equality of unchanged rows is preserved by these updaters (see ImportPreviewRow),
   // which keeps the virtualized list from re-rendering rows the user didn't touch.
@@ -379,6 +373,11 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
     [previewRows]
   );
 
+  const missingCategories = useMemo(
+    () => countSelectedRowsWithoutCategory(previewRows, categoryKeys),
+    [categoryKeys, previewRows]
+  );
+
   const filteredPreview = useMemo(
     () => previewRows.filter((row) => previewStatus === 'all' || row.status === previewStatus),
     [previewRows, previewStatus]
@@ -396,6 +395,310 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
     previewHeadingRef.current?.focus();
   }
 
+  const body = (
+    <>
+      {commitStatus === 'checking' && <p role="status">{t('recovery.checking')}</p>}
+      {commitStatus === 'unavailable' && (
+        <section className="space-y-2">
+          <p role="alert">{t('recovery.unavailable')}</p>
+          <Button type="button" variant="outline" onClick={commit.retryRegistry}>
+            {t('recovery.retryCheck')}
+          </Button>
+        </section>
+      )}
+      {commitStatus === 'uncertain' && (
+        <section className="space-y-2">
+          <p role="status">{t('recovery.uncertain')}</p>
+          {!commit.canReplay && (
+            <p className="text-sm text-muted-foreground">{t('recovery.verifyOnly')}</p>
+          )}
+          <Button type="button" disabled={writeBusy} onClick={commit.verify}>
+            {t('recovery.verify')}
+          </Button>
+          {commit.canReplay && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={writeBusy}
+              onClick={() => commit.run()}
+            >
+              {t('recovery.replay')}
+            </Button>
+          )}
+        </section>
+      )}
+      {commitStatus === 'rejected' && <p role="alert">{t('recovery.rejected')}</p>}
+      {step === 'upload' && (commitStatus === 'ready' || commitStatus === 'rejected') ? (
+        <ModalSection {...(page ? {} : { title: t('upload.title') })}>
+          {uploadError ? (
+            <p role="alert">
+              {t('errors.parseFailed')}. {t('page.uploadError')}
+            </p>
+          ) : null}
+          {isBusy ? <p role="status">{t('page.reading')}</p> : null}
+          <label
+            htmlFor="import-file-input"
+            className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/70 p-8 text-center has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          >
+            <Upload className="size-8 text-muted-foreground" aria-hidden />
+            <span className="text-sm font-medium">{t('upload.cta')}</span>
+            <span className="text-xs text-muted-foreground">{t('upload.hint')}</span>
+            <input
+              id="import-file-input"
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              className="sr-only"
+              disabled={isBusy}
+              onChange={handleFileChange}
+            />
+          </label>
+        </ModalSection>
+      ) : null}
+
+      {step === 'mapping' && parseResult ? (
+        <form id={mappingFormId} className="flex flex-col gap-4" onSubmit={handlePrepare}>
+          <p className="break-all text-sm text-muted-foreground">
+            {t('mapping.fileLabel', { file: fileName, format: parseResult.format })}
+          </p>
+          {parseResult.groups.map((group) => (
+            <GroupMappingFields
+              key={group.productKey}
+              productKey={group.productKey}
+              productLabel={group.productLabel}
+              rowsCount={group.rows.length}
+              excludedCount={group.excludedCount}
+              control={mappingForm.control}
+              setValue={mappingForm.setValue}
+              accounts={accounts}
+              userOptions={userOptions}
+              t={t}
+            />
+          ))}
+        </form>
+      ) : null}
+
+      {writeBusy && commitStatus !== 'uncertain' && <p role="status">{t('recovery.saving')}</p>}
+      {step === 'preview' && commitStatus !== 'uncertain' && !writeBusy ? (
+        <div className="flex min-w-0 flex-col gap-3">
+          <p
+            ref={previewHeadingRef}
+            tabIndex={-1}
+            className="text-sm text-muted-foreground"
+            role="status"
+          >
+            {t('preview.summary', { included: includedCount, total: previewRows.length })}
+          </p>
+          {missingCategories > 0 ? (
+            <p className="text-sm text-destructive" role="status">
+              {t('preview.missingCategories', { count: missingCategories })}
+            </p>
+          ) : null}
+          <CompactSegments
+            ariaLabel={t('preview.filterStatus')}
+            selected={previewStatus}
+            onSelect={(status) => {
+              setPreviewStatus(status);
+              changePreviewPage(0);
+            }}
+            options={['all', 'new', 'possible-duplicate', 'duplicate', 'excluded'].map(
+              (status) => ({
+                key: status,
+                label: status === 'all' ? t('preview.allRows') : t(`status.${status}`),
+                count:
+                  status === 'all'
+                    ? previewRows.length
+                    : previewRows.filter((row) => row.status === status).length,
+              })
+            )}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() =>
+                setPreviewRows((rows) =>
+                  setPreviewSelection(rows, new Set(filteredPreview.map((row) => row.rowId)), true)
+                )
+              }
+            >
+              {t('preview.selectFiltered', { count: filteredPreview.length })}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() =>
+                setPreviewRows((rows) =>
+                  setPreviewSelection(rows, new Set(filteredPreview.map((row) => row.rowId)), false)
+                )
+              }
+            >
+              {t('preview.deselectFiltered')}
+            </Button>
+          </div>
+          <p className="sr-only">{t('preview.duplicatesHelp')}</p>
+          {includedCount > 0 ? (
+            <CategorySelect
+              value=""
+              categories={categories}
+              showRecentCategories={false}
+              captionLabel={t('preview.bulkCategory', { count: includedCount })}
+              onValueChange={(category) =>
+                setPreviewRows((rows) =>
+                  rows.map((row) => (row.include ? { ...row, category } : row))
+                )
+              }
+            />
+          ) : null}
+          <section
+            aria-label={t('preview.accountTotals')}
+            className="space-y-2 border-y border-border py-3"
+          >
+            {summaries.map((summary) => (
+              <div key={summary.accountId} className="text-sm">
+                <p className="font-semibold">
+                  {accounts.find((account) => account.id === summary.accountId)?.name ??
+                    t('preview.accountFallback')}{' '}
+                  · {t('preview.rowsCount', { count: summary.count })}
+                </p>
+                <p className="tabular-nums">
+                  {t('preview.typeIncome')}: +{formatCurrencyLocale(summary.income, locale)} ·{' '}
+                  {t('preview.typeExpense')}: −{formatCurrencyLocale(summary.expense, locale)}
+                </p>
+              </div>
+            ))}
+          </section>
+          <div
+            ref={previewScrollRef}
+            className={page ? 'min-w-0' : 'max-h-[45dvh] overflow-y-auto pr-1'}
+            role="region"
+            aria-label={t('preview.rowsAria')}
+          >
+            {pageRows.length === 0 ? <p role="status">{t('preview.noRows')}</p> : null}
+            {pageRows.map((row) => (
+              <div key={row.rowId} className="pb-2">
+                <ImportPreviewRow
+                  row={row}
+                  rowNumber={previewRows.indexOf(row) + 1}
+                  categories={categories}
+                  categoryAvailable={categoryKeys.has(row.category)}
+                  t={t}
+                  accountName={accounts.find((account) => account.id === row.account_id)?.name}
+                  userName={groupUsers.find((user) => user.id === row.user_id)?.name ?? undefined}
+                  onToggleInclude={handleToggleInclude}
+                  onCategoryChange={handleCategoryChange}
+                />
+              </div>
+            ))}
+          </div>
+          <nav
+            aria-label={t('preview.paginationAria')}
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={safePage === 0}
+              onClick={() => changePreviewPage(safePage - 1)}
+            >
+              {t('preview.previous')}
+            </Button>
+            <span className="text-sm" role="status">
+              {t('preview.page', { page: safePage + 1, total: pageCount })}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={safePage >= pageCount - 1}
+              onClick={() => changePreviewPage(safePage + 1)}
+            >
+              {t('preview.next')}
+            </Button>
+          </nav>
+        </div>
+      ) : null}
+
+      {step === 'result' && result ? (
+        <div className="space-y-2 text-sm" role="status">
+          <p>{t('result.inserted', { count: result.inserted })}</p>
+          <p className="text-muted-foreground">{t('result.skipped', { count: result.skipped })}</p>
+        </div>
+      ) : null}
+    </>
+  );
+
+  const footer = (
+    <>
+      {step === 'mapping' ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setStep('upload')}
+            disabled={isBusy}
+          >
+            {t('actions.back')}
+          </Button>
+          <Button
+            type="submit"
+            form={mappingFormId}
+            disabled={isBusy}
+            aria-label={isBusy ? t('page.preparing') : undefined}
+          >
+            {isBusy ? <Spinner className="size-4" /> : t('actions.continue')}
+          </Button>
+        </>
+      ) : null}
+      {step === 'preview' && commitStatus !== 'uncertain' && !writeBusy ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setStep('mapping')}
+            disabled={isBusy}
+          >
+            {t('actions.back')}
+          </Button>
+          <Button
+            type="button"
+            onClick={handleCommit}
+            disabled={
+              isBusy ||
+              writeBusy ||
+              includedCount === 0 ||
+              missingCategories > 0 ||
+              !['ready', 'rejected'].includes(commitStatus)
+            }
+          >
+            {t('actions.import', { count: includedCount })}
+          </Button>
+        </>
+      ) : null}
+      {step === 'result' && !page ? (
+        <Button type="button" onClick={handleClose}>
+          {t('actions.done')}
+        </Button>
+      ) : null}
+    </>
+  );
+
+  if (props.surface === 'page') {
+    return (
+      <ImportPageSurface
+        stage={commitStatus === 'uncertain' ? 'recovery' : step}
+        backHref={props.backHref}
+        busy={isBusy || writeBusy}
+        hasDraft={parseResult !== null && step !== 'result'}
+        footer={footer}
+      >
+        {body}
+      </ImportPageSurface>
+    );
+  }
+
   return (
     <ModalWrapper
       isOpen={isOpen}
@@ -406,281 +709,8 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
       isLoading={isBusy && step === 'upload'}
       disableOutsideClose={isBusy || writeBusy}
     >
-      <ModalBody>
-        {commitStatus === 'checking' && <p role="status">{t('recovery.checking')}</p>}
-        {commitStatus === 'unavailable' && (
-          <section className="space-y-2">
-            <p role="alert">{t('recovery.unavailable')}</p>
-            <Button type="button" variant="outline" onClick={commit.retryRegistry}>
-              {t('recovery.retryCheck')}
-            </Button>
-          </section>
-        )}
-        {commitStatus === 'uncertain' && (
-          <section className="space-y-2">
-            <p role="status">{t('recovery.uncertain')}</p>
-            {!commit.canReplay && (
-              <p className="text-sm text-muted-foreground">{t('recovery.verifyOnly')}</p>
-            )}
-            <Button type="button" disabled={writeBusy} onClick={commit.verify}>
-              {t('recovery.verify')}
-            </Button>
-            {commit.canReplay && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={writeBusy}
-                onClick={() => commit.run()}
-              >
-                {t('recovery.replay')}
-              </Button>
-            )}
-          </section>
-        )}
-        {commitStatus === 'rejected' && <p role="alert">{t('recovery.rejected')}</p>}
-        {step === 'upload' && (commitStatus === 'ready' || commitStatus === 'rejected') ? (
-          <ModalSection title={t('upload.title')}>
-            <label
-              htmlFor="import-file-input"
-              className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/70 p-8 text-center has-focus-visible:ring-2 has-focus-visible:ring-ring"
-            >
-              <Upload className="size-8 text-muted-foreground" aria-hidden />
-              <span className="text-sm font-medium">{t('upload.cta')}</span>
-              <span className="text-xs text-muted-foreground">{t('upload.hint')}</span>
-              <input
-                id="import-file-input"
-                type="file"
-                accept=".csv,.xlsx,.xls"
-                className="sr-only"
-                onChange={handleFileChange}
-              />
-            </label>
-          </ModalSection>
-        ) : null}
-
-        {step === 'mapping' && parseResult ? (
-          <form id={mappingFormId} className="flex flex-col gap-4" onSubmit={handlePrepare}>
-            <p className="text-sm text-muted-foreground">
-              {t('mapping.fileLabel', { file: fileName, format: parseResult.format })}
-            </p>
-            {parseResult.groups.map((group) => (
-              <GroupMappingFields
-                key={group.productKey}
-                productKey={group.productKey}
-                productLabel={group.productLabel}
-                rowsCount={group.rows.length}
-                excludedCount={group.excludedCount}
-                control={mappingForm.control}
-                setValue={mappingForm.setValue}
-                accounts={accounts}
-                userOptions={userOptions}
-                t={t}
-              />
-            ))}
-          </form>
-        ) : null}
-
-        {writeBusy && commitStatus !== 'uncertain' && <p role="status">{t('recovery.saving')}</p>}
-        {step === 'preview' && commitStatus !== 'uncertain' && !writeBusy ? (
-          <div className="flex min-w-0 flex-col gap-3">
-            <p
-              ref={previewHeadingRef}
-              tabIndex={-1}
-              className="text-sm text-muted-foreground"
-              role="status"
-            >
-              {t('preview.summary', { included: includedCount, total: previewRows.length })}
-            </p>
-            <CompactSegments
-              ariaLabel={t('preview.filterStatus')}
-              selected={previewStatus}
-              onSelect={(status) => {
-                setPreviewStatus(status);
-                changePreviewPage(0);
-              }}
-              options={['all', 'new', 'possible-duplicate', 'duplicate', 'excluded'].map(
-                (status) => ({
-                  key: status,
-                  label: status === 'all' ? t('preview.allRows') : t(`status.${status}`),
-                  count:
-                    status === 'all'
-                      ? previewRows.length
-                      : previewRows.filter((row) => row.status === status).length,
-                })
-              )}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() =>
-                  setPreviewRows((rows) =>
-                    setPreviewSelection(
-                      rows,
-                      new Set(filteredPreview.map((row) => row.rowId)),
-                      true
-                    )
-                  )
-                }
-              >
-                {t('preview.selectFiltered', { count: filteredPreview.length })}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() =>
-                  setPreviewRows((rows) =>
-                    setPreviewSelection(
-                      rows,
-                      new Set(filteredPreview.map((row) => row.rowId)),
-                      false
-                    )
-                  )
-                }
-              >
-                {t('preview.deselectFiltered')}
-              </Button>
-            </div>
-            <p className="sr-only">{t('preview.duplicatesHelp')}</p>
-            {includedCount > 0 ? (
-              <CategorySelect
-                value=""
-                categories={categories}
-                showRecentCategories={false}
-                captionLabel={t('preview.bulkCategory', { count: includedCount })}
-                onValueChange={(category) =>
-                  setPreviewRows((rows) =>
-                    rows.map((row) => (row.include ? { ...row, category } : row))
-                  )
-                }
-              />
-            ) : null}
-            <section
-              aria-label={t('preview.accountTotals')}
-              className="space-y-2 border-y border-border py-3"
-            >
-              {summaries.map((summary) => (
-                <div key={summary.accountId} className="text-sm">
-                  <p className="font-semibold">
-                    {accounts.find((account) => account.id === summary.accountId)?.name ??
-                      t('preview.accountFallback')}{' '}
-                    · {t('preview.rowsCount', { count: summary.count })}
-                  </p>
-                  <p className="tabular-nums">
-                    {t('preview.typeIncome')}: +{formatCurrencyLocale(summary.income, locale)} ·{' '}
-                    {t('preview.typeExpense')}: −{formatCurrencyLocale(summary.expense, locale)}
-                  </p>
-                </div>
-              ))}
-            </section>
-            <div
-              ref={previewScrollRef}
-              className="max-h-[45dvh] overflow-y-auto pr-1"
-              aria-label={t('preview.rowsAria')}
-            >
-              {pageRows.length === 0 ? <p role="status">{t('preview.noRows')}</p> : null}
-              {pageRows.map((row) => (
-                <div key={row.rowId} className="pb-2">
-                  <ImportPreviewRow
-                    row={row}
-                    rowNumber={previewRows.indexOf(row) + 1}
-                    categories={categories}
-                    t={t}
-                    accountName={accounts.find((account) => account.id === row.account_id)?.name}
-                    userName={groupUsers.find((user) => user.id === row.user_id)?.name ?? undefined}
-                    onToggleInclude={handleToggleInclude}
-                    onCategoryChange={handleCategoryChange}
-                  />
-                </div>
-              ))}
-            </div>
-            <nav
-              aria-label={t('preview.paginationAria')}
-              className="flex flex-wrap items-center justify-between gap-2"
-            >
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={safePage === 0}
-                onClick={() => changePreviewPage(safePage - 1)}
-              >
-                {t('preview.previous')}
-              </Button>
-              <span className="text-sm" role="status">
-                {t('preview.page', { page: safePage + 1, total: pageCount })}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={safePage >= pageCount - 1}
-                onClick={() => changePreviewPage(safePage + 1)}
-              >
-                {t('preview.next')}
-              </Button>
-            </nav>
-          </div>
-        ) : null}
-
-        {step === 'result' && result ? (
-          <div className="space-y-2 text-sm" role="status">
-            <p>{t('result.inserted', { count: result.inserted })}</p>
-            <p className="text-muted-foreground">
-              {t('result.skipped', { count: result.skipped })}
-            </p>
-          </div>
-        ) : null}
-      </ModalBody>
-
-      <ModalFooter>
-        {step === 'mapping' ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setStep('upload')}
-              disabled={isBusy}
-            >
-              {t('actions.back')}
-            </Button>
-            <Button type="submit" form={mappingFormId} disabled={isBusy}>
-              {isBusy ? <Spinner className="size-4" /> : t('actions.continue')}
-            </Button>
-          </>
-        ) : null}
-        {step === 'preview' && commitStatus !== 'uncertain' && !writeBusy ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setStep('mapping')}
-              disabled={isBusy}
-            >
-              {t('actions.back')}
-            </Button>
-            <Button
-              type="button"
-              onClick={handleCommit}
-              disabled={
-                isBusy ||
-                writeBusy ||
-                includedCount === 0 ||
-                !['ready', 'rejected'].includes(commitStatus)
-              }
-            >
-              {t('actions.import', { count: includedCount })}
-            </Button>
-          </>
-        ) : null}
-        {step === 'result' ? (
-          <Button type="button" onClick={handleClose}>
-            {t('actions.done')}
-          </Button>
-        ) : null}
-      </ModalFooter>
+      <ModalBody>{body}</ModalBody>
+      <ModalFooter>{footer}</ModalFooter>
     </ModalWrapper>
   );
 }

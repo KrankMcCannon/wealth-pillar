@@ -1,6 +1,7 @@
 'use client';
 
 import { use } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import UserSelector from '@/components/shared/user-selector';
@@ -10,6 +11,7 @@ import { useTransactionsContent, type UseTransactionsContentProps } from '@/feat
 import { TransactionsLedger } from '@/features/transactions/components/transactions-ledger';
 import type { TransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
 import { isAdmin } from '@/lib/utils/permissions';
+import { importLedgerHref } from '@/features/transactions/utils/import-ledger-return';
 import { hasLedgerFiltersToReset } from '@/features/transactions/components/filters/ledger-origin';
 
 export default function TransactionsContent({
@@ -24,6 +26,7 @@ export default function TransactionsContent({
   groupUsers: Pick<User, 'id' | 'name'>[];
 }>) {
   const pageData = use(pageDataPromise);
+  const searchParams = useSearchParams();
   const {
     transactions = [],
     hasMore: initialHasMore = false,
@@ -113,7 +116,7 @@ export default function TransactionsContent({
           onLoadMore: loadMore,
           onEditTransaction: handleEditTransaction,
           onAddTransaction: () => openModal('transaction'),
-          onImportTransactions: () => openModal('import'),
+          importHref: importLedgerHref(searchParams.toString()),
           ...(hasResettableFilters ? { onClearFilters: handleClearFilters } : {}),
           emptyTitle: t('empty.title'),
           emptyDescription: hasResettableFilters

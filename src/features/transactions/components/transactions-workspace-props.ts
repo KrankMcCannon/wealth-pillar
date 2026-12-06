@@ -19,7 +19,7 @@ export interface TransactionsLedgerProps {
   readonly onLoadMore: () => void;
   readonly onEditTransaction: (transaction: Transaction) => void;
   readonly onAddTransaction: () => void;
-  readonly onImportTransactions: () => void;
+  readonly importHref: string;
   readonly onClearFilters?: () => void;
   readonly onApplyAdvancedFilters?: (filters: TransactionFiltersState) => void;
   readonly emptyTitle: string;

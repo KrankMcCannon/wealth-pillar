@@ -2,6 +2,7 @@
 
 import { lazy, Suspense } from 'react';
 import dynamic from 'next/dynamic';
+import { usePathname } from '@/i18n/routing';
 import { useModalState } from '@/lib/navigation/url-state';
 import { useRequiredCurrentUser, useRequiredGroupId } from '@/hooks/use-required-user';
 
@@ -32,6 +33,7 @@ interface ModalProviderProps {
  * Wrapped in Suspense by parent to prevent SSR issues
  */
 function ModalRenderer() {
+  const pathname = usePathname();
   const { modal, editId, closeModal } = useModalState();
 
   // Read from context
@@ -56,7 +58,9 @@ function ModalRenderer() {
         <AccountFormModal key={editId ?? 'create'} isOpen onClose={closeModal} editId={editId} />
       )}
 
-      {modal === 'import' && <ImportModal isOpen onClose={closeModal} />}
+      {modal === 'import' && pathname !== '/transactions/import' && (
+        <ImportModal isOpen onClose={closeModal} />
+      )}
 
       {modal === 'investment' && <AddInvestmentModal isOpen onClose={closeModal} editId={editId} />}
     </Suspense>

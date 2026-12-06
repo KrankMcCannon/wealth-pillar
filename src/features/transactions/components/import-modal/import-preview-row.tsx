@@ -30,6 +30,7 @@ interface ImportPreviewRowProps {
   accountName?: string | undefined;
   userName?: string | undefined;
   categories: Category[];
+  categoryAvailable: boolean;
   t: ReturnType<typeof useTranslations<'Transactions.ImportModal'>>;
   onToggleInclude: (rowId: string, checked: boolean) => void;
   onCategoryChange: (rowId: string, category: string) => void;
@@ -41,6 +42,7 @@ function ImportPreviewRowComponent({
   accountName,
   userName,
   categories,
+  categoryAvailable,
   t,
   onToggleInclude,
   onCategoryChange,
@@ -123,7 +125,8 @@ function ImportPreviewRowComponent({
           ) : null}
           <div className="min-w-0 pt-1">
             <CategorySelect
-              value={row.category}
+              value={categoryAvailable ? row.category : ''}
+              triggerBinding={{ 'aria-invalid': row.include && !categoryAvailable }}
               onValueChange={handleCategoryValueChange}
               categories={categories}
               captionLabel={t('preview.category')}

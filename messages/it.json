@@ -1151,6 +1151,28 @@
     },
     "ImportModal": {
       "title": "Importa transazioni",
+      "page": {
+        "stepsLabel": "Passaggi dell’importazione",
+        "backToLedger": "Torna ai movimenti",
+        "viewLedger": "Vedi i movimenti",
+        "discard": "Uscire dall’importazione? Il file e le scelte non salvate andranno persi.",
+        "uploadError": "Scegli un estratto compatibile in formato CSV o Excel.",
+        "reading": "Lettura del file…",
+        "preparing": "Preparazione dell’anteprima…",
+        "steps": {
+          "upload": "File",
+          "mapping": "Conti",
+          "preview": "Anteprima",
+          "result": "Ricevuta"
+        },
+        "headings": {
+          "upload": "Scegli un file",
+          "mapping": "Abbina i conti",
+          "preview": "Controlla le righe",
+          "result": "Ricevuta di importazione",
+          "recovery": "Verifica l’importazione"
+        }
+      },
       "upload": {
         "title": "Scegli file",
         "cta": "Seleziona estratto conto",
@@ -1177,6 +1199,7 @@
         "allRows": "Tutte",
         "selectFiltered": "Seleziona tutte ({count})",
         "deselectFiltered": "Deseleziona tutte",
+        "missingCategories": "{count, plural, one {Assegna una categoria a # riga selezionata.} other {Assegna una categoria a # righe selezionate.}}",
         "duplicatesHelp": "La selezione include tutte le pagine del filtro. Duplicati ed esclusi non sono selezionabili.",
         "bulkCategory": "Categoria per {count} righe selezionate",
         "accountTotals": "Totali selezionati per conto",
@@ -1202,7 +1225,7 @@
         "rejected": "Importazione rifiutata. Controlla la selezione prima di riprovare."
       },
       "result": {
-        "inserted": "{count} transazioni importate",
+        "inserted": "{count, plural, one {# transazione importata} other {# transazioni importate}}",
         "skipped": "{count} righe saltate (duplicati o conflitti)"
       },
       "status": {
@@ -1214,7 +1237,7 @@
       "actions": {
         "back": "Indietro",
         "continue": "Continua",
-        "import": "Importa {count} righe",
+        "import": "{count, plural, one {Importa # riga} other {Importa # righe}}",
         "done": "Fine"
       },
       "errors": {
