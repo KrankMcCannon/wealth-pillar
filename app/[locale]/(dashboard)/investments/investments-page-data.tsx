@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { unstable_rethrow } from 'next/navigation';
+import { unstable_rethrow as rethrowNextError } from 'next/navigation';
 import InvestmentsContent from './investments-content';
 import { resolvePageContext } from '@/lib/auth/page-auth';
 import {
@@ -33,7 +33,7 @@ export async function InvestmentsPageData({
     currentUser,
     groupUserIds
   ).catch(async (err) => {
-    unstable_rethrow(err);
+    rethrowNextError(err);
     const t = await getTranslations('InvestmentsPage');
     throw new Error(t('loadError'), { cause: err });
   });
