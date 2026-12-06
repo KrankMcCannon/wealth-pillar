@@ -1151,6 +1151,28 @@
     },
     "ImportModal": {
       "title": "Import transactions",
+      "page": {
+        "stepsLabel": "Import steps",
+        "backToLedger": "Back to activity",
+        "viewLedger": "View activity",
+        "discard": "Leave this import? The file and unsaved choices will be lost.",
+        "uploadError": "Choose a supported CSV or Excel statement.",
+        "reading": "Reading file…",
+        "preparing": "Preparing preview…",
+        "steps": {
+          "upload": "File",
+          "mapping": "Accounts",
+          "preview": "Preview",
+          "result": "Receipt"
+        },
+        "headings": {
+          "upload": "Choose a file",
+          "mapping": "Match accounts",
+          "preview": "Review rows",
+          "result": "Import receipt",
+          "recovery": "Check your import"
+        }
+      },
       "upload": {
         "title": "Choose file",
         "cta": "Select statement file",
@@ -1202,7 +1224,7 @@
         "rejected": "Import was rejected. Check the selection before trying again."
       },
       "result": {
-        "inserted": "{count} transactions imported",
+        "inserted": "{count, plural, one {# transaction imported} other {# transactions imported}}",
         "skipped": "{count} rows skipped (duplicates or conflicts)"
       },
       "status": {
@@ -1214,7 +1236,7 @@
       "actions": {
         "back": "Back",
         "continue": "Continue",
-        "import": "Import {count} rows",
+        "import": "{count, plural, one {Import # row} other {Import # rows}}",
         "done": "Done"
       },
       "errors": {

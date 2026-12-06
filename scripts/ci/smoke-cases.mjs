@@ -59,4 +59,5 @@ export const smokeCases = [
     'transactions.spec.ts',
     'updates its own transaction, cancels deletion and then deletes it persistently',
   ],
+  ['transactions.spec.ts', 'imports a CSV on its own page and returns to the same ledger filters'],
 ];

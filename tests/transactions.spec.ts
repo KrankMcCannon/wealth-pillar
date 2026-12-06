@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setupClerkTestingToken } from '@clerk/testing/playwright';
 import { test, expect } from './fixtures';
+import { readFixture } from './e2e-environment';
 
 test('shows the seeded ledger and loads another page', async ({ page }) => {
   await page.goto('/it/transactions');
@@ -453,4 +454,81 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
       .click();
     await expect(created).toHaveCount(0);
   }
+});
+
+test('imports a CSV on its own page and returns to the same ledger filters', async ({ page }) => {
+  const { accountId, userId } = readFixture();
+  const description = `E2E Import ${randomUUID()}`;
+  const filters = new URLSearchParams({
+    q: description,
+    account: accountId,
+    user: userId,
+    dateRange: 'all',
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`/it/transactions?${filters}`);
+  const ledger = page.getByRole('main');
+  await ledger.getByRole('link', { name: 'Importa', exact: true }).click();
+  await expect(page).toHaveURL(/\/it\/transactions\/import\?/);
+  const importer = page.getByRole('main').and(page.locator('#main-transactions-import'));
+  await expect(importer.getByRole('heading', { name: 'Scegli un file' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  const file = importer.locator('input[type="file"]');
+  await expect(file).toBeEnabled();
+  await file.setInputFiles({
+    name: 'invalid.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('unsupported,columns'),
+  });
+  await expect(importer.getByRole('alert')).toContainText('Impossibile leggere il file');
+
+  await file.setInputFiles({
+    name: '2025-nov.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [
+        'Colonna 1,Day,What,Categoria,Shared,Member A,Member B',
+        `11,1,${description},,"€ 16,84",,`,
+      ].join('\n')
+    ),
+  });
+  const matching = importer.getByRole('heading', { name: 'Abbina i conti' });
+  await expect(matching).toBeFocused();
+  await Promise.all([
+    page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
+    importer.getByRole('link', { name: 'Torna ai movimenti' }).click(),
+  ]);
+  await expect(matching).toBeVisible();
+
+  const account = importer.getByRole('combobox', { name: /^Conto per / });
+  const next = importer.getByRole('button', { name: 'Continua', exact: true });
+  await next.click();
+  await expect(account).toHaveAttribute('aria-invalid', 'true');
+  await account.click();
+  await page.getByRole('option', { name: 'E2E Account', exact: true }).click();
+  await next.click();
+
+  await expect(importer.getByRole('heading', { name: 'Controlla le righe' })).toBeFocused();
+  await expect(importer.getByRole('region', { name: 'Righe dell’anteprima' })).toContainText(
+    description
+  );
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await importer.getByRole('button', { name: 'Importa 1 riga', exact: true }).click();
+  await expect(importer.getByRole('heading', { name: 'Ricevuta di importazione' })).toBeFocused();
+  await expect(importer.getByText('1 transazione importata', { exact: true })).toBeVisible();
+  await importer.getByRole('link', { name: 'Vedi i movimenti' }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/it/transactions' &&
+      url.searchParams.get('q') === description &&
+      url.searchParams.get('account') === accountId &&
+      url.searchParams.get('user') === userId
+  );
+  const row = page
+    .locator('[data-testid^="transaction-row-"]:visible')
+    .filter({ hasText: description });
+  await expect(row).toHaveCount(1);
+  await page.reload();
+  await expect(row).toHaveCount(1);
 });

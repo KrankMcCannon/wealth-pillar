@@ -116,7 +116,7 @@ describe('TransactionsLedger day totals', () => {
         onLoadMore={vi.fn()}
         onEditTransaction={vi.fn()}
         onAddTransaction={vi.fn()}
-        onImportTransactions={vi.fn()}
+        importHref="/transactions/import"
         emptyTitle="Empty"
         emptyDescription="None"
         selectedUserId={undefined}
@@ -170,7 +170,7 @@ function renderLedger(
       onLoadMore={vi.fn()}
       onEditTransaction={vi.fn()}
       onAddTransaction={vi.fn()}
-      onImportTransactions={vi.fn()}
+      importHref="/transactions/import"
       emptyTitle="Empty"
       emptyDescription="None"
       selectedUserId={undefined}

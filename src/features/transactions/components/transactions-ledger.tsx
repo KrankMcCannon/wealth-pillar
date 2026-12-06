@@ -305,18 +305,14 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
                 ]}
               />
               <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={!mounted}
-                  onClick={(event) => {
-                    focusModalOpener(event.currentTarget);
-                    props.onImportTransactions();
-                  }}
+                <Link
+                  href={props.importHref}
+                  prefetch={false}
                   className={cn(stitchHome.viewAllLink, 'min-h-11 gap-1.5')}
                 >
                   <Upload className="size-4" aria-hidden />
                   <span>{tChips('import')}</span>
-                </button>
+                </Link>
               </div>
             </div>
           </FilterDock>
