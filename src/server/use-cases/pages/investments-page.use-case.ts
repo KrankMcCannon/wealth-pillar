@@ -1,5 +1,7 @@
 import { withDatabaseOperation } from '@/server/db/telemetry';
 import { cacheLife, cacheTag } from 'next/cache';
+import { notFound } from 'next/navigation';
+import { isAdmin } from '@/lib/utils/permissions';
 import type { User } from '@/lib/types';
 import type { TimeSeriesEntry } from '@/lib/types/market-data.types';
 import { withTimeout } from '@/lib/utils/with-timeout';
@@ -26,7 +28,10 @@ import { scopeInvestmentsPageData } from '@/server/permissions/scope-page-data';
 export interface InvestmentsPageQuery {
   user?: string;
   index?: string;
+  view?: InvestmentPageView;
 }
+
+export type InvestmentPageView = 'overview' | 'analysis';
 
 export interface InvestmentsPageData {
   summary: PortfolioSummary;
@@ -59,6 +64,7 @@ function mapOverviewToHoldings(rows: EnrichedInvestment[]): InvestmentListItem[]
       totalPaid: row.totalPaid,
       net_earn: row.net_earn,
       currentPrice: row.currentPrice,
+      priceDate: row.priceDate,
       currentValue: row.currentValue,
       totalGain: row.totalGain,
       created_at: row.created_at,
@@ -69,26 +75,30 @@ async function getCachedInvestmentsPageData(
   groupId: string,
   targetUserIds: string[],
   indexSymbol: string,
-  userScope: string
+  userScope: string,
+  view: InvestmentPageView
 ): Promise<InvestmentsPageData> {
   'use cache';
   cacheLife('minutes');
   cacheTag(`group:${groupId}:investments`);
 
+  const includeHistory = view === 'analysis';
   const [overview, indexData] = await Promise.all([
-    getInvestmentsOverviewUseCase(targetUserIds),
-    withTimeout(getBenchmarkInEuro(indexSymbol), 1500, [] as TimeSeriesEntry[]),
+    getInvestmentsOverviewUseCase(targetUserIds, { includeHistory }),
+    includeHistory
+      ? withTimeout(getBenchmarkInEuro(indexSymbol), 1500, [] as TimeSeriesEntry[])
+      : [],
   ]);
 
   return {
     summary: overview.summary,
-    investedAllocation: overview.investedAllocation,
-    marketValueAllocation: overview.marketValueAllocation,
-    portfolioHistory: overview.portfolioHistory,
+    investedAllocation: includeHistory ? overview.investedAllocation : [],
+    marketValueAllocation: includeHistory ? overview.marketValueAllocation : null,
+    portfolioHistory: includeHistory ? overview.portfolioHistory : [],
     marketDataUpdatedAt: overview.marketDataUpdatedAt,
     indexData,
     currentIndex: indexSymbol,
-    holdings: mapOverviewToHoldings(overview.investments),
+    holdings: includeHistory ? [] : mapOverviewToHoldings(overview.investments),
     userScope,
   };
 }
@@ -99,12 +109,22 @@ export async function getInvestmentsPageData(
   currentUser: User,
   groupUserIds: string[]
 ): Promise<InvestmentsPageData> {
-  const userScope = query.user?.trim() || 'all';
-  const indexSymbol = query.index?.trim().toUpperCase() || 'IVV';
-  const targetUserIds = resolveInvestmentsTargetUserIds(currentUser, groupUserIds, userScope);
+  const admin = isAdmin(currentUser);
+  const userScope = admin ? query.user?.trim() || 'all' : currentUser.id;
+  const visibleUsers = [...new Set([currentUser.id, ...groupUserIds])];
+  if (
+    currentUser.group_id !== groupId ||
+    (admin && userScope !== 'all' && !visibleUsers.includes(userScope))
+  ) {
+    notFound();
+  }
+  const view = query.view ?? 'overview';
+  const rawIndex = query.index?.trim().toUpperCase();
+  const indexSymbol = view === 'analysis' && rawIndex && rawIndex.length <= 64 ? rawIndex : 'IVV';
+  const targetUserIds = resolveInvestmentsTargetUserIds(currentUser, visibleUsers, userScope);
 
   const data = await withDatabaseOperation('investments', () =>
-    getCachedInvestmentsPageData(groupId, targetUserIds, indexSymbol, userScope)
+    getCachedInvestmentsPageData(groupId, targetUserIds, indexSymbol, userScope, view)
   );
 
   return scopeInvestmentsPageData(data, currentUser);

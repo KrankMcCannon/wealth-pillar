@@ -30,6 +30,10 @@ export const smokeCases = [
     'budgets.spec.ts',
     'compares a renamed envelope using the saved cycle and opens read-only history',
   ],
+  [
+    'investments.spec.ts',
+    'opens dedicated investment analysis and returns to the same perspective',
+  ],
   ['reports.spec.ts', 'keeps report bounds on category drill-down and return'],
   [
     'dashboard-navigation.spec.ts',

@@ -615,6 +615,7 @@
     "loadError": "Something interrupted loading your dashboard. It is usually temporary: your data stays safe on our side."
   },
   "InvestmentsContent": {
+    "analysisTitle": "Investment analysis",
     "headerTitle": "Investments",
     "mainLandmark": "Investments workspace",
     "tabLoading": "Loading simulator…",
@@ -642,8 +643,8 @@
       "allocationLabel": "Allocation",
       "currentValueLabel": "Current Value",
       "portfolioHeroHint": "Total market value of your positions today",
-      "marketDataFreshness": "Prices as of {date}",
-      "marketDataFreshnessUnknown": "Prices unavailable",
+      "marketDataFreshness": "Oldest quote: {date}",
+      "marketDataFreshnessUnknown": "Incomplete quotes",
       "analyticsTitle": "Portfolio analysis",
       "analyticsDescription": "Allocation, performance history, and benchmark comparison",
       "investedLabel": "Invested",

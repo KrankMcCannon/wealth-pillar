@@ -7,6 +7,7 @@ import {
   addInvestmentUseCase,
 } from './investment.use-cases';
 import { InvestmentRepository } from '@/server/repositories/investment.repository';
+import { PortfolioSnapshotRepository } from '@/server/repositories/portfolio-snapshot.repository';
 import { getBatchMarketDataUseCase } from '../market-data/market-data.use-cases';
 
 vi.mock('@/server/repositories/db-executor', () => ({
@@ -101,6 +102,13 @@ describe('getInvestmentsOverviewUseCase', () => {
     expect(getBatchMarketDataUseCase).toHaveBeenCalledWith(['AAA']);
     expect(result.investments).toHaveLength(1);
     expect(result.portfolioHistory.length).toBeGreaterThan(0);
+
+    vi.clearAllMocks();
+    const overview = await getInvestmentsOverviewUseCase('user-1', { includeHistory: false });
+    expect(PortfolioSnapshotRepository.findByUserIds).not.toHaveBeenCalled();
+    expect(overview.summary).toEqual(result.summary);
+    expect(overview.marketDataUpdatedAt).toBe(result.marketDataUpdatedAt);
+    expect(overview.portfolioHistory).toEqual([]);
   });
 
   it('returns empty overview without market fetch when user has no investments', async () => {
