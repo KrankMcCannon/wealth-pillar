@@ -1199,6 +1199,7 @@
         "allRows": "Tutte",
         "selectFiltered": "Seleziona tutte ({count})",
         "deselectFiltered": "Deseleziona tutte",
+        "missingCategories": "{count, plural, one {Assegna una categoria a # riga selezionata.} other {Assegna una categoria a # righe selezionate.}}",
         "duplicatesHelp": "La selezione include tutte le pagine del filtro. Duplicati ed esclusi non sono selezionabili.",
         "bulkCategory": "Categoria per {count} righe selezionate",
         "accountTotals": "Totali selezionati per conto",

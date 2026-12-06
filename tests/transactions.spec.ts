@@ -514,7 +514,17 @@ test('imports a CSV on its own page and returns to the same ledger filters', asy
     description
   );
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  await importer.getByRole('button', { name: 'Importa 1 riga', exact: true }).click();
+  const submit = importer.getByRole('button', { name: 'Importa 1 riga', exact: true });
+  await expect(submit).toBeDisabled();
+  await expect(importer.getByText('Assegna una categoria a 1 riga selezionata.')).toBeVisible();
+  const category = importer.getByRole('combobox', { name: 'Categoria', exact: true });
+  await expect(category).toHaveAttribute('aria-invalid', 'true');
+  await category.click();
+  const dialog = page.getByRole('dialog', { name: 'Scegli categoria' });
+  await dialog.getByRole('searchbox').fill('food');
+  await dialog.getByRole('option', { name: 'E2E Food', exact: true }).click();
+  await expect(submit).toBeEnabled();
+  await submit.click();
   await expect(importer.getByRole('heading', { name: 'Ricevuta di importazione' })).toBeFocused();
   await expect(importer.getByText('1 transazione importata', { exact: true })).toBeVisible();
   await importer.getByRole('link', { name: 'Vedi i movimenti' }).click();

@@ -14,6 +14,7 @@ import { CategorySelect } from '@/components/form/category-select';
 import { CompactSegments } from '../filter-dock';
 
 import {
+  countSelectedRowsWithoutCategory,
   restorePreviewChoices,
   setPreviewSelection,
   summarizeImportSelection,
@@ -149,6 +150,7 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
   const groupUsers = useRequiredGroupUsers();
   const accounts = useAccounts();
   const categories = useCategories();
+  const categoryKeys = useMemo(() => new Set(categories.map(({ key }) => key)), [categories]);
   const { toast } = useToast();
 
   const mappingFormId = useId();
@@ -303,13 +305,7 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
           row.suggestedCategory,
         user_id: userByRowId.get(row.rowId) ?? defaultUserId,
       }));
-      setPreviewRows((previous) =>
-        restorePreviewChoices(
-          preparedRows,
-          previous,
-          new Set(categories.map((category) => category.key))
-        )
-      );
+      setPreviewRows((previous) => restorePreviewChoices(preparedRows, previous, categoryKeys));
       setPreviewPage(0);
       setStep('preview');
     } catch (error) {
@@ -335,6 +331,8 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
       return;
     }
 
+    if (countSelectedRowsWithoutCategory(selected, categoryKeys) > 0) return;
+
     await runCommit({
       group_id: groupId,
       rows: selected.map((row) => ({
@@ -354,7 +352,7 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
           : {}),
       })),
     });
-  }, [groupId, previewRows, runCommit, t, toast]);
+  }, [categoryKeys, groupId, previewRows, runCommit, t, toast]);
 
   // Referential equality of unchanged rows is preserved by these updaters (see ImportPreviewRow),
   // which keeps the virtualized list from re-rendering rows the user didn't touch.
@@ -373,6 +371,11 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
   const includedCount = useMemo(
     () => previewRows.filter((row) => row.include).length,
     [previewRows]
+  );
+
+  const missingCategories = useMemo(
+    () => countSelectedRowsWithoutCategory(previewRows, categoryKeys),
+    [categoryKeys, previewRows]
   );
 
   const filteredPreview = useMemo(
@@ -485,6 +488,11 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
           >
             {t('preview.summary', { included: includedCount, total: previewRows.length })}
           </p>
+          {missingCategories > 0 ? (
+            <p className="text-sm text-destructive" role="status">
+              {t('preview.missingCategories', { count: missingCategories })}
+            </p>
+          ) : null}
           <CompactSegments
             ariaLabel={t('preview.filterStatus')}
             selected={previewStatus}
@@ -574,6 +582,7 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
                   row={row}
                   rowNumber={previewRows.indexOf(row) + 1}
                   categories={categories}
+                  categoryAvailable={categoryKeys.has(row.category)}
                   t={t}
                   accountName={accounts.find((account) => account.id === row.account_id)?.name}
                   userName={groupUsers.find((user) => user.id === row.user_id)?.name ?? undefined}
@@ -660,6 +669,7 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
               isBusy ||
               writeBusy ||
               includedCount === 0 ||
+              missingCategories > 0 ||
               !['ready', 'rejected'].includes(commitStatus)
             }
           >

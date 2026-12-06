@@ -13,6 +13,9 @@
   anche da ricariche/chiusure, ma non tutte le uscite interne e mobile.
 - Stessa preparazione, stessi controlli sui duplicati, stessa scrittura con
   ricevuta e recupero; nessuna migrazione e nessuna nuova dipendenza.
+- Le categorie suggerite ma assenti dal catalogo non vengono inviate: si può
+  assegnare una categoria esistente o deselezionare la riga. Restano attivi
+  i vincoli del database.
 - Smoke con CSV sintetico: formato errato, assegnazione mancante, rientro
   annullato, anteprima su telefono, ricevuta e una sola riga dopo il reload.
   Il collaudo con tastiera, testo grande e VoiceOver su dispositivi fisici

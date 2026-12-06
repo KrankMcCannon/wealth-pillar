@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countSelectedRowsWithoutCategory,
   restorePreviewChoices,
   setPreviewSelection,
   summarizeImportSelection,
@@ -38,16 +39,35 @@ describe('import preview decisions', () => {
         restorePreviewChoices(
           [fresh],
           [row({ category: 'manual', include: false })],
-          new Set(['manual'])
+          new Set(['manual', 'food'])
         )[0]
       ).toEqual(fresh);
     }
   );
   it('never restores selection for a new duplicate and ignores deleted categories', () => {
     const fresh = row({ status: 'duplicate', include: false });
-    expect(restorePreviewChoices([fresh], [row({ category: 'deleted' })], new Set())[0]).toEqual(
-      fresh
-    );
+    expect(restorePreviewChoices([fresh], [row({ category: 'deleted' })], new Set())[0]).toEqual({
+      ...fresh,
+      category: '',
+    });
+  });
+  it('blocks only selected rows with an unavailable category, without guessing a replacement', () => {
+    const categories = new Set(['food']);
+    const rows = [
+      row({ rowId: 'identified' }),
+      row({ rowId: 'missing', category: 'retired-default' }),
+      row({ rowId: 'skipped', category: 'retired-default', include: false }),
+    ];
+    const restored = restorePreviewChoices(rows, [], categories);
+    expect(restored.map(({ category }) => category)).toEqual(['food', '', '']);
+    expect(countSelectedRowsWithoutCategory(restored, categories)).toBe(1);
+    expect(countSelectedRowsWithoutCategory(restored, new Set())).toBe(2);
+    expect(
+      countSelectedRowsWithoutCategory(
+        restored.map((item) => (item.rowId === 'missing' ? { ...item, category: 'food' } : item)),
+        categories
+      )
+    ).toBe(0);
   });
   it('selects all filtered rows in a large file while protecting excluded rows', () => {
     const rows = Array.from({ length: 1500 }, (_, i) =>

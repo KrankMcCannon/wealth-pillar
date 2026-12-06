@@ -1199,6 +1199,7 @@
         "allRows": "All",
         "selectFiltered": "Select all ({count})",
         "deselectFiltered": "Deselect all",
+        "missingCategories": "{count, plural, one {Choose a category for # selected row.} other {Choose a category for # selected rows.}}",
         "duplicatesHelp": "Selection includes every page of the current filter. Duplicate and excluded rows cannot be selected.",
         "bulkCategory": "Category for {count} selected rows",
         "accountTotals": "Selected totals by account",
