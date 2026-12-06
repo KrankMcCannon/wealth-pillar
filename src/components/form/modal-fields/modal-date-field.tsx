@@ -1,6 +1,12 @@
 'use client';
 
-import { useController, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
+import {
+  useController,
+  useFormState,
+  type Control,
+  type FieldPath,
+  type FieldValues,
+} from 'react-hook-form';
 import { DateField } from '@/components/ui/fields/date-field';
 
 export interface ModalDateFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
@@ -22,12 +28,13 @@ export function ModalDateField<T extends FieldValues, TOutput extends FieldValue
     field,
     fieldState: { error },
   } = useController({ control, name });
-  const handleChange = field.onChange;
+  const { isSubmitting } = useFormState({ control });
 
   return (
     <DateField
       value={field.value ?? ''}
-      onChange={handleChange}
+      onChange={field.onChange}
+      disabled={isSubmitting}
       triggerBinding={{ ref: field.ref, onBlur: field.onBlur }}
       label={label}
       presentation={presentation}

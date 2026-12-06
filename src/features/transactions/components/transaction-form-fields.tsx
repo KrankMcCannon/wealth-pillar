@@ -36,7 +36,6 @@ interface TransactionFormFieldsProps {
   destinationAccounts: Account[];
   shouldDisableUserField: boolean;
   fixedUserLabel?: string | undefined;
-  userFieldHelperText?: string | undefined;
   isSubmitting: boolean;
   allowTransfers?: boolean;
   accountDisabled?: boolean;
@@ -119,14 +118,6 @@ export function TransactionFormFields({
       />
 
       <div className={s.fieldStack}>
-        <ModalTextField
-          control={control}
-          name="description"
-          label={t('fields.description.label')}
-          placeholder={t('fields.description.placeholder')}
-          disabled={isSubmitting}
-        />
-
         <ModalCategoryField
           control={control}
           name="category"
@@ -137,44 +128,60 @@ export function TransactionFormFields({
           disabled={isSubmitting}
         />
 
-        <ModalSelectField
+        <ModalTextField
           control={control}
-          name="account_id"
-          label={t('fields.sourceAccount.label')}
-          options={accountOptions}
-          placeholder={t('fields.sourceAccount.placeholder')}
-          disabled={isSubmitting || accountDisabled}
+          name="description"
+          layout="plain"
+          label={t('fields.description.label')}
+          placeholder={t('fields.description.placeholder')}
+          disabled={isSubmitting}
         />
-
-        {watchedType === 'transfer' ? (
-          <ModalSelectField
-            control={control}
-            name="to_account_id"
-            label={t('fields.destinationAccount.label')}
-            options={destinationOptions}
-            placeholder={t('fields.destinationAccount.placeholder')}
-            disabled={isSubmitting}
-          />
-        ) : null}
-
-        <ModalDateField control={control} name="date" label={t('fields.date.label')} required />
-
-        {userOptions.length > 1 && !shouldDisableUserField ? (
-          <ModalSelectField
-            control={control}
-            name="user_id"
-            label={t('fields.user.label')}
-            options={userOptions}
-            placeholder={t('fields.user.placeholder')}
-            disabled={shouldDisableUserField || isSubmitting}
-          />
-        ) : fixedUserLabel ? (
-          <dl className="flex min-w-0 justify-between gap-3 px-4 py-3 text-sm">
-            <dt className="shrink-0 text-muted-foreground">{t('fields.user.label')}</dt>
-            <dd className="min-w-0 break-words text-right">{fixedUserLabel}</dd>
-          </dl>
-        ) : null}
       </div>
+      <fieldset className={s.choice.fieldset}>
+        <legend className={s.choice.legend}>
+          {t(watchedType === 'transfer' ? 'fields.transferContextLabel' : 'fields.contextLabel')}
+        </legend>
+        <div className={s.fieldStack}>
+          {userOptions.length > 1 && !shouldDisableUserField ? (
+            <ModalSelectField
+              control={control}
+              name="user_id"
+              label={t('fields.user.label')}
+              options={userOptions}
+              placeholder={t('fields.user.placeholder')}
+              disabled={shouldDisableUserField || isSubmitting}
+            />
+          ) : fixedUserLabel ? (
+            <dl className="flex min-w-0 justify-between gap-3 px-4 py-3 text-sm">
+              <dt className="shrink-0 text-muted-foreground">{t('fields.user.label')}</dt>
+              <dd className="min-w-0 break-words text-right">{fixedUserLabel}</dd>
+            </dl>
+          ) : null}
+          <ModalSelectField
+            control={control}
+            name="account_id"
+            label={t(
+              watchedType === 'transfer' ? 'fields.sourceAccount.label' : 'fields.accountLabel'
+            )}
+            options={accountOptions}
+            placeholder={t('fields.sourceAccount.placeholder')}
+            disabled={isSubmitting || accountDisabled}
+          />
+
+          {watchedType === 'transfer' ? (
+            <ModalSelectField
+              control={control}
+              name="to_account_id"
+              label={t('fields.destinationAccount.label')}
+              options={destinationOptions}
+              placeholder={t('fields.destinationAccount.placeholder')}
+              disabled={isSubmitting}
+            />
+          ) : null}
+
+          <ModalDateField control={control} name="date" label={t('fields.date.label')} required />
+        </div>
+      </fieldset>
     </>
   );
 }
