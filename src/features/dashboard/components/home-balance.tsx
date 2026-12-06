@@ -23,10 +23,10 @@ export function HomeBalance({
       className={cn(stitchHome.briefingPanel, 'gap-2')}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h2 id="home-spendable-heading" className={stitchHome.sectionEyebrow}>
+        <h2 id="home-spendable-heading" className={stitchHome.scanSectionTitle}>
           {t('spendableLabel')}
         </h2>
-        <Link href={href} prefetch={false} className={cn(stitchHome.viewAllLink, 'gap-1')}>
+        <Link href={href} prefetch={false} className={stitchHome.overviewLink}>
           {t('spendableViewAll')} <ArrowUpRight size={14} aria-hidden />
         </Link>
       </div>
@@ -44,7 +44,7 @@ export function HomeBalance({
         </Amount>
       </p>
       {reserve !== 0 ? (
-        <dl className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/50 pt-2 text-sm">
+        <dl className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border pt-2 text-sm">
           <dt className="text-muted-foreground">{t('reserveLabel')}</dt>
           <dd className="ml-auto">
             <Amount type="balance" size="sm">

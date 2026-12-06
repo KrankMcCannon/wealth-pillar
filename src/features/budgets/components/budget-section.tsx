@@ -21,19 +21,19 @@ export function BudgetSection({ rows, allHref, showOwners, detailHref }: Props) 
   const tBudget = useTranslations('Budgets.HomeSection');
   const locale = useLocale();
   return (
-    <section aria-labelledby="home-budget-heading" className={stitchHome.briefingPanel}>
-      <div className={stitchHome.scanSectionHeader}>
+    <section aria-labelledby="home-budget-heading" className={stitchHome.overviewSection}>
+      <div className={stitchHome.overviewHeader}>
         <h2 id="home-budget-heading" className={stitchHome.scanSectionTitle}>
           {t('budgetTitle')}
         </h2>
-        <Link href={allHref} prefetch={false} className={stitchHome.viewAllLink}>
+        <Link href={allHref} prefetch={false} className={stitchHome.overviewLink}>
           {t('budgetViewAll')}
         </Link>
       </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('budgetEmpty')}</p>
       ) : (
-        <ul className={stitchHome.plainList}>
+        <ul className={stitchHome.overviewList}>
           {rows.map(({ id, description, ownerName, remaining, percentage, periodEnd }) => (
             <li key={id}>
               <Link
@@ -46,12 +46,14 @@ export function BudgetSection({ rows, allHref, showOwners, detailHref }: Props) 
               >
                 <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="min-w-0">
-                    <span className="block break-words text-sm font-semibold">{description}</span>
+                    <span className="block [overflow-wrap:anywhere] text-base font-semibold">
+                      {description}
+                    </span>
                     {showOwners && ownerName ? (
                       <span className={stitchHome.plainRowMeta}>{ownerName}</span>
                     ) : null}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-sm text-muted-foreground">
                     {t(remaining < 0 ? 'budgetOverLabel' : 'budgetLeft')}{' '}
                     <Amount
                       type={remaining < 0 ? 'expense' : 'balance'}

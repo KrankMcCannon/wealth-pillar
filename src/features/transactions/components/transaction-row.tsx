@@ -7,6 +7,7 @@ import { memo } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Amount } from '@/components/ui/primitives/amount';
 import { PlainListRow } from '@/components/ui/layout/plain-list-row';
+import { transactionRowPresentation } from '../lib/transaction-row-presentation';
 
 interface TransactionRowProps {
   transaction: Transaction;
@@ -27,14 +28,12 @@ export const TransactionRow = memo(function TransactionRow({
 
   const t = useTranslations('Transactions.Table');
   const locale = useLocale();
-  const peer = Boolean(
-    transaction.member_transfer_direction || transaction.member_transfer_recipient_id
-  );
-  const isOutgoing = transaction.member_transfer_direction
-    ? transaction.member_transfer_direction === 'sent'
-    : transaction.type === 'expense' ||
-      (transaction.type === 'transfer' && selectedAccountId === transaction.account_id);
-  const signedAmount = isOutgoing ? -Math.abs(transaction.amount) : Math.abs(transaction.amount);
+  const {
+    isMemberTransfer: peer,
+    signedAmount,
+    prefix,
+    tone,
+  } = transactionRowPresentation(transaction, selectedAccountId);
   const amountLabel = formatCurrencyLocale(signedAmount, locale);
   const direction =
     !transaction.member_transfer_direction && transaction.type === 'transfer' && accountNames
@@ -74,25 +73,8 @@ export const TransactionRow = memo(function TransactionRow({
       }
     >
       <span className="inline-flex items-baseline gap-0.5">
-        {transaction.type === 'transfer' &&
-        !transaction.member_transfer_direction &&
-        (!selectedAccountId || selectedAccountId === 'all') ? (
-          <span aria-hidden>↔</span>
-        ) : !isOutgoing ? (
-          <span aria-hidden>+</span>
-        ) : null}
-        <Amount
-          type={
-            transaction.type === 'income'
-              ? 'income'
-              : transaction.type === 'expense'
-                ? 'expense'
-                : 'neutral'
-          }
-          locale={locale}
-          size="md"
-          emphasis="strong"
-        >
+        {prefix ? <span aria-hidden>{prefix}</span> : null}
+        <Amount type={tone} locale={locale} size="md" emphasis="strong">
           {signedAmount}
         </Amount>
       </span>

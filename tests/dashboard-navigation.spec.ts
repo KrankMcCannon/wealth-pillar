@@ -68,7 +68,7 @@ test.describe('Dashboard navigation', () => {
     const budget = main.getByRole('link', { name: /E2E Food Budget/ });
     await expect(budget).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Prossime scadenze' })).toBeVisible();
-    const recent = main.getByRole('region', { name: 'Movimenti registrati' });
+    const recent = main.getByRole('region', { name: 'Ultimi movimenti' });
     await expect(recent.getByRole('button', { name: /E2E Seed/ }).first()).toBeVisible();
     await expect(main.getByText('Dati temporaneamente non disponibili.')).toHaveCount(0);
     for (const width of [360, 820]) {
@@ -102,6 +102,24 @@ test.describe('Dashboard navigation', () => {
     await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
     await expect(page).toHaveURL(new RegExp(`/home\\?user=${userId}$`));
     await expect(balance).toBeVisible();
+
+    const edit = recent.getByRole('button', { name: /E2E Seed/ }).first();
+    await edit.focus();
+    await page.keyboard.press('Enter');
+    await expect(form).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(form).toBeHidden();
+    await expect(edit).toBeFocused();
+
+    await page.goto('/it/home?user=00000000-0000-4000-8000-000000000001');
+    await expect(
+      main.getByRole('heading', { name: 'Questa persona non è più disponibile.' })
+    ).toBeVisible();
+    await expect(balance).toHaveCount(0);
+    await expect(main.getByRole('button', { name: 'Aggiungi movimento' })).toHaveCount(0);
+    await main.getByRole('button', { name: 'Vedi il gruppo' }).click();
+    await expect(page).toHaveURL(/\/it\/home$/);
+    await expect(balance.getByText(/\d.*€/).first()).toBeVisible();
   });
 
   test('keeps bottom navigation mounted while switching tabs', async ({ page }) => {

@@ -81,6 +81,11 @@ export const stitchHome = {
   progressTrack: 'h-2 rounded-full bg-muted',
   /** Heading + list. No card chrome — one number, one meta line. */
   briefingPanel: 'flex min-w-0 flex-col gap-2 rounded-xl border border-border/70 bg-card p-4',
+  overviewSection: 'flex min-w-0 flex-col gap-1 border-t border-border pt-2',
+  overviewHeader: 'flex min-w-0 flex-wrap items-baseline justify-between gap-x-3',
+  overviewLink:
+    'inline-flex min-h-11 items-center gap-1 rounded-sm py-1 text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+  overviewList: 'm-0 flex list-none flex-col divide-y divide-border/60 p-0',
   scanSection: 'flex flex-col gap-1.5',
   scanSectionHeader: 'flex items-center justify-between gap-3',
   scanSectionTitle: 'text-base font-semibold tracking-tight text-foreground',
