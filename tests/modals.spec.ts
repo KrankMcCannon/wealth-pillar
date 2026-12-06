@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
+import { fixtureDatabase } from './e2e-database';
+import { readFixture } from './e2e-environment';
 
 const mobileViewport = { width: 375, height: 812 };
 
@@ -138,13 +140,32 @@ test('registers an invitation without email delivery and lists it after reload',
   await dialog.getByRole('textbox', { name: 'Email' }).fill(email);
   await dialog.getByRole('button', { name: 'Crea invito', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(main.getByText(email, { exact: true })).toBeVisible();
+
+  const pending = main.getByRole('region', { name: 'In attesa' });
+  const entry = pending.getByRole('listitem').filter({ hasText: email });
+  await expect(pending).not.toHaveAttribute('aria-busy', 'true');
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toBeVisible();
+
+  // Assert one actual registration independently of React's streamed render.
+  const { groupId } = readFixture();
+  const db = fixtureDatabase();
+  try {
+    const rows = await db`select status from group_invitations
+      where group_id = ${groupId} and email = ${email}`;
+    expect(rows).toEqual([{ status: 'pending' }]);
+  } finally {
+    await db.end();
+  }
+
   await page.reload();
-  await expect(main.getByText(email, { exact: true })).toBeVisible();
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toBeVisible();
   // A well-formed but unknown cursor does not fall back to the first page.
   await page.goto(`/it/settings/invitations?before=${randomUUID()}`);
   await expect(main.getByText('Nessun altro invito in attesa.')).toBeVisible();
   await main.getByRole('link', { name: 'Inviti più recenti' }).click();
-  await expect(main.getByText(email, { exact: true })).toBeVisible();
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
