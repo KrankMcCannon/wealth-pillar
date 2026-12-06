@@ -77,3 +77,31 @@ it.each([
     expect(onSave).not.toHaveBeenCalled();
   }
 );
+
+it('keeps the submitted date locked until the command settles', async () => {
+  const user = userEvent.setup();
+  const completion = Promise.withResolvers<void>();
+  const onSave = vi.fn((_values: { date: string }) => completion.promise);
+  function PendingDateForm() {
+    const form = useForm({ defaultValues: { date: '2026-12-01' } });
+    return (
+      <form onSubmit={form.handleSubmit(onSave)}>
+        <ModalDateField control={form.control} name="date" label="Booking date" />
+        <button type="submit">Save date</button>
+      </form>
+    );
+  }
+  render(<PendingDateForm />);
+  const date = screen.getByRole('button', { name: /Booking date/ });
+  expect(date).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Save date' }));
+  expect(onSave.mock.calls[0]?.[0]).toEqual({ date: '2026-12-01' });
+  expect(date).toBeDisabled();
+  await user.click(date);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  completion.resolve();
+  await waitFor(() => expect(date).toBeEnabled());
+  await user.click(date);
+  expect(screen.getByRole('dialog', { name: 'Booking date' })).toBeVisible();
+});

@@ -59,7 +59,7 @@ function TransactionFormModalBody({
   categories,
   accounts,
   shouldDisableUserField,
-  userFieldHelperText,
+  viewerId,
   isSubmitting,
   categoryPickerStep,
 }: Readonly<{
@@ -69,7 +69,7 @@ function TransactionFormModalBody({
   categories: Category[];
   accounts: Account[];
   shouldDisableUserField: boolean;
-  userFieldHelperText?: string | undefined;
+  viewerId: string;
   isSubmitting: boolean;
   categoryPickerStep: CategoryPickerStep;
 }>) {
@@ -90,7 +90,10 @@ function TransactionFormModalBody({
     [accounts, watchedAccountId]
   );
   const previousUserIdRef = useRef<string | null>(null);
-  const person = groupUsers.find((user) => user.id === watchedUserId)?.name?.trim();
+  const person =
+    watchedUserId !== viewerId
+      ? groupUsers.find((user) => user.id === watchedUserId)?.name?.trim()
+      : undefined;
   const { toast } = useToast();
 
   useEffect(() => {
@@ -162,7 +165,6 @@ function TransactionFormModalBody({
       destinationAccounts={destinationAccounts}
       shouldDisableUserField={shouldDisableUserField}
       fixedUserLabel={person}
-      userFieldHelperText={userFieldHelperText}
       isSubmitting={isSubmitting}
       categoryPickerStep={categoryPickerStep}
     />
@@ -209,8 +211,7 @@ function TransactionFormModal({ isOpen, onClose, editId }: Readonly<TransactionF
   const tCategory = useTranslations('Forms.CategorySelect');
   const tPage = useTranslations('TransactionsContent');
   const tStatus = useTranslations('FormStatus');
-  const { currentUser, groupUsers, groupId, shouldDisableUserField, userFieldHelperText } =
-    useEntityFormPermissions();
+  const { currentUser, groupUsers, groupId, shouldDisableUserField } = useEntityFormPermissions();
   const accounts = useAccounts();
   const categories = useCategories();
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
@@ -579,7 +580,7 @@ function TransactionFormModal({ isOpen, onClose, editId }: Readonly<TransactionF
             categories={categories}
             accounts={accounts}
             shouldDisableUserField={shouldDisableUserField}
-            userFieldHelperText={userFieldHelperText}
+            viewerId={currentUser.id}
             isSubmitting={form.formState.isSubmitting}
             categoryPickerStep={{
               listId: categoryListId,

@@ -1093,6 +1093,9 @@
         "transfer": "Transfer"
       },
       "fields": {
+        "accountLabel": "Account",
+        "contextLabel": "Account and date",
+        "transferContextLabel": "Accounts and date",
         "user": {
           "label": "User",
           "placeholder": "Select user",

@@ -90,9 +90,11 @@ test.describe('Dashboard navigation', () => {
     await main.getByRole('button', { name: 'Aggiungi movimento' }).click();
     const form = page.getByRole('dialog');
     await expect(form).toBeVisible();
-    await expect(form.getByRole('combobox', { name: 'Conto origine' })).toContainText(
-      'E2E Account'
-    );
+    const accountContext = form.getByRole('group', { name: 'Conto e data' });
+    await expect(
+      accountContext.getByRole('combobox', { name: 'Conto', exact: true })
+    ).toContainText('E2E Account');
+    await expect(accountContext.getByRole('button', { name: /Data/ })).toBeVisible();
     await expect(form.getByText(/Per .* · Da /)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(form).not.toBeVisible();

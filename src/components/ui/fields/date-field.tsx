@@ -6,7 +6,7 @@
 
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { format, isValid, isSameDay, parseISO, startOfDay } from 'date-fns';
 import { enUS, it } from 'date-fns/locale';
@@ -25,6 +25,7 @@ export interface DateFieldProps {
   onChange: (value: string) => void;
   error?: string | undefined;
   required?: boolean | undefined;
+  disabled?: boolean | undefined;
   label?: string | undefined;
   layout?: 'row' | 'stack';
   presentation?: 'drawer' | 'inline';
@@ -75,6 +76,7 @@ export function DateField({
   onChange,
   error,
   label,
+  disabled = false,
   layout = 'row',
   presentation = 'drawer',
   triggerBinding,
@@ -84,6 +86,20 @@ export function DateField({
   const dateLocale = locale === 'it' ? it : enUS;
   const resolvedLabel = label ?? t('label');
   const [isOpen, setIsOpen] = useState(false);
+  const calendarOpen = !disabled && isOpen;
+  useEffect(() => {
+    // Drop an uncommitted picker selection when the surrounding form submits.
+    if (disabled && isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIsOpen(false);
+    }
+  }, [disabled, isOpen]);
+  const changeDate = (next: string) => {
+    if (!disabled) onChange(next);
+  };
+  const changeOpen = (next: boolean) => {
+    if (!next || !disabled) setIsOpen(next);
+  };
   const { errorId, attributes } = useFieldFeedback(error);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const bindTrigger = (node: HTMLButtonElement | null) => {
@@ -109,12 +125,13 @@ export function DateField({
     layout === 'stack' ? (
       <button
         type="button"
+        disabled={disabled}
         ref={bindTrigger}
         onBlur={triggerBinding?.onBlur}
         {...attributes}
-        {...(presentation === 'drawer' ? { onClick: () => setIsOpen(true) } : {})}
+        {...(presentation === 'drawer' ? { onClick: () => changeOpen(true) } : {})}
         aria-haspopup="dialog"
-        aria-expanded={isOpen}
+        aria-expanded={calendarOpen}
         aria-label={`${resolvedLabel}: ${displayText || t('placeholder')}`}
         className={cn(
           'flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border/35 bg-muted/80 px-3 text-left text-sm font-medium transition-colors',
@@ -128,14 +145,15 @@ export function DateField({
       </button>
     ) : (
       <ModalSelectorTrigger
+        disabled={disabled}
         ref={bindTrigger}
         onBlur={triggerBinding?.onBlur}
         {...attributes}
         label={resolvedLabel}
         value={displayText || t('placeholder')}
         valueMuted={!displayText}
-        expanded={isOpen}
-        {...(presentation === 'drawer' ? { onClick: () => setIsOpen(true) } : {})}
+        expanded={calendarOpen}
+        {...(presentation === 'drawer' ? { onClick: () => changeOpen(true) } : {})}
       />
     );
   const trigger = (
@@ -152,7 +170,7 @@ export function DateField({
   );
 
   return (
-    <Dialog.Root open={presentation === 'inline' && isOpen} onOpenChange={setIsOpen}>
+    <Dialog.Root open={presentation === 'inline' && calendarOpen} onOpenChange={changeOpen}>
       <div className="space-y-1">
         {trigger}
         {presentation === 'inline' ? (
@@ -184,7 +202,7 @@ export function DateField({
                 compact
                 defaultMonth={defaultMonth}
                 value={value}
-                onChange={onChange}
+                onChange={changeDate}
                 onClose={closeCalendar}
               />
             </Dialog.Content>
@@ -194,8 +212,8 @@ export function DateField({
           <MobileCalendarDrawer
             value={value}
             defaultMonth={defaultMonth}
-            onChange={onChange}
-            isOpen={isOpen}
+            onChange={changeDate}
+            isOpen={calendarOpen}
             onClose={closeCalendar}
           />
         ) : null}

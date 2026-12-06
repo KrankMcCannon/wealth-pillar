@@ -1081,7 +1081,7 @@
         "userRequired": "L'utente è obbligatorio",
         "accountRequired": "Il conto è obbligatorio",
         "destinationAccountRequired": "Seleziona il conto di atterraggio",
-        "destinationAccountInvalid": "Il conto di atterraggio non può essere lo stesso del conto di origine"
+        "destinationAccountInvalid": "Il conto di destinazione non può essere lo stesso del conto di origine"
       },
       "title": {
         "create": "Nuova transazione",
@@ -1093,6 +1093,9 @@
         "transfer": "Trasferimento"
       },
       "fields": {
+        "accountLabel": "Conto",
+        "contextLabel": "Conto e data",
+        "transferContextLabel": "Conti e data",
         "user": {
           "label": "Utente",
           "placeholder": "Seleziona utente",
@@ -1107,8 +1110,8 @@
           "placeholder": "Seleziona conto"
         },
         "destinationAccount": {
-          "label": "Conto di atterraggio",
-          "placeholder": "Seleziona conto di atterraggio"
+          "label": "Conto di destinazione",
+          "placeholder": "Seleziona conto di destinazione"
         },
         "category": {
           "label": "Categoria",
