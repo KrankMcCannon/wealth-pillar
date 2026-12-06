@@ -28,6 +28,7 @@ export function ModalDateField<T extends FieldValues, TOutput extends FieldValue
     <DateField
       value={field.value ?? ''}
       onChange={handleChange}
+      triggerBinding={{ ref: field.ref, onBlur: field.onBlur }}
       label={label}
       presentation={presentation}
       {...(error?.message !== undefined ? { error: error.message } : {})}

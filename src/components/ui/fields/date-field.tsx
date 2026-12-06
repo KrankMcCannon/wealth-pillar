@@ -6,7 +6,7 @@
 
 'use client';
 
-import { useId, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { format, isValid, isSameDay, parseISO, startOfDay } from 'date-fns';
 import { enUS, it } from 'date-fns/locale';
@@ -16,6 +16,7 @@ import { MobileCalendarDrawer } from '../mobile-calendar-drawer';
 import { CalendarPanel } from '../calendar-panel';
 import { ModalSelectorTrigger } from '@/components/form/modal-fields/modal-selector-trigger';
 import { ModalFieldError } from '@/components/form/modal-fields/modal-field-error';
+import { useFieldFeedback, type PickerFieldBinding } from '@/components/form/field-feedback';
 import { cn } from '@/lib/utils';
 
 export interface DateFieldProps {
@@ -27,6 +28,7 @@ export interface DateFieldProps {
   label?: string | undefined;
   layout?: 'row' | 'stack';
   presentation?: 'drawer' | 'inline';
+  triggerBinding?: Pick<PickerFieldBinding, 'onBlur' | 'ref'> | undefined;
 }
 
 const OVERLAY_MARGIN = 12;
@@ -75,14 +77,19 @@ export function DateField({
   label,
   layout = 'row',
   presentation = 'drawer',
+  triggerBinding,
 }: Readonly<DateFieldProps>) {
   const t = useTranslations('Forms.DateField');
   const locale = useLocale();
   const dateLocale = locale === 'it' ? it : enUS;
   const resolvedLabel = label ?? t('label');
   const [isOpen, setIsOpen] = useState(false);
-  const errorId = `${useId()}-error`;
+  const { errorId, attributes } = useFieldFeedback(error);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const bindTrigger = (node: HTMLButtonElement | null) => {
+    triggerRef.current = node;
+    return triggerBinding?.ref?.(node);
+  };
 
   const displayText = useMemo(() => {
     if (!value) return '';
@@ -102,12 +109,13 @@ export function DateField({
     layout === 'stack' ? (
       <button
         type="button"
-        ref={triggerRef}
+        ref={bindTrigger}
+        onBlur={triggerBinding?.onBlur}
+        {...attributes}
         {...(presentation === 'drawer' ? { onClick: () => setIsOpen(true) } : {})}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={`${resolvedLabel}: ${displayText || t('placeholder')}`}
-        aria-describedby={error ? errorId : undefined}
         className={cn(
           'flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border/35 bg-muted/80 px-3 text-left text-sm font-medium transition-colors',
           'hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35'
@@ -120,7 +128,9 @@ export function DateField({
       </button>
     ) : (
       <ModalSelectorTrigger
-        ref={triggerRef}
+        ref={bindTrigger}
+        onBlur={triggerBinding?.onBlur}
+        {...attributes}
         label={resolvedLabel}
         value={displayText || t('placeholder')}
         valueMuted={!displayText}

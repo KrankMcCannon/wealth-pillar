@@ -1,5 +1,6 @@
 import { withDatabaseOperation } from '@/server/db/telemetry';
 import { cacheLife, cacheTag } from 'next/cache';
+import { moneyToMinorUnits } from '@/lib/utils/exact-money';
 import { financialDateTime, financialDateKey } from '@/lib/utils/financial-date';
 import { CACHE_TAGS } from '@/lib/cache/config';
 import { AccessScope } from '@/lib/permissions/access-scope';
@@ -27,6 +28,10 @@ import {
 } from '@/features/reports/utils/reporting-window';
 import type { User } from '@/lib/types';
 
+// Framework-free IDs keep scope and cache projections explicit across routes.
+export type ReportsView = 'overview' | 'comparison' | 'categories' | 'cycles';
+export const REPORT_CATEGORY_PREVIEW_SIZE = 3;
+
 export type ReportsScope = 'all' | string;
 
 export interface ReportsPageParams {
@@ -34,10 +39,12 @@ export interface ReportsPageParams {
   customStart?: string | undefined;
   customEnd?: string | undefined;
   memberUserId?: string | undefined;
+  view?: ReportsView | undefined;
 }
 
 export interface ReportsPageData {
   section: ReportsSectionViewModel;
+  categoryPreview?: { hasMore: boolean; positiveCents: string } | undefined;
   comparison: ReportsComparison | null;
   comparisonMode: ReportComparisonMode | null;
   scope: ReportsScope;
@@ -100,14 +107,20 @@ async function getCachedReportsPageData(
     }
   }
 
-  const matched = resolveReportComparison(preset, current, previous, now);
+  const matched =
+    params.view !== undefined && params.view !== 'comparison'
+      ? null
+      : resolveReportComparison(preset, current, previous, now);
   const shorten = matched !== null && matched.current.end.getTime() !== current.end.getTime();
-  const [headline = [], prior = [], shortened = []] = await getReportWindowInputs(
-    groupId,
-    [current, matched?.previous, shorten ? matched?.current : undefined],
-    accounts,
-    requestedScope
-  );
+  const [headline = [], prior = [], shortened = []] =
+    params.view === 'cycles'
+      ? []
+      : await getReportWindowInputs(
+          groupId,
+          [current, matched?.previous, shorten ? matched?.current : undefined],
+          accounts,
+          requestedScope
+        );
 
   const prepared = prepareReportsCalculations(headline, accounts, [current]);
   const section = buildReportsSectionViewModel(
@@ -122,7 +135,23 @@ async function getCachedReportsPageData(
     prepared
   );
   return {
-    section,
+    section:
+      params.view === 'overview'
+        ? { ...section, topExpenses: section.topExpenses.slice(0, REPORT_CATEGORY_PREVIEW_SIZE) }
+        : section,
+    ...(params.view === 'overview'
+      ? {
+          categoryPreview: {
+            hasMore: section.topExpenses.length > REPORT_CATEGORY_PREVIEW_SIZE,
+            positiveCents: section.topExpenses
+              .reduce(
+                (sum, item) => sum + (item.total > 0 ? moneyToMinorUnits(item.total) : BigInt(0)),
+                BigInt(0)
+              )
+              .toString(),
+          },
+        }
+      : {}),
     comparison: matched
       ? buildReportsComparison(
           shorten ? shortened : headline,

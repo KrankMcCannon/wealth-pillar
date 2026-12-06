@@ -8,7 +8,7 @@ import type { TransactionFrequencyType } from '@/lib/types';
 export function createRecurringSchema(t: ReturnType<typeof useTranslations>) {
   return z
     .object({
-      description: z.string().min(1, t('validation.descriptionRequired')).trim(),
+      description: z.string().trim().min(1, t('validation.descriptionRequired')),
       amount: z
         .string()
         .min(1, t('validation.amountRequired'))
@@ -22,8 +22,8 @@ export function createRecurringSchema(t: ReturnType<typeof useTranslations>) {
       frequency: z.enum(RECURRING_FREQUENCIES),
       user_ids: z.array(z.string()).min(1, t('validation.userIdsRequired')),
       account_id: z.string().min(1, t('validation.accountRequired')),
-      start_date: z.string().min(1, t('validation.startDateRequired')),
-      end_date: z.string().optional(),
+      start_date: z.iso.date(t('validation.startDateRequired')),
+      end_date: z.union([z.literal(''), z.iso.date(t('validation.endDateAfterStart'))]).optional(),
       due_day: z
         .string()
         .min(1, t('validation.dueDayRequired'))
@@ -47,7 +47,8 @@ export function createRecurringSchema(t: ReturnType<typeof useTranslations>) {
     .refine(
       (data) => {
         if (data.end_date && data.start_date) {
-          return new Date(data.end_date) >= new Date(data.start_date);
+          // Valid ISO accounting dates are ordered without a timezone conversion.
+          return data.end_date >= data.start_date;
         }
         return true;
       },

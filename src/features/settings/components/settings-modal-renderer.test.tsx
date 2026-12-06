@@ -8,7 +8,8 @@ const modalState = vi.hoisted(() => ({
   preferencesAvailable: true,
 }));
 
-vi.mock('@/lib/navigation/url-state', () => ({
+vi.mock('@/lib/navigation/url-state', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/navigation/url-state')>()),
   useModalState: () => modalState,
 }));
 
@@ -30,10 +31,6 @@ vi.mock('@/features/settings/context/settings-modals-context', () => ({
     onProfileUpdate: vi.fn(),
     onGroupUpdate: vi.fn(),
   }),
-}));
-
-vi.mock('@/features/bank-notifications/bank-notifications-modal', () => ({
-  BankNotificationsModal: () => <div data-testid="bank-notifications-modal">notifications</div>,
 }));
 
 vi.mock('./manage-group-modal', () => ({
@@ -110,9 +107,8 @@ describe('SettingsModalRenderer', () => {
   });
 });
 
-it('opens notification import through the settings modal route', async () => {
+it('ignores a bookmark for the retired notification setting', () => {
   modalState.modal = 'settings:notifications';
-  render(<SettingsModalRenderer />);
-  expect(await screen.findByTestId('bank-notifications-modal')).toBeInTheDocument();
-  expect(screen.queryByTestId('manage-categories-modal')).not.toBeInTheDocument();
+  const { container } = render(<SettingsModalRenderer />);
+  expect(container).toBeEmptyDOMElement();
 });

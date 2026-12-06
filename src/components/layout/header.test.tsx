@@ -10,12 +10,14 @@ const push = vi.fn();
 const back = vi.fn();
 
 const searchParamsHolder = { current: new URLSearchParams() };
+const pathnameHolder = { current: '/it/home' };
 
 vi.mock('next/link', () => ({
   useLinkStatus: () => ({ pending: false }),
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => pathnameHolder.current,
   useSearchParams: () => searchParamsHolder.current,
 }));
 
@@ -40,6 +42,7 @@ vi.mock('@/i18n/routing', () => ({
 describe('Header', () => {
   beforeEach(() => {
     searchParamsHolder.current = new URLSearchParams();
+    pathnameHolder.current = '/it/home';
   });
 
   it('does not render a user picker on the dashboard header', () => {
@@ -81,6 +84,24 @@ describe('Header', () => {
     searchParamsHolder.current = new URLSearchParams('from=%2Fbudgets%2Fb1');
     render(<Header title="Period" backHref="/reports" />);
 
+    expect(screen.getByRole('link', { name: 'aria.back' })).toHaveAttribute('href', '/reports');
+  });
+
+  it('uses the new URL return destination while the previous report header is still displayed', () => {
+    const overview = '/reports?preset=custom';
+    const comparison = '/reports/comparison?preset=custom';
+    pathnameHolder.current = '/it/reports/comparison';
+    const { rerender } = render(
+      <Header title="Compare" routePath="/it/reports/comparison" backHref={overview} />
+    );
+    expect(screen.getByRole('link', { name: 'aria.back' })).toHaveAttribute('href', overview);
+
+    pathnameHolder.current = '/it/reports/contributions';
+    searchParamsHolder.current = new URLSearchParams({ from: comparison });
+    rerender(<Header title="Compare" routePath="/it/reports/comparison" backHref={overview} />);
+    expect(screen.getByRole('link', { name: 'aria.back' })).toHaveAttribute('href', comparison);
+
+    rerender(<Header title="Detail" routePath="/it/reports/contributions" backHref="/reports" />);
     expect(screen.getByRole('link', { name: 'aria.back' })).toHaveAttribute('href', '/reports');
   });
 

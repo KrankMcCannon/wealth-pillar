@@ -59,3 +59,23 @@ describe('verified profile email', () => {
     expect(update).not.toHaveBeenCalled();
   });
 });
+
+it('retries Clerk promotion without repeating a completed OTP verification', async () => {
+  const { result } = renderHook(useVerifiedProfileEmail);
+  await act(async () => {
+    await result.current.verifyEmail('new@example.com', '');
+  });
+  update.mockResolvedValueOnce(undefined);
+  await act(async () => {
+    await expect(result.current.verifyEmail('new@example.com', '123456')).rejects.toThrow(
+      'Could not confirm primary email'
+    );
+  });
+  expect(result.current.pendingEmail).toBeNull();
+  await act(async () => {
+    expect(await result.current.verifyEmail('new@example.com', '')).toBe(true);
+  });
+  expect(address.attemptVerification).toHaveBeenCalledTimes(1);
+  expect(address.prepareVerification).toHaveBeenCalledTimes(1);
+  expect(update).toHaveBeenCalledTimes(2);
+});

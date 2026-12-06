@@ -311,6 +311,7 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
   return (
     <EntityFormModal<AccountFormInput, AccountFormData>
       isOpen={isOpen}
+      protectUnsavedChanges
       onClose={onClose}
       title={title}
       schema={accountSchema}
@@ -333,17 +334,18 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
           }
         : {})}
       onSubmit={handleSubmit}
-      footer={(_, isSubmitting) => (
+      footer={(_, isSubmitting, { requestClose }) => (
         <EntityFormFooter
           isSubmitting={isSubmitting}
           submitLabel={isEditMode ? t('buttons.update') : t('buttons.create')}
-          onCancel={onClose}
+          onCancel={requestClose}
         />
       )}
     >
       {(form) => (
         <AccountFormFields
           form={form}
+          isEditMode={isEditMode}
           groupUsers={groupUsers}
           currentUserId={currentUser.id}
           shouldDisableUserField={shouldDisableUserField}

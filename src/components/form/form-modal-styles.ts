@@ -34,9 +34,9 @@ export const formModalStyles = {
     textLabel:
       'mb-0 min-w-0 max-w-[70%] shrink-0 text-base font-medium leading-snug text-foreground',
     textInput:
-      'h-auto w-0 min-w-0 flex-1 border-0 bg-transparent p-0 text-right text-base font-medium tabular-nums text-foreground shadow-none outline-none placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus-visible:border-0 focus-visible:ring-0',
+      'min-h-11 w-0 min-w-0 flex-1 rounded-sm border-0 bg-transparent px-1 text-right text-base font-medium tabular-nums text-foreground shadow-none outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
     textInputPlain:
-      'h-auto w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-left text-base font-medium text-foreground shadow-none outline-none placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus-visible:border-0 focus-visible:ring-0',
+      'min-h-11 w-full min-w-0 flex-1 rounded-sm border-0 bg-transparent px-1 text-left text-base font-medium text-foreground shadow-none outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
   },
   footer: {
     actionsStack: 'flex w-full flex-col gap-2',
@@ -66,7 +66,7 @@ export const formModalStyles = {
     'mb-1 flex items-baseline gap-1.5 text-center text-xs font-medium text-muted-foreground',
   amountRow: 'flex w-full min-w-0 items-baseline justify-center gap-2 text-foreground/45',
   amountInput:
-    'block w-0 min-w-0 flex-1 appearance-none font-display border-0 bg-transparent p-0 text-center text-5xl font-semibold tabular-nums tracking-tight text-foreground shadow-none outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:border-0 focus-visible:ring-0',
+    'block w-0 min-w-0 flex-1 appearance-none rounded-sm font-display border-0 bg-transparent p-0 text-center text-5xl font-semibold tabular-nums tracking-tight text-foreground shadow-none outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
   fieldStack: 'divide-y divide-foreground/10',
   choice: {
     fieldset: 'm-0 min-w-0 w-full border-0 p-0',
@@ -93,8 +93,10 @@ export const formModalStyles = {
   },
   selectorTrigger:
     'flex min-h-12 w-full items-center justify-between gap-3 bg-transparent px-4 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-  selectorLabel: 'min-w-0 max-w-[70%] shrink-0 text-[15px] leading-snug text-muted-foreground',
-  selectorValue: 'min-w-0 flex-1 text-right text-[15px] font-medium leading-snug text-foreground',
+  selectorLabel:
+    'min-w-0 max-w-[60%] shrink-0 wrap-break-word text-base leading-snug text-muted-foreground',
+  selectorValue:
+    'min-w-0 flex-1 wrap-break-word text-right text-base font-medium leading-snug text-foreground',
   selectorValueMuted:
     'min-w-0 flex-1 text-right text-base font-medium leading-snug text-muted-foreground',
   selectorChevron: 'h-4 w-4 shrink-0 text-foreground/35',

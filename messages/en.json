@@ -152,13 +152,13 @@
         "emailInvalid": "Invalid email format"
       },
       "toast": {
-        "sendErrorTitle": "Sending error",
-        "successTitle": "Invitation sent",
-        "successDescription": "An invitation has been sent to {email}",
+        "sendErrorTitle": "Could not create the invitation",
+        "successTitle": "Invitation created",
+        "successDescription": "The invitation for {email} is pending. The app did not send an email.",
         "pendingTitle": "Invitation pending",
         "pendingDescription": "An invitation is already pending for {email}",
         "errorTitle": "Error",
-        "errorDescription": "An error occurred while sending the invitation"
+        "errorDescription": "Could not create the invitation"
       },
       "title": "Invite member",
       "emailLabel": "Email",
@@ -166,11 +166,12 @@
       "noteLabel": "Note:",
       "noteText": "The new member will receive an email with an invitation link valid for 7 days. They can accept the invitation by creating an account or signing in with an existing account.",
       "cancelButton": "Cancel",
-      "sendingButton": "Sending...",
-      "sendButton": "Send Invitation",
-      "verifyOutcomeDescription": "The response for {email} is missing. Check whether the invitation was created before sending again.",
+      "sendingButton": "Creating invitation…",
+      "sendButton": "Create invitation",
+      "verifyOutcomeDescription": "The response for {email} is missing. Check whether the invitation was created before trying again.",
       "verifyOutcomeButton": "Check invitation status",
-      "verificationNotFound": "No active invitation is visible yet. You can retry; concurrent requests are serialized to prevent duplicates.",
+      "memberAlreadyInGroup": "This person is already a group member.",
+      "verificationNotFound": "There is no active invitation for this email yet. The address is still here if you want to retry.",
       "verificationFailed": "Could not verify the invitation. Your email is preserved; try again.",
       "verifying": "Checking..."
     },
@@ -199,6 +200,12 @@
       "savingButton": "Saving...",
       "saveChangesButton": "Save Changes",
       "verifyAndSaveButton": "Verify and save",
+      "retrySyncButton": "Retry sync",
+      "resumeSyncButton": "Use the verified email",
+      "closeSyncButton": "Close",
+      "verifiedWaitingSync": "{email} is verified. Your Wealth Pillar profile still needs to sync.",
+      "profileSyncFailed": "Your email is verified, but we could not confirm the profile update. Retry the sync without requesting another code.",
+      "primaryEmailNotConfirmed": "The code was verified, but the new primary email is not confirmed. Select Save to try again without requesting another code.",
       "verificationCodeLabel": "Verification code",
       "verificationCodeRequired": "Enter the code sent to your email",
       "verificationSent": "Enter the code sent to {email}.",
@@ -285,7 +292,6 @@
           "detailedReports": "Detailed reports and analytics",
           "dataExport": "CSV/PDF data export",
           "prioritySupport": "Priority support",
-          "advancedPushNotifications": "Advanced push notifications",
           "multiDeviceSync": "Multi-device sync"
         }
       }
@@ -422,6 +428,7 @@
     "home": "Back to home"
   },
   "ReportsContent": {
+    "categoryPageTitle": "Spending by category",
     "comparisonFullCalendar": "Full calendar periods",
     "comparisonToDate": "Same days to date",
     "comparisonPreviousRange": "Equal-length periods",
@@ -682,13 +689,15 @@
       "description": "Illustrative simulation, not a forecast or financial advice.",
       "chartDataSummary": "Forecast from {startYear} to {endYear}. Projected final value {value}.",
       "fields": {
-        "initialAmount": "Initial Amount (€)",
+        "initialAmount": "Initial amount ({currency})",
         "annualReturn": "Assumed annual return (%)",
         "annualReturnPlaceholder": "e.g. 5",
         "annualReturnHint": "Enter your own return assumption. Wealth Pillar does not estimate future returns.",
         "durationYears": "Duration (years)"
       },
-      "rateRequired": "Enter a return to see the simulation.",
+      "completeInputs": "Complete the three fields to see the simulation.",
+      "numberBounds": "{min, number} to {max, number}.",
+      "invalidNumber": "Enter a valid number.",
       "valueSeriesLabel": "Value"
     },
     "ShareSelector": {
@@ -1041,8 +1050,6 @@
       "sourceChanged": "Account updated: {account}",
       "sourceCleared": "Choose a source account",
       "destinationCleared": "Choose another destination account",
-      "usageChecking": "Checking category usage…",
-      "usageUnavailable": "Could not check category usage. Reopen this form to try deleting it again.",
       "validation": {
         "descriptionMin": "Description must contain at least 2 characters",
         "amountRequired": "Amount is required",
@@ -1128,6 +1135,7 @@
         "user": "Assign to member",
         "userForProduct": "Member for {product}",
         "accountForProduct": "Account for {product}",
+        "chooseOrExclude": "Choose an eligible account for this member or exclude the product.",
         "excludeProduct": "Exclude this product",
         "rowsCount": "{count} rows importable · {excluded} excluded (pending/non-EUR)"
       },
@@ -1155,6 +1163,17 @@
         "next": "Next",
         "page": "Page {page} of {total}",
         "includeRowAria": "Row {row}: include {description}, {date}, {amount}, {account}"
+      },
+      "recovery": {
+        "saving": "Recording the import…",
+        "checking": "Checking for pending imports…",
+        "unavailable": "The import registry could not be read. Sending is blocked to prevent duplicates.",
+        "retryCheck": "Retry the check",
+        "uncertain": "Outcome not confirmed. Check the receipt before starting another import.",
+        "verifyOnly": "Without the original preview, you can only check the receipt. If it stays unconfirmed, check your transaction history before asking for help.",
+        "verify": "Check outcome",
+        "replay": "Retry the same import",
+        "rejected": "Import was rejected. Check the selection before trying again."
       },
       "result": {
         "inserted": "{count} transactions imported",
@@ -1396,17 +1415,13 @@
     "appName": "Wealth Pillar",
     "aria": {
       "back": "Go back",
-      "notifications": "Notifications",
       "settings": "Settings",
-      "moreMenu": "More actions: notifications, settings, and theme",
+      "moreMenu": "More actions: settings and theme",
       "pageToolsMenu": "Page tools: portfolio and scenario simulation"
     },
     "theme": {
       "switchToLight": "Switch to light theme",
       "switchToDark": "Switch to dark theme"
-    },
-    "notifications": {
-      "disabledHint": "In-app notifications are coming soon"
     },
     "ActionMenu": {
       "openMenuAria": "Open action menu",
@@ -1486,6 +1501,10 @@
     "retrySame": "Retry the same transfer",
     "uncertain": "Outcome not confirmed. Check it or re-enter the same details to retry without duplicating the transfer.",
     "unavailable": "This operation is unavailable. The account or recipient may no longer be eligible.",
+    "registryChecking": "Checking for pending operations…",
+    "retryRegistry": "Retry the check",
+    "verificationFailed": "The outcome could not be verified. Check it again before recording another transfer.",
+    "anotherPending": "A transfer with different details is still pending. Check its outcome first.",
     "registryUnavailable": "This browser cannot save the operation identity. Sending is blocked to prevent duplicates.",
     "consent": "Choose one of your everyday accounts to receive transfers from group members. They see your name, not your account or its balance. You can turn receiving off anytime.",
     "destination": "Receiving account",
@@ -2120,6 +2139,10 @@
   },
   "Categories": {
     "FormModal": {
+      "usageChecking": "Checking category usage…",
+      "usageUnavailable": "Could not check if this category is in use.",
+      "usageBlocked": "This category is in use. You can edit it, but you cannot delete it.",
+      "retryUsage": "Retry usage check",
       "validation": {
         "labelRequired": "Name is required",
         "keyRequired": "Key is required",
@@ -2324,8 +2347,9 @@
       "addBudget": "Add budget"
     },
     "errors": {
-      "completeRequiredFields": "Complete required fields to continue",
-      "verifyRequiredFields": "Check that all required fields are filled",
+      "groupName": "Enter a group name with at least 2 characters.",
+      "accountName": "Enter a name for account {index}.",
+      "accountRequired": "Add at least one account.",
       "saveFailed": "Error while saving. Please try again shortly."
     }
   },
@@ -2424,78 +2448,6 @@
     "description": "Loading failed. Your transactions have not been deleted. Please try again.",
     "retry": "Try again",
     "home": "Back to home"
-  },
-  "BankNotifications": {
-    "sectionTitle": "Imports",
-    "categoryHelp": "A category is suggested for each movement. If it is not recognized, choose one before importing.",
-    "title": "Import from notifications",
-    "intro": "Import Revolut notifications into your EUR account. This is not a full bank sync: reconcile transactions with your statement. Uncertain messages stay in review.",
-    "device": "Device name",
-    "deviceExample": "Personal iPhone",
-    "account": "Revolut EUR account",
-    "category": "Category",
-    "autoImport": "Automatically import recognized movements. Ambiguous notifications and possible duplicates require review.",
-    "connect": "Connect device",
-    "secretOnce": "Copy the token now: it is shown only once. Keep it only in your automation.",
-    "shortcut1": "Before sending, save the notification JSON in a local file with a stable eventId. Then use “Get Contents of URL”, POST and a JSON body.",
-    "shortcut2": "Add Content-Type: application/json and Authorization headers with the Bearer value below.",
-    "shortcut3": "Map title to Title, body to Body and occurredAt to the original notification Date formatted as ISO 8601 with a time zone. Example: 2026-11-01T20:45:00+01:00.",
-    "titleVariable": "[Notification → Title]",
-    "bodyVariable": "[Notification → Body]",
-    "dateVariable": "[Notification → Date, ISO 8601]",
-    "copy": "Copy authorization",
-    "copied": "Copied",
-    "retryHelp": "Keep the file until a response contains an id and the same eventId. Always resend the saved JSON without regenerating its date or identity. Network errors, 429 and 503 leave the file queued; retry after at least 60 seconds. The bank balance does not overwrite the account balance.",
-    "devices": "Connected devices",
-    "refresh": "Refresh notifications",
-    "revoked": "Revoked",
-    "automatic": "Automatic import",
-    "reviewMode": "Review before importing",
-    "revoke": "Revoke",
-    "inbox": "Received notifications",
-    "inboxHint": "The confirmed category is remembered for future movements from the same merchant.",
-    "loading": "Loading…",
-    "empty": "No notifications received yet.",
-    "unrecognized": "Unrecognized format. Complete the details to import the movement or ignore the notification.",
-    "import": "Confirm import",
-    "editImport": "Edit and import",
-    "ignore": "Ignore",
-    "statuses": {
-      "pending": "Needs review",
-      "imported": "Imported",
-      "ignored": "Ignored"
-    },
-    "reasons": {
-      "non_transaction": "Promotional notification: no transaction to import.",
-      "category_required": "Choose a category for this movement.",
-      "unsupported_provider": "This bank’s mapping is not available yet.",
-      "missing_date": "The original notification date is missing. Fix the automation and enter this movement manually.",
-      "future_date": "The date is in the future. Check the format and time zone.",
-      "unconfirmed_movement": "Refund, reversal or unconfirmed movement: check manually.",
-      "unknown_format": "The text does not match a verified Revolut format.",
-      "invalid_amount": "Invalid amount.",
-      "missing_merchant": "The merchant could not be identified.",
-      "invalid_category": "Choose a category available to your group.",
-      "possible_duplicate": "A movement already has the same date, amount and direction. Check it before confirming.",
-      "review_mode": "This device requires review before importing."
-    },
-    "errors": {
-      "unavailable": "Could not load or save. Please try again.",
-      "clipboard": "Copy the token manually: the clipboard is unavailable.",
-      "device_limit": "You can have up to 10 active devices. Revoke one before adding more.",
-      "invalid_category": "Choose a category available to your group.",
-      "invalid_amount": "The original amount cannot be verified. Correct it before importing.",
-      "connection_unavailable": "The account or user no longer belongs to the group. Create a new connection.",
-      "duplicate_transaction": "This movement has already been imported. Refresh the list.",
-      "unauthorized": "Sign in again to continue.",
-      "invalid_details": "Check the details: use a EUR amount with at most two decimal places and a valid date."
-    },
-    "eventIdVariable": "[UUID saved once in the file]",
-    "complete": "Complete manually",
-    "pendingTab": "To review",
-    "historyTab": "History",
-    "loadMore": "Load more",
-    "pendingCount": "{count, plural, =0 {No notifications to review} one {# notification to review} other {# notifications to review}}"
   },
   "Currency": {
     "base": "Accounts are recorded in EUR. Free daily rates from Frankfurter.",

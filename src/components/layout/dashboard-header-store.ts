@@ -4,6 +4,8 @@ export interface DashboardHeaderConfig {
   title?: string;
   showBack?: boolean;
   backHref?: string;
+  /** Raw (locale-prefixed) route that published the navigation actions. */
+  routePath?: string;
   /** False until a page sets the bar — do not flash the app name as a fake title. */
   ready?: boolean;
 }

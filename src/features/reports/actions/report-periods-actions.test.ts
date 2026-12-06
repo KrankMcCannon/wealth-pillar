@@ -61,4 +61,18 @@ describe('loadReportPeriodsAction', () => {
     expect(getReportsPeriodContextUseCase).toHaveBeenCalledWith('g1', ['u1', 'u2']);
     expect(result.data).toHaveLength(2);
   });
+  it('rejects a foreign scope before reading and restricts an admin request to one authorized member', async () => {
+    expect((await loadReportPeriodsAction(window, 'u2')).data).toBeNull();
+    expect(getReportsPeriodContextUseCase).not.toHaveBeenCalled();
+    vi.mocked(getCurrentUser).mockResolvedValue({ ...member, role: 'admin' });
+    vi.mocked(getGroupUsers).mockResolvedValue([
+      member,
+      { ...member, id: 'u2' },
+      { ...member, id: 'u3', group_id: 'other' },
+    ]);
+    expect((await loadReportPeriodsAction(window, 'u3')).data).toBeNull();
+    expect(getReportsPeriodContextUseCase).not.toHaveBeenCalled();
+    expect((await loadReportPeriodsAction(window, 'u2')).data).toEqual([{ userId: 'u2' }]);
+    expect(getReportsPeriodContextUseCase).toHaveBeenCalledWith('g1', ['u2']);
+  });
 });

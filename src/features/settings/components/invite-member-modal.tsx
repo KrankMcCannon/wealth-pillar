@@ -20,6 +20,7 @@ const createInviteMemberSchema = (t: ReturnType<typeof useTranslations>) =>
   z.object({
     email: z
       .string()
+      .trim()
       .min(1, t('validation.emailRequired'))
       .email(t('validation.emailInvalid'))
       .toLowerCase(),
@@ -46,6 +47,9 @@ export function InviteMemberModal({
   const inviteMemberSchema = useMemo(() => createInviteMemberSchema(t), [t]);
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [verificationFeedback, setVerificationFeedback] = useState<'missing' | 'error' | null>(
+    null
+  );
 
   const defaultValues = useMemo(
     (): InviteMemberFormData => ({
@@ -63,19 +67,23 @@ export function InviteMemberModal({
       defaultValues={defaultValues}
       resetValues={defaultValues}
       repositionInputs={false}
+      protectUnsavedChanges
       bodyClassName={s.modalFormBody}
-      footer={(form) => (
+      footer={(form, _isSubmitting, { requestClose }) => (
         <ModalFooterActions
           variant="dual"
           cancelLabel={t('cancelButton')}
           submitLabel={t('sendButton')}
-          onCancel={verificationEmail ? () => undefined : onClose}
+          onCancel={requestClose}
           submitType="submit"
-          isSubmitting={form.formState.isSubmitting || Boolean(verificationEmail)}
+          isSubmitting={form.formState.isSubmitting || isVerifying}
+          submitDisabled={Boolean(verificationEmail)}
           submitIcon={<Mail className="h-4 w-4 shrink-0" aria-hidden />}
         />
       )}
-      onSubmit={async (data) => {
+      onSubmit={async (data, form) => {
+        if (verificationEmail) return;
+        setVerificationFeedback(null);
         const email = data.email.trim().toLowerCase();
         let result;
         try {
@@ -85,16 +93,19 @@ export function InviteMemberModal({
             setVerificationEmail(email);
             return;
           }
-          throw error;
+          form.setError('root', { message: t('toast.errorDescription') });
+          return;
         }
 
-        if (result.error && result.errorCode !== 'INVITATION_ALREADY_PENDING') {
-          toast({
-            title: t('toast.sendErrorTitle'),
-            description: result.error,
-            variant: 'destructive',
+        if ((result.error || !result.data) && result.errorCode !== 'INVITATION_ALREADY_PENDING') {
+          form.setError('root', {
+            message: t(
+              result.errorCode === 'USER_ALREADY_MEMBER'
+                ? 'memberAlreadyInGroup'
+                : 'toast.errorDescription'
+            ),
           });
-          throw new Error(result.error);
+          return;
         }
 
         const alreadyPending = result.errorCode === 'INVITATION_ALREADY_PENDING';
@@ -103,7 +114,7 @@ export function InviteMemberModal({
           description: alreadyPending
             ? t('toast.pendingDescription', { email })
             : t('toast.successDescription', { email }),
-          variant: alreadyPending ? 'destructive' : 'success',
+          variant: alreadyPending ? 'info' : 'success',
         });
 
         onSuccess?.();
@@ -133,6 +144,7 @@ export function InviteMemberModal({
                 disabled={isVerifying}
                 onClick={async () => {
                   setIsVerifying(true);
+                  setVerificationFeedback(null);
                   try {
                     const status = await withDeadline(
                       getGroupInvitationStatusAction(groupId, verificationEmail)
@@ -141,11 +153,7 @@ export function InviteMemberModal({
                       throw new Error(status.error ?? 'Verification failed');
                     if (status.data.status === 'none') {
                       setVerificationEmail(null);
-                      toast({
-                        title: t('toast.sendErrorTitle'),
-                        description: t('verificationNotFound'),
-                        variant: 'destructive',
-                      });
+                      setVerificationFeedback('missing');
                       return;
                     }
                     toast({
@@ -156,11 +164,7 @@ export function InviteMemberModal({
                     onSuccess?.();
                     onClose();
                   } catch {
-                    toast({
-                      title: t('toast.sendErrorTitle'),
-                      description: t('verificationFailed'),
-                      variant: 'destructive',
-                    });
+                    setVerificationFeedback('error');
                   } finally {
                     setIsVerifying(false);
                   }
@@ -169,6 +173,11 @@ export function InviteMemberModal({
                 {isVerifying ? t('verifying') : t('verifyOutcomeButton')}
               </button>
             </div>
+          ) : null}
+          {verificationFeedback ? (
+            <p role={verificationFeedback === 'error' ? 'alert' : 'status'} className="p-3 text-sm">
+              {t(verificationFeedback === 'error' ? 'verificationFailed' : 'verificationNotFound')}
+            </p>
           ) : null}
         </div>
       )}

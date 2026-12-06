@@ -12,7 +12,6 @@ const isPublicRoute = createRouteMatcher([
   '/sign-in(.*)',
   '/sign-up(.*)',
   '/api/webhooks(.*)',
-  '/api/integrations/bank-notifications',
   // Allow root path for redirection
   '/',
 ]);

@@ -32,6 +32,7 @@ export function useOnboardingWizard({ onComplete }: UseOnboardingWizardOptions) 
   const [groupDescription, setGroupDescription] = useState(initial.groupDescription);
   const [accounts, setAccounts] = useState<OnboardingFormAccount[]>(initial.accounts);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [validationAttempt, setValidationAttempt] = useState(0);
 
   const steps = useMemo(
     () => [
@@ -70,30 +71,40 @@ export function useOnboardingWizard({ onComplete }: UseOnboardingWizardOptions) 
     [t]
   );
 
-  const canProceed = useMemo(() => {
-    if (currentStep === 0) {
-      return groupName.trim().length > 1;
+  const issues = useMemo(() => {
+    const errors: Record<string, string> = {};
+    if (currentStep === 0 && groupName.trim().length <= 1) {
+      errors.groupName = t('errors.groupName');
     }
-
     if (currentStep === 1) {
-      return accounts.every((account) => account.name.trim() && account.type);
+      if (!accounts.length) errors['add-onboarding-account'] = t('errors.accountRequired');
+      accounts.forEach((account, index) => {
+        if (!account.name.trim()) {
+          errors[`account-name-${account.id}`] = t('errors.accountName', { index: index + 1 });
+        }
+      });
     }
+    return errors;
+  }, [accounts, currentStep, groupName, t]);
+  const canProceed = Object.keys(issues).length === 0;
+  const fieldErrors = validationAttempt ? issues : {};
 
-    return true;
-  }, [currentStep, groupName, accounts]);
+  const validateStep = useCallback(() => {
+    setLocalError(null);
+    if (canProceed) return true;
+    setValidationAttempt((attempt) => attempt + 1);
+    return false;
+  }, [canProceed]);
 
   const handleNext = useCallback(() => {
-    if (!canProceed) {
-      setLocalError(t('errors.completeRequiredFields'));
-      return;
-    }
-    const nextStep = Math.min(currentStep + 1, steps.length - 1);
-    setLocalError(null);
-    setCurrentStep(nextStep);
-  }, [canProceed, currentStep, steps.length, t]);
+    if (!validateStep()) return;
+    setValidationAttempt(0);
+    setCurrentStep((previous) => Math.min(previous + 1, steps.length - 1));
+  }, [steps.length, validateStep]);
 
   const handleBack = useCallback(() => {
     setLocalError(null);
+    setValidationAttempt(0);
     setCurrentStep((prev) => Math.max(prev - 1, 0));
   }, []);
 
@@ -115,17 +126,14 @@ export function useOnboardingWizard({ onComplete }: UseOnboardingWizardOptions) 
   );
 
   const handleSubmit = useCallback(async () => {
-    if (!canProceed) {
-      setLocalError(t('errors.verifyRequiredFields'));
-      return;
-    }
+    if (!validateStep()) return;
 
     try {
       await onComplete(buildOnboardingPayload());
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : t('errors.saveFailed'));
     }
-  }, [canProceed, onComplete, buildOnboardingPayload, t]);
+  }, [validateStep, onComplete, buildOnboardingPayload, t]);
 
   const updateAccountField = useCallback(
     (index: number, field: keyof OnboardingFormAccount, value: string) => {
@@ -154,13 +162,10 @@ export function useOnboardingWizard({ onComplete }: UseOnboardingWizardOptions) 
 
   const removeAccount = useCallback((index: number) => {
     setAccounts((prev) => {
+      if (prev.length <= 1) return prev;
       const updated = prev.filter((_, idx) => idx !== index);
-      const removed = prev[index];
-      const firstUpdated = updated[0];
-      if (removed?.isDefault && updated.length > 0 && firstUpdated) {
-        firstUpdated.isDefault = true;
-      }
-      return updated;
+      if (!prev[index]?.isDefault) return updated;
+      return updated.map((account, idx) => ({ ...account, isDefault: idx === 0 }));
     });
   }, []);
 
@@ -177,6 +182,8 @@ export function useOnboardingWizard({ onComplete }: UseOnboardingWizardOptions) 
     accounts,
     localError,
     canProceed,
+    fieldErrors,
+    validationAttempt,
     handleNext,
     handleBack,
     handleSubmit,

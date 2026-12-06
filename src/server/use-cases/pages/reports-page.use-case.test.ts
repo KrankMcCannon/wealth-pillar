@@ -130,3 +130,44 @@ describe('Reports overview', () => {
     expect(getReportsPageContextUseCase).toHaveBeenCalledWith('g1', undefined, true);
   });
 });
+
+it('bounds the overview payload and never queries a prior window until comparison is opened', async () => {
+  vi.mocked(getReportWindowInputs).mockResolvedValueOnce([
+    ['food', 'fuel', 'rent', 'other'].map((category, i) =>
+      tx('2026-03-01', category, String((i + 1) * 10))
+    ),
+  ]);
+  const result = await getReportsPageDataUseCase('g1', ['u1', 'u2'], admin, { view: 'overview' });
+  expect(result.section.topExpenses).toHaveLength(3);
+  expect(result.categoryPreview).toEqual({ hasMore: true, positiveCents: '10000' });
+  expect(result.comparison).toBeNull();
+  const [, windows] = vi.mocked(getReportWindowInputs).mock.lastCall!;
+  expect(windows.filter(Boolean)).toHaveLength(1);
+});
+
+it('loads the full ranking without querying a previous period on the category route', async () => {
+  vi.mocked(getReportWindowInputs).mockResolvedValueOnce([
+    ['food', 'fuel', 'rent', 'other'].map((category, i) =>
+      tx('2026-03-01', category, String((i + 1) * 10))
+    ),
+  ]);
+  const result = await getReportsPageDataUseCase('g1', ['u1', 'u2'], admin, { view: 'categories' });
+  expect(result.section.topExpenses).toHaveLength(4);
+  expect(result.categoryPreview).toBeUndefined();
+  expect(result.comparison).toBeNull();
+  expect(vi.mocked(getReportWindowInputs).mock.lastCall![1].filter(Boolean)).toHaveLength(1);
+});
+
+it('resolves date and member context for cycles without querying ledger windows', async () => {
+  const result = await getReportsPageDataUseCase('g1', ['u1', 'u2'], member, {
+    view: 'cycles',
+    preset: 'custom',
+    customStart: '2026-03-01',
+    customEnd: '2026-03-10',
+    memberUserId: 'u1',
+  });
+  expect(result.scope).toBe('u2');
+  expect(result.currentWindow).toEqual({ start: '2026-03-01', end: '2026-03-10' });
+  expect(result.comparison).toBeNull();
+  expect(getReportWindowInputs).not.toHaveBeenCalled();
+});

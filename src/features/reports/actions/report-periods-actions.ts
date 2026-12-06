@@ -36,7 +36,8 @@ async function getCachedPeriods(groupId: string, userIds: string[], window: Repo
 
 /** Read-only details. Group and visible users always come from the authenticated session. */
 export async function loadReportPeriodsAction(
-  window: ReportsDateRange
+  window: ReportsDateRange,
+  requestedUser: string | undefined = undefined
 ): Promise<ServiceResult<ReportPeriodSummary[]>> {
   try {
     const user = await getCurrentUser();
@@ -44,13 +45,18 @@ export async function loadReportPeriodsAction(
       return { data: null, error: 'UNAVAILABLE' };
     const scope = AccessScope.for(user);
     const users = scope.isAdmin ? await getGroupUsers() : [user];
-    const userIds = users.filter((u) => u.group_id === user.group_id).map((u) => u.id);
+    const authorized = [
+      ...new Set(users.filter((u) => u.group_id === user.group_id).map((u) => u.id)),
+    ].sort();
+    if (requestedUser && !authorized.includes(requestedUser))
+      return { data: null, error: 'UNAVAILABLE' };
+    const userIds = requestedUser ? [requestedUser] : authorized;
     const periods = await getCachedPeriods(user.group_id, userIds, {
       start: window.start,
       end: window.end,
     });
     return {
-      data: scope.isAdmin ? periods : periods.filter((p) => p.userId === user.id),
+      data: periods.filter((p) => userIds.includes(p.userId)),
       error: null,
     };
   } catch (error) {

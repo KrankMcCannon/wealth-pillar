@@ -15,6 +15,7 @@ export function usePageHeader(config: DashboardHeaderConfig = {}): void {
 
   useLayoutEffect(() => {
     setHeader({
+      routePath: window.location.pathname,
       ...(title !== undefined ? { title } : {}),
       ...(showBack !== undefined ? { showBack } : {}),
       ...(backHref !== undefined ? { backHref } : {}),

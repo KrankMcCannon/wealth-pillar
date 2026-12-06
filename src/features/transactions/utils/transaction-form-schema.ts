@@ -5,7 +5,7 @@ import { parseDecimal } from '@/lib/utils/parse-decimal';
 export const createTransactionFormSchema = (t: ReturnType<typeof useTranslations>) =>
   z
     .object({
-      description: z.string().min(2, t('validation.descriptionMin')).trim(),
+      description: z.string().trim().min(2, t('validation.descriptionMin')),
       amount: z
         .string()
         .min(1, t('validation.amountRequired'))
@@ -14,7 +14,7 @@ export const createTransactionFormSchema = (t: ReturnType<typeof useTranslations
         }),
       type: z.enum(['income', 'expense', 'transfer']),
       category: z.string().min(1, t('validation.categoryRequired')),
-      date: z.string().min(1, t('validation.dateRequired')),
+      date: z.iso.date(t('validation.dateRequired')),
       user_id: z.string().min(1, t('validation.userRequired')),
       account_id: z.string().min(1, t('validation.accountRequired')),
       to_account_id: z.string().optional(),

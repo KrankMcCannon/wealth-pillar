@@ -30,3 +30,24 @@ export function defaultAccountUserId(
   if (ownerIds.includes(currentUserId)) return currentUserId;
   return ownerIds.length === 1 ? ownerIds[0] : undefined;
 }
+
+/**
+ * When the chosen owners still share the selected account, keep the draft as-is.
+ * The owner's default is only a suggestion among authorized choices.
+ */
+export function resolveScopedDraftAccount(
+  selectedAccountId: string | undefined,
+  ownerIds: readonly string[] | undefined,
+  eligibleAccounts: readonly Pick<Account, 'id'>[],
+  users: readonly { id: string; default_account_id?: string | null }[]
+): string {
+  if (!ownerIds?.length) return '';
+  const isEligible = (id: string | null | undefined) =>
+    !!id && eligibleAccounts.some((account) => account.id === id);
+  if (selectedAccountId && isEligible(selectedAccountId)) return selectedAccountId;
+  const preferred =
+    ownerIds.length === 1
+      ? users.find((user) => user.id === ownerIds[0])?.default_account_id
+      : null;
+  return (preferred && isEligible(preferred) ? preferred : eligibleAccounts[0]?.id) ?? '';
+}

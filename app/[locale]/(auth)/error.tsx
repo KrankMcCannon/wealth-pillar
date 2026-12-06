@@ -9,29 +9,23 @@ import { stitchSurface } from '@/styles/home-design-foundation';
 
 export default function AuthError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }): React.JSX.Element {
   const t = useTranslations('Auth.error');
 
   useEffect(() => {
-    console.error('[Auth Error]', {
-      message: error.message,
-      digest: error.digest,
-      stack: error.stack,
-    });
+    console.error('[Auth Error]', { digest: error.digest });
   }, [error]);
 
   return (
     <div className={authStyles.page.wrapper}>
       <AuthCard title={t('title')} subtitle={t('subtitle')}>
         <div className={authStyles.errorPage.container}>
-          <p className={authStyles.errorPage.description}>
-            {error.message || t('fallbackMessage')}
-          </p>
-          <button type="button" onClick={() => reset()} className={stitchSurface.primaryCta}>
+          <p className={authStyles.errorPage.description}>{t('fallbackMessage')}</p>
+          <button type="button" onClick={() => retry()} className={stitchSurface.primaryCta}>
             {t('retry')}
           </button>
           <Button variant="ghost" asChild className="w-full">

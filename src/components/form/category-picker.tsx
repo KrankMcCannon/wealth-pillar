@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { formModalStyles as s } from './form-modal-styles';
 import { CategoryBadge } from '@/components/ui/category-badge';
+import { joinDescriptionIds, type PickerFieldBinding } from './field-feedback';
 
 export type CategoryPickerOption = {
   value: string;
@@ -254,6 +255,7 @@ export function CategoryPicker({
   disabled = false,
   className,
   step,
+  triggerBinding,
 }: {
   options: CategoryPickerOption[];
   value: string[];
@@ -264,6 +266,7 @@ export function CategoryPicker({
   disabled?: boolean | undefined;
   className?: string | undefined;
   step?: CategoryPickerStep | undefined;
+  triggerBinding?: PickerFieldBinding | undefined;
 }) {
   const t = useTranslations('Forms.CategorySelect');
   const common = useTranslations('Common');
@@ -289,13 +292,21 @@ export function CategoryPicker({
     <>
       <button
         type="button"
-        ref={triggerRef}
+        ref={(node) => {
+          triggerRef.current = node;
+          return triggerBinding?.ref?.(node);
+        }}
+        onBlur={triggerBinding?.onBlur}
+        aria-invalid={triggerBinding?.['aria-invalid']}
         role="combobox"
         aria-haspopup={step ? 'listbox' : 'dialog'}
         aria-expanded={step?.open ?? open}
         aria-controls={step?.open ? step.listId : open ? id : undefined}
         aria-label={label ?? placeholder ?? t('placeholder')}
-        aria-describedby={summary ? `${id}-value` : undefined}
+        aria-describedby={joinDescriptionIds(
+          summary ? `${id}-value` : undefined,
+          triggerBinding?.['aria-describedby']
+        )}
         disabled={disabled}
         className={cn(s.selectorTrigger, className)}
         onClick={(event) => {
@@ -319,7 +330,7 @@ export function CategoryPicker({
               aria-hidden
             />
           ) : null}
-          <span id={`${id}-value`} className="truncate">
+          <span id={`${id}-value`} className="min-w-0 wrap-break-word">
             {summary || placeholder || t('placeholder')}
           </span>
         </span>

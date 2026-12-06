@@ -51,6 +51,9 @@ export interface FormCurrencyInputProps {
   /** Decimal places (default: 2) */
   decimals?: number;
   autoComplete?: string | undefined;
+  name?: string | undefined;
+  ref?: React.Ref<HTMLInputElement> | undefined;
+  onBlur?: React.FocusEventHandler<HTMLInputElement> | undefined;
   'aria-invalid'?: boolean | undefined;
   'aria-describedby'?: string | undefined;
 }
@@ -72,6 +75,9 @@ export function FormCurrencyInput({
   max,
   decimals = 2,
   autoComplete,
+  name,
+  ref,
+  onBlur,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
 }: Readonly<FormCurrencyInputProps>) {
@@ -97,7 +103,7 @@ export function FormCurrencyInput({
   };
 
   // Handle blur - normalize and format the value
-  const handleBlur = () => {
+  const formatOnBlur = () => {
     if (stringValue === '' || stringValue === '.' || stringValue === ',') {
       onChange('');
       return;
@@ -116,11 +122,18 @@ export function FormCurrencyInput({
     }
   };
 
+  const handleBlur: React.FocusEventHandler<HTMLInputElement> = (event) => {
+    formatOnBlur();
+    onBlur?.(event);
+  };
+
   if (bare) {
     return (
       <input
         id={id}
         type="text"
+        ref={ref}
+        name={name}
         inputMode="decimal"
         autoComplete={autoComplete}
         aria-invalid={ariaInvalid}
@@ -144,6 +157,8 @@ export function FormCurrencyInput({
       )}
       <Input
         type="text"
+        ref={ref}
+        name={name}
         inputMode="decimal"
         autoComplete={autoComplete}
         aria-invalid={ariaInvalid}

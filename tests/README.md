@@ -47,7 +47,7 @@ E2E explicitly in the configured local environment.
 `pnpm run test:e2e:smoke` uses the existing real Clerk setup and local PostgreSQL
 fixtures, runs Chromium with one worker, then tears down the fixture. It covers
 persistent navigation, creating a transaction, editing/deleting a transaction,
-the notification settings panel, and two browser-only IndexedDB recovery checks.
+the retired notification links and remaining Settings navigation, and two browser-only IndexedDB recovery checks.
 The latter mock the network outcome and do not test server receipt resolution.
 Creation and edits are checked immediately
 and after reload. The full browser matrix remains a separate command.

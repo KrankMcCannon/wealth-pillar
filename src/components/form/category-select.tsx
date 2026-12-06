@@ -2,6 +2,7 @@
 
 import type { Category } from '@/lib/types';
 import { CategoryPicker, type CategoryPickerStep } from './category-picker';
+import type { PickerFieldBinding } from './field-feedback';
 
 export interface CategorySelectProps {
   value: string;
@@ -14,6 +15,7 @@ export interface CategorySelectProps {
   recentCategoriesLimit?: number;
   captionLabel?: string;
   pickerStep?: CategoryPickerStep | undefined;
+  triggerBinding?: PickerFieldBinding | undefined;
 }
 export function findCategoryByValue(categories: Category[], value: string | undefined) {
   return value
@@ -39,6 +41,7 @@ export function CategorySelect({
   className,
   captionLabel,
   pickerStep,
+  triggerBinding,
 }: CategorySelectProps) {
   return (
     <CategoryPicker
@@ -52,6 +55,7 @@ export function CategorySelect({
       disabled={disabled}
       className={className}
       step={pickerStep}
+      triggerBinding={triggerBinding}
     />
   );
 }

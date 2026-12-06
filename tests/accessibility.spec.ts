@@ -143,7 +143,11 @@ test('audits dashboard surfaces at phone, enlarged text and tablet widths', asyn
         )
       ).toEqual([]);
       if (route.includes('tab=sandbox')) {
-        await main.locator('#rate').fill('5');
+        await main
+          .getByRole('textbox', {
+            name: /^(Assumed annual return|Rendimento annuo ipotizzato)/,
+          })
+          .fill('5');
         const data = main.locator('summary').filter({ hasText: /Chart data|Dati del grafico/ });
         await data.focus();
         await page.keyboard.press('Enter');

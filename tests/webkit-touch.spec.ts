@@ -37,15 +37,16 @@ test('keeps report actions reachable with larger text in dark mode', async ({ pa
   await expect(page.locator('html')).toHaveClass(/dark/);
   const main = page.getByRole('main');
   const calendar = main.getByRole('link', { name: 'Compare spending by date' });
-  const cycles = main.locator('#budget-periods');
-  await expect(cycles.locator('summary')).toHaveText('Budget cycles');
+  const cycles = main.getByRole('link', { name: 'Budget cycles' });
+  await expect(cycles).toBeVisible();
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);
   await calendar.tap();
-  await expect(page).toHaveURL(/#reports-spending-comparison$/);
-  await cycles.locator('summary').tap();
-  await expect(cycles).toHaveAttribute('open', '');
-  await expect(cycles.getByRole('group', { name: 'E2E User', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/reports\/comparison\?/);
+  await page.goBack();
+  await cycles.tap();
+  await expect(page).toHaveURL(/\/reports\/cycles\?/);
+  await expect(main.getByRole('group', { name: 'E2E User', exact: true })).toBeVisible();
 });

@@ -39,7 +39,13 @@ test('persists account defaults and preserves the saved classification on reopen
     await expect(defaultCheckbox).not.toBeChecked();
     await defaultCheckbox.click();
     await dialog.getByRole('button', { name: 'Annulla', exact: true }).click();
+    await expect(dialog).toHaveAccessibleName('Scartare le modifiche?');
+    await dialog.getByRole('button', { name: 'Continua a modificare', exact: true }).click();
+    await expect(defaultCheckbox).toBeChecked();
+    await dialog.getByRole('button', { name: 'Annulla', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Scarta modifiche', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    expect(await currentDefault()).toBe(existingDefault);
     await page.goto(editPath, { waitUntil: 'domcontentloaded' });
     await expect(defaultCheckbox).not.toBeChecked();
     await defaultCheckbox.click();

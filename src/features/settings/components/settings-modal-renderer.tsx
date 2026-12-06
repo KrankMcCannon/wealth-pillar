@@ -2,7 +2,11 @@
 
 import { lazy, Suspense } from 'react';
 import { useSettingsModalsContextOptional } from '@/features/settings/context/settings-modals-context';
-import { useModalState, type SettingsModalKind } from '@/lib/navigation/url-state';
+import {
+  isSettingsModalType,
+  useModalState,
+  type SettingsModalKind,
+} from '@/lib/navigation/url-state';
 
 const EditProfileModal = lazy(() =>
   import('./edit-profile-modal').then((m) => ({ default: m.EditProfileModal }))
@@ -26,14 +30,8 @@ const TimezonePreferenceModal = lazy(() =>
   import('./settings-preference-modals').then((m) => ({ default: m.TimezonePreferenceModal }))
 );
 
-const BankNotificationsModal = lazy(() =>
-  import('@/features/bank-notifications/bank-notifications-modal').then((m) => ({
-    default: m.BankNotificationsModal,
-  }))
-);
-
 function parseSettingsModalKind(modal: string | null): SettingsModalKind | null {
-  if (!modal?.startsWith('settings:')) return null;
+  if (!isSettingsModalType(modal)) return null;
   return modal.replace('settings:', '') as SettingsModalKind;
 }
 
@@ -81,10 +79,6 @@ export default function SettingsModalRenderer() {
           groupName={groupName}
           isAdmin={isAdmin}
         />
-      ) : null}
-
-      {activeKind === 'notifications' ? (
-        <BankNotificationsModal user={currentUser} onClose={closeModal} />
       ) : null}
 
       {activeKind === 'categories' ? <ManageCategoriesModal isOpen onClose={closeModal} /> : null}

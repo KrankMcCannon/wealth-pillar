@@ -10,10 +10,7 @@ export type OnboardingStepNavigationProps = {
   steps: OnboardingWizardApi['steps'];
   currentStep: number;
   loading: boolean;
-  canProceed: boolean;
   handleBack: OnboardingWizardApi['handleBack'];
-  handleNext: OnboardingWizardApi['handleNext'];
-  handleSubmit: OnboardingWizardApi['handleSubmit'];
 };
 
 export function OnboardingStepNavigation({
@@ -21,10 +18,7 @@ export function OnboardingStepNavigation({
   steps,
   currentStep,
   loading,
-  canProceed,
   handleBack,
-  handleNext,
-  handleSubmit,
 }: Readonly<OnboardingStepNavigationProps>) {
   const renderButtonContent = () => {
     if (currentStep === steps.length - 1) {
@@ -66,12 +60,7 @@ export function OnboardingStepNavigation({
         <div />
       )}
 
-      <Button
-        type="button"
-        onClick={currentStep === steps.length - 1 ? handleSubmit : handleNext}
-        disabled={loading || !canProceed}
-        className={onboardingStyles.nextButton}
-      >
+      <Button type="submit" disabled={loading} className={onboardingStyles.nextButton}>
         {renderButtonContent()}
       </Button>
     </div>
