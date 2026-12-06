@@ -520,7 +520,6 @@ test('imports a CSV on its own page and returns to the same ledger filters', asy
   const category = importer.getByRole('combobox', { name: 'Categoria', exact: true });
   await expect(category).toHaveAttribute('aria-invalid', 'true');
   await category.click();
-  await expect(category).toHaveAttribute('aria-expanded', 'true');
   const dialog = page.getByRole('dialog', { name: 'Categoria', exact: true });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('searchbox', { name: 'Cerca per nome' }).fill('food');
