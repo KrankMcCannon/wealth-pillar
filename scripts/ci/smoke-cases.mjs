@@ -42,6 +42,7 @@ export const smokeCases = [
   ['dashboard-navigation.spec.ts', 'keeps bottom navigation mounted while switching tabs'],
   ['modals.spec.ts', 'ignores retired bank notification links and leaves settings usable'],
   ['modals.spec.ts', 'loads category usage on demand and keeps a used category protected'],
+  ['modals.spec.ts', 'registers an invitation without email delivery and lists it after reload'],
   ['pending-operations.spec.ts', 'retains the same pending operation across two tabs and reload'],
   [
     'pending-operations.spec.ts',

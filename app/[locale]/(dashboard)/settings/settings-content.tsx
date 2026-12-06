@@ -77,11 +77,10 @@ export default function SettingsContent({
           <GroupSection
             isAdmin={isAdmin}
             groupName={displayGroupName}
-            onInviteMember={() => openSettingsModal('invite')}
             onManageGroup={() => openSettingsModal('group')}
           />
 
-          <CategoriesSection onManageCategories={() => openSettingsModal('categories')} />
+          <CategoriesSection />
 
           <PreferencesSection
             preferences={preferences}

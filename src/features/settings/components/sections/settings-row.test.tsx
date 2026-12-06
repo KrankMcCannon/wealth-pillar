@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ prefetch: _prefetch, ...props }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
+    <a {...props} />
+  ),
+}));
 import { renderToString } from 'react-dom/server';
 import { SettingsRow } from './settings-row';
 
@@ -52,5 +57,18 @@ describe('SettingsRow', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByText('Static row')).toBeInTheDocument();
+  });
+  it('uses a same-tab link for directory navigation, including the row value in its accessible name', () => {
+    render(
+      <SettingsRow
+        icon={<span />}
+        label="Inviti"
+        value="Gruppo A"
+        internalHref="/settings/invitations"
+      />
+    );
+    const link = screen.getByRole('link', { name: 'Inviti, Gruppo A' });
+    expect(link).toHaveAttribute('href', '/settings/invitations');
+    expect(link).not.toHaveAttribute('target');
   });
 });

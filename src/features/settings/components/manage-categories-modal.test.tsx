@@ -6,6 +6,11 @@ import { getCategoryManagementAction } from '@/features/categories/actions/categ
 import { useReferenceDataStore } from '@/stores/reference-data-store';
 import { SYSTEM_GROUP_ID } from '@/lib/constants';
 import type { Category } from '@/lib/types';
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
 const openModal = vi.fn();
 vi.mock('@/features/categories/actions/category-actions', () => ({
   getCategoryManagementAction: vi.fn(),
@@ -133,4 +138,20 @@ it('makes both category scopes directly reachable and searches the loaded catalo
   await user.click(screen.getByRole('radio', { name: /groupFilter/ }));
   expect(screen.getAllByText(/^Gruppo \d+$/)).toHaveLength(35);
   expect(screen.queryByText('Sistema 14')).not.toBeInTheDocument();
+});
+
+it('uses the same catalog on the page and retains the filter when opening an editor', async () => {
+  const { CategoryDirectory } = await import('./category-directory');
+  const user = userEvent.setup();
+  render(<CategoryDirectory />);
+  await screen.findByRole('heading', { name: 'customTitle', level: 2 });
+  await user.click(screen.getByRole('radio', { name: /groupFilter/ }));
+  const search = screen.getByRole('searchbox', { name: 'searchPlaceholder' });
+  await user.type(search, 'Gruppo 35');
+  const row = screen.getByRole('button', { name: 'Gruppo 35' });
+  await user.click(row);
+  expect(openModal).toHaveBeenLastCalledWith('category', 'Gruppo 35');
+  expect(row).toHaveFocus();
+  expect(search).toHaveValue('Gruppo 35');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

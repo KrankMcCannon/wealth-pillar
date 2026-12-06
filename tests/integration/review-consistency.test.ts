@@ -38,6 +38,7 @@ import { getReportPeriodDetailPageData } from '@/server/use-cases/pages/report-p
 import { getBudgetDetailPageData } from '@/server/use-cases/pages/budget-detail-page.use-case';
 import { getReportsPageDataUseCase } from '@/server/use-cases/pages/reports-page.use-case';
 import { createGroupInvitationUseCase } from '@/server/use-cases/groups/group-invitations.use-cases';
+import { loadInvitationDirectory } from '@/server/use-cases/groups/invitation-directory.use-case';
 import { GroupInvitationsRepository } from '@/server/repositories/group-invitations.repository';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import { persistPortfolioSnapshotsUseCase } from '@/server/use-cases/investments/persist-portfolio-snapshots.use-case';
@@ -781,4 +782,34 @@ it('paginates only the selected household member’s closed history, including d
   expect(second).toHaveLength(5);
   expect(new Set([...first, ...second].map(({ id: periodId }) => periodId)).size).toBe(25);
   expect([...first, ...second].every(({ start }) => start < '2025-02-01')).toBe(true);
+});
+
+it('pages active invitations deterministically and rejects a cursor from another group', async () => {
+  const foreign = id(101);
+  const now = new Date('2026-12-01T10:00:00Z');
+  await db.execute(sql`
+    INSERT INTO group_invitations (id, group_id, invited_by_user_id, email, status, invitation_token, expires_at)
+    VALUES (${foreign}, ${groupB}, ${adminB}, 'foreign@example.test', 'pending', 'foreign-token', '2026-12-07T10:00:00Z'),
+    (${id(102)}, ${groupA}, ${adminA}, 'expired@example.test', 'pending', 'expired-token', '2026-12-01T10:00:00Z'),
+    (${id(103)}, ${groupA}, ${adminA}, 'accepted@example.test', 'accepted', 'accepted-token', '2026-12-07T10:00:00Z')
+  `);
+  await db.execute(sql`
+    INSERT INTO group_invitations (group_id, invited_by_user_id, email, invitation_token, expires_at)
+    SELECT ${groupA}, ${adminA}, 'test-' || n || '@example.test', 'token-' || n, '2026-12-05T10:00:00Z'
+    FROM generate_series(1, 27) n
+  `);
+  const first = await loadInvitationDirectory(viewer, undefined, now);
+  expect(first.next).toBe(first.invitations.at(-1)?.id);
+  expect(first.invitations).toHaveLength(25);
+  const second = await loadInvitationDirectory(viewer, first.next ?? undefined, now);
+  expect(second.invitations).toHaveLength(2);
+  expect(second.next).toBeNull();
+  const all = [...first.invitations, ...second.invitations];
+  expect(new Set(all.map(({ id }) => id)).size).toBe(27);
+  expect(all.every(({ email }) => /^test-\d+@example\.test$/.test(email))).toBe(true);
+  expect(all[0]).not.toHaveProperty('invitation_token');
+  await expect(loadInvitationDirectory(viewer, foreign, now)).resolves.toEqual({
+    invitations: [],
+    next: null,
+  });
 });

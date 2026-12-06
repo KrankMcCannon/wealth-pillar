@@ -1,26 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
 import { Tag } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { stitchHome, stitchSettings as s } from '@/styles/home-design-foundation';
 import { SettingsRow } from './settings-row';
-import { useRequiredCurrentUser } from '@/hooks';
-import { useCategories } from '@/stores/reference-data-store';
-
-interface CategoriesSectionProps {
-  onManageCategories: () => void;
-}
-
-export function CategoriesSection({ onManageCategories }: Readonly<CategoriesSectionProps>) {
+export function CategoriesSection() {
   const t = useTranslations('SettingsSections.Categories');
-  const currentUser = useRequiredCurrentUser();
-  const categories = useCategories();
-
-  const customCount = useMemo(
-    () => categories.filter((cat) => cat.group_id === currentUser.group_id).length,
-    [categories, currentUser.group_id]
-  );
 
   return (
     <section className={stitchHome.scanSection}>
@@ -29,8 +14,7 @@ export function CategoriesSection({ onManageCategories }: Readonly<CategoriesSec
         <SettingsRow
           icon={<Tag className={s.rowIcon} aria-hidden />}
           label={t('manageTitle')}
-          value={customCount > 0 ? String(customCount) : undefined}
-          onClick={onManageCategories}
+          internalHref="/settings/categories"
           divider={false}
         />
       </div>

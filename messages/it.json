@@ -86,12 +86,14 @@
     "Group": {
       "title": "Famiglia e gruppi",
       "manageGroupTitle": "Gestione gruppo",
-      "inviteMemberTitle": "Invita al gruppo"
+      "inviteMemberTitle": "Invita al gruppo",
+      "invitationsTitle": "Inviti al gruppo"
     },
     "Categories": {
       "title": "Categorie",
       "manageTitle": "Gestisci categorie",
       "modalTitle": "Categorie",
+      "addShort": "Aggiungi",
       "customTitle": "Le tue categorie",
       "systemTitle": "Categorie predefinite",
       "addLabel": "Aggiungi categoria",
@@ -130,6 +132,20 @@
       "signingOutLabel": "Disconnessione in corso..."
     }
   },
+  "InvitationsDirectory": {
+    "title": "Inviti al gruppo",
+    "create": "Crea invito",
+    "noEmail": "Gli inviti sono registrati qui. Nessuna email viene inviata.",
+    "pending": "In attesa",
+    "unavailable": "Inviti temporaneamente non disponibili.",
+    "retry": "Riprova",
+    "expires": "Scade il {date}",
+    "empty": "Nessun invito in attesa.",
+    "pageEmpty": "Nessun altro invito in attesa.",
+    "pagination": "Pagine degli inviti",
+    "first": "Inviti più recenti",
+    "older": "Inviti precedenti"
+  },
   "SettingsModals": {
     "PreferenceSelect": {
       "toast": {
@@ -163,8 +179,6 @@
       "title": "Invita membro",
       "emailLabel": "Email",
       "emailPlaceholder": "nome@esempio.it",
-      "noteLabel": "Nota:",
-      "noteText": "Il nuovo membro riceverà un'email con un link di invito valido per 7 giorni. Potrà accettare l'invito creando un account o accedendo con un account esistente.",
       "cancelButton": "Annulla",
       "sendingButton": "Creazione in corso…",
       "sendButton": "Crea invito",
