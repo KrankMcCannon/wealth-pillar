@@ -7,6 +7,8 @@ import {
   writeContributionCursor,
 } from '@/server/ledger/contribution-cursor';
 import { minorUnitsToPresentation } from '@/lib/utils/exact-money';
+import { ledgerEntryCount } from '@/server/ledger/aggregate';
+import { addActivity, emptyActivity, presentActivity } from '@/server/ledger/signed-activity';
 import { accountsToMap, classifyMovement } from '@/server/ledger/classify';
 import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { UsersRepository } from '@/server/repositories/users.repository';
@@ -124,7 +126,7 @@ export async function getReportContributionsPage(viewer: User, request: ReportCo
       );
     };
     const cursorScope = [
-      'report-category',
+      'report-category-net',
       groupId,
       currentViewer.id,
       memberId ?? '',
@@ -140,14 +142,16 @@ export async function getReportContributionsPage(viewer: User, request: ReportCo
       ReportContributionsRepository.totalInputs(filter, MAX_AGGREGATE_BUCKETS + 1, executor),
       ReportContributionsRepository.pageInputs(filter, MAX_PAGE_CANDIDATES + 1, cursor, executor),
     ]);
-    const total =
+    const activity =
       buckets.length > MAX_AGGREGATE_BUCKETS
         ? null
-        : minorUnitsToPresentation(
-            buckets.reduce(
-              (sum, entry) => sum + (getContribution(entry)?.cents ?? BigInt(0)),
-              BigInt(0)
-            )
+        : presentActivity(
+            buckets.reduce((sum, entry) => {
+              const contribution = getContribution(entry);
+              return contribution
+                ? addActivity(sum, contribution.cents, ledgerEntryCount(entry))
+                : sum;
+            }, emptyActivity)
           );
     const rows: ReportContributionRow[] = [];
     let scanned = 0;
@@ -157,15 +161,8 @@ export async function getReportContributionsPage(viewer: User, request: ReportCo
       scanned++
     ) {
       const entry = candidates[scanned]!;
-      const contribution = getContribution({
-        amount: entry.amount,
-        category: entry.category,
-        type: entry.type,
-        date: entry.date,
-        user_id: entry.user_id,
-        account_id: entry.account_id,
-        to_account_id: entry.to_account_id,
-      });
+      const { created_at: _createdAt, ...movementEntry } = entry;
+      const contribution = getContribution(movementEntry);
       if (!contribution) continue;
       const allowDescription =
         isAdmin(currentViewer) || (entry.user_id === viewer.id && entry.type !== 'transfer');
@@ -177,7 +174,8 @@ export async function getReportContributionsPage(viewer: User, request: ReportCo
       });
     }
     return {
-      total,
+      total: activity?.total ?? null,
+      contributionCount: activity?.contributionCount ?? null,
       rows,
       categoryLabel: target.category?.label ?? formatCategoryFallback(target.identity),
       perspective: memberId ? ('personalScope' as const) : ('groupScope' as const),

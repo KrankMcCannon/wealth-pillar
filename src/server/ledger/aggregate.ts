@@ -11,9 +11,10 @@ export type LedgerEntry = LedgerCoordinates & { amount: string | number } & Part
 /** No synthetic identity or editable-row metadata exists on an aggregate. */
 export type FinancialLedgerRow = LedgerEntry & { transaction_count: number };
 
+export function ledgerEntryCount(row: LedgerEntry): number {
+  return 'transaction_count' in row ? Number(row.transaction_count) : 1;
+}
+
 export function ledgerRowCount(rows: LedgerEntry[]): number {
-  return rows.reduce(
-    (sum, row) => sum + ('transaction_count' in row ? Number(row.transaction_count) : 1),
-    0
-  );
+  return rows.reduce((sum, row) => sum + ledgerEntryCount(row), 0);
 }

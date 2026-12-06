@@ -30,6 +30,7 @@ const food: TopExpenseRow = {
   key: 'food',
   name: 'Food',
   total: 40,
+  contributionCount: 1,
   color: '#00aa00',
 };
 const housing: TopExpenseRow = {
@@ -37,6 +38,7 @@ const housing: TopExpenseRow = {
   key: 'housing',
   name: 'Housing',
   total: 30,
+  contributionCount: 1,
   color: '#0000aa',
 };
 const transport: TopExpenseRow = {
@@ -44,23 +46,19 @@ const transport: TopExpenseRow = {
   key: 'transport',
   name: 'Transport',
   total: 20,
+  contributionCount: 1,
   color: '#aa0000',
 };
 
 describe('TopExpensesRanking', () => {
   it('keeps the expansion preference through period/member data changes and an empty context', () => {
     const extra = { ...food, id: 'extra', key: 'health', name: 'Health', total: 10 };
-    const view = render(
-      <TopExpensesRanking items={[food, housing, transport, extra]} periodExpenses={100} />
-    );
+    const view = render(<TopExpensesRanking items={[food, housing, transport, extra]} />);
     fireEvent.click(screen.getByRole('button', { name: 'showAll' }));
-    view.rerender(<TopExpensesRanking items={[]} periodExpenses={0} />);
+    view.rerender(<TopExpensesRanking items={[]} />);
     expect(screen.getByText('empty')).toBeInTheDocument();
     view.rerender(
-      <TopExpensesRanking
-        items={[food, housing, transport, { ...extra, total: 20 }]}
-        periodExpenses={110}
-      />
+      <TopExpensesRanking items={[food, housing, transport, { ...extra, total: 20 }]} />
     );
     expect(screen.getByRole('button', { name: 'showLess' })).toHaveAttribute(
       'aria-expanded',
@@ -75,7 +73,7 @@ describe('TopExpensesRanking', () => {
     render(
       <TopExpensesRanking
         items={[food, housing, transport, extra]}
-        periodExpenses={100}
+
         hrefForCategory={(key) => `/transactions?category=${key}&startDate=2026-01-01`}
       />
     );
@@ -92,27 +90,21 @@ describe('TopExpensesRanking', () => {
   });
 
   it('renders the empty well when there are no expenses', () => {
-    render(<TopExpensesRanking items={[]} periodExpenses={0} />);
+    render(<TopExpensesRanking items={[]} />);
     expect(screen.getByText('empty')).toBeTruthy();
   });
 
-  it('keeps expense adjustments visible even when there are no attributable category rows', () => {
-    render(<TopExpensesRanking items={[]} periodExpenses={100} />);
-    expect(screen.getByTestId('reports-remaining-categories')).toHaveTextContent('€-100');
-    expect(screen.queryByText('empty')).not.toBeInTheDocument();
-  });
-
   it('shows static spending shares, not task progress or percentages of the max row', () => {
-    render(<TopExpensesRanking items={[food, housing, transport]} periodExpenses={100} />);
+    render(<TopExpensesRanking items={[food, housing, transport]} />);
 
-    expect(screen.getByText('40% of spend')).toBeTruthy();
-    expect(screen.getByText('30% of spend')).toBeTruthy();
-    expect(screen.getByText('20% of spend')).toBeTruthy();
+    expect(screen.getByText('44% of spend')).toBeTruthy();
+    expect(screen.getByText('33% of spend')).toBeTruthy();
+    expect(screen.getByText('22% of spend')).toBeTruthy();
     expect(screen.queryByText('100% of spend')).toBeNull();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     const foodRow = screen.getByText('Food').closest('div')?.parentElement;
     const bar = foodRow?.querySelector('[aria-hidden="true"] > div[style*="width"]');
-    expect(bar).toHaveStyle({ width: '40%' });
+    expect(bar).toHaveStyle({ width: '44%' });
   });
 
   it('folds named rows after three into remaining categories', () => {
@@ -121,10 +113,11 @@ describe('TopExpensesRanking', () => {
       key: `k${i}`,
       name: `Cat ${i}`,
       total: 10,
+      contributionCount: 1,
       color: '#000000',
     }));
 
-    render(<TopExpensesRanking items={items} periodExpenses={120} />);
+    render(<TopExpensesRanking items={items} />);
 
     expect(screen.getByText('Cat 0')).toBeTruthy();
     expect(screen.getByText('Cat 1')).toBeTruthy();
@@ -137,52 +130,22 @@ describe('TopExpensesRanking', () => {
     expect(remaining.textContent).toContain('€-90');
   });
 
-  it('does not throw or show remaining when period expenses are zero', () => {
-    render(<TopExpensesRanking items={[food]} periodExpenses={0} />);
-    expect(screen.getByText('empty')).toBeTruthy();
-    expect(screen.queryByTestId('reports-remaining-categories')).toBeNull();
+  it('shows compensated and credit-only categories, with links and no artificial expense share', () => {
+    const cancelled = { ...housing, total: 0, contributionCount: 2 };
+    const credit = { ...food, total: -40 };
+    render(<TopExpensesRanking items={[cancelled, credit]} hrefForCategory={(key) => '/' + key} />);
+    expect(screen.queryByText('empty')).not.toBeInTheDocument();
+    expect(screen.getByText('€0')).toHaveClass('text-foreground');
+    expect(screen.getByText('offset')).toBeInTheDocument();
+    expect(screen.getByText('+€40')).toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.queryByText(/% of spend/)).not.toBeInTheDocument();
   });
 
-  it('uses a neutral remaining label when a named Other category is folded', () => {
-    const namedOther: TopExpenseRow = {
-      id: 'uuid-other',
-      key: 'other',
-      name: 'Other',
-      total: 15,
-      color: '#666666',
-    };
-
-    render(
-      <TopExpensesRanking items={[food, housing, transport, namedOther]} periodExpenses={120} />
-    );
-
-    // Only the top three named categories are visible.
-    expect(screen.queryByText('Other')).toBeNull();
-
-    const remaining = screen.getByTestId('reports-remaining-categories');
-
-    expect(remaining.textContent).toContain('remainingSpending');
-    expect(remaining.textContent).not.toContain('Other');
-    expect(remaining.textContent).toContain('€-30');
-  });
-
-  it('renders a non-interactive remaining row and links category rows by key', () => {
-    render(
-      <TopExpensesRanking
-        items={[food, housing, transport]}
-        periodExpenses={100}
-        hrefForCategory={(key) => `/transactions?category=${key}`}
-      />
-    );
-
-    const foodLink = screen.getByRole('link', { name: /Food/ });
-    expect(foodLink.getAttribute('href')).toBe('/transactions?category=food');
-    expect(foodLink.getAttribute('href')).not.toContain('uuid-food');
-
-    const remaining = screen.getByTestId('reports-remaining-categories');
-    expect(remaining.querySelector('a')).toBeNull();
-    expect(remaining.textContent).toContain('remainingSpending');
-    expect(remaining.textContent).toContain('€-10');
+  it('keeps all categories visible when a period balance is zero', () => {
+    render(<TopExpensesRanking items={[food, { ...housing, total: -40 }]} />);
+    expect(screen.getByText('€-40')).toBeInTheDocument();
+    expect(screen.getByText('+€40')).toBeInTheDocument();
   });
 
   it('shows budget credits so category rows sum to net spent', () => {
@@ -191,6 +154,7 @@ describe('TopExpensesRanking', () => {
       key: 'refund',
       name: 'Refund',
       total: -41,
+      contributionCount: 1,
       color: '#00aa00',
     };
     render(
@@ -200,7 +164,6 @@ describe('TopExpensesRanking', () => {
           { ...housing, total: 58, name: 'Hair' },
           refund,
         ]}
-        periodExpenses={87}
       />
     );
 

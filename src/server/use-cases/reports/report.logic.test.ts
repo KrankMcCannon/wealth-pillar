@@ -488,8 +488,33 @@ describe('buildReportsSectionViewModel', () => {
         key: 'unknown-key',
         name: 'Unknown Key',
         total: 12,
+        contributionCount: 1,
         color: 'var(--color-muted-foreground)',
       },
     ]);
   });
+});
+
+it('keeps credits and zero-net categories with true source counts from SQL buckets', () => {
+  const base = {
+    date: '2024-06-10',
+    user_id: 'u1',
+    account_id: 'a1',
+    to_account_id: null,
+    type: 'expense' as const,
+    category: 'food',
+  };
+  const rows = [
+    { ...base, amount: '0.30', transaction_count: 3 },
+    { ...base, amount: '-0.30', transaction_count: 2 },
+    { ...base, category: 'travel', amount: '-12.45' },
+    { ...base, category: 'salary', type: 'income' as const, amount: '99.00' },
+    { ...base, category: 'noop', amount: '0.00' },
+  ];
+  for (const user of [undefined, 'u1']) {
+    expect(computeCategoryStats(rows, [], window, user)).toMatchObject([
+      { key: 'food', total: 0, contributionCount: 5 },
+      { key: 'travel', total: -12.45, contributionCount: 1 },
+    ]);
+  }
 });

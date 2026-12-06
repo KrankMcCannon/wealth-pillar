@@ -221,7 +221,6 @@ export default function ReportsContent({
           <div className="min-w-0 space-y-4">
             <TopExpensesRanking
               items={section.topExpenses}
-              periodExpenses={section.expenses}
               hrefForCategory={(categoryKey, categoryId) =>
                 withReturnTo(
                   buildReportsCategoryTransactionsHref({

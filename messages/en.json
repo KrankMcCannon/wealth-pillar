@@ -460,14 +460,12 @@
         "down": "Net cash flow fell by {amount}",
         "same": "Net cash flow unchanged"
       },
-      "driverTitle": "Biggest changes by category",
+      "driverTitle": "Categories compared",
       "detailLink": "{category} transactions, {range}: {amount}",
       "unchanged": "No spending changes by category.",
-      "other": {
-        "up": "Other categories and adjustments: {amount} more spent",
-        "down": "Other categories and adjustments: {amount} less spent",
-        "same": "No other changes"
-      }
+      "showAll": "Show all categories",
+      "showLess": "Show fewer",
+      "spendingBasis": "Net spending by period"
     },
     "TimeFilter": {
       "ariaLabel": "Report period",
@@ -503,14 +501,13 @@
     },
     "TopExpenses": {
       "title": "Where you spend the most",
-      "empty": "No expenses in this period.",
-      "percentOfExpenses": "{percent}% of spending",
-      "incomeOffset": "Reduces the budget",
+      "empty": "No spending activity in this period.",
+      "percentOfExpenses": "{percent}% of net spending",
+      "incomeOffset": "Expense credit",
       "remainingCategories": "{count, plural, one {# more category} other {# more categories}}",
-      "remainingSpending": "Remaining spending",
-      "openCategoryAria": "{name}, {amount}, {percent}% of spending",
       "showAll": "Show all categories",
-      "showLess": "Show fewer"
+      "showLess": "Show fewer",
+      "offset": "Offsetting activity"
     },
     "AccountBreakdown": {
       "title": "Where the money sits",
@@ -2531,11 +2528,11 @@
   "ReportContributions": {
     "title": "Category breakdown",
     "back": "Back to reports",
-    "total": "Total contributions",
+    "total": "Net spending",
     "groupScope": "Whole group",
     "personalScope": "Personal view",
-    "groupBasis": "External group expenses. Refunds and internal transfers do not reduce this gross total.",
-    "personalBasis": "Personal outflows, including transfers attributed to this report. Refunds are inflows, not reductions of this gross total.",
+    "groupBasis": "External expenses and their adjustments.",
+    "personalBasis": "Expenses, adjustments and outgoing personal transfers.",
     "expense": "Expense",
     "splitTransfer": "Personal transfer",
     "empty": "No contributions on this part of the list.",
@@ -2543,7 +2540,8 @@
     "first": "First page",
     "adjustment": "Adjustment",
     "totalUnavailable": "Total unavailable for this window. Choose a shorter window in Reports.",
-    "liveView": "Total recalculated from current activity."
+    "liveView": "Total recalculated from current activity.",
+    "expenseCredit": "Expense credit"
   },
   "ReserveContributions": {
     "title": "Reserve movements",

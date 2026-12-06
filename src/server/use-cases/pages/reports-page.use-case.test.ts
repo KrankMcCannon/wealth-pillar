@@ -71,6 +71,8 @@ describe('Reports overview', () => {
     expect(result.comparison?.drivers.map(({ id, delta }) => [id, delta])).toEqual([
       ['other', -13.5],
       ['fuel', 10.05],
+      ['food', 0],
+      ['rent', 0],
     ]);
     expect(getReportsPageContextUseCase).toHaveBeenCalledWith('g1', undefined, false);
     const [, windows] = vi.mocked(getReportWindowInputs).mock.calls[0]!;

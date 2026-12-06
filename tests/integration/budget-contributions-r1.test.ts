@@ -106,3 +106,19 @@ it('distinguishes frozen historical aggregates from live contributions and rejec
     getReportPeriodDetailPageData(group, closed, viewer(peer), { category: key })
   ).rejects.toThrow();
 });
+
+it('keeps a fully compensated category in the live historical detail without changing the saved snapshot', async () => {
+  // Exercise an already-recorded reversal without changing today's write guard.
+  await client.begin(async (tx) => {
+    await tx`alter table transactions disable trigger trigger_validate_transaction_accounts`;
+    await tx`
+    insert into transactions(description,amount,type,category,date,account_id,user_id,group_id)
+    values ('Expense reversal',-40,'expense',${key},'2026-03-11',${mine},${owner},${group})
+  `;
+    await tx`alter table transactions enable trigger trigger_validate_transaction_accounts`;
+  });
+  const page = await getReportPeriodDetailPageData(group, closed, viewer(owner), { category: key });
+  expect(page.storedAmounts.categorySpending).toEqual({ [key]: 70 });
+  expect(page.categoryRows).toMatchObject([{ key, total: 0 }]);
+  expect(page.liveContributions?.rows.map(({ amount }) => amount)).toEqual([-40, 40]);
+});

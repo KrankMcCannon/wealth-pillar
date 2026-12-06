@@ -6,7 +6,8 @@ import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
-import { roundMoney } from '@/lib/utils/money';
+import { minorUnitsToPresentation, moneyToMinorUnits } from '@/lib/utils/exact-money';
+import { formatReportSpending } from '../utils/format-report-spending';
 import { stitchHome, stitchReports } from '@/styles/home-design-foundation';
 import { useFormatCurrency } from '@/features/reports/hooks/use-format-currency';
 import type { ReportsTopExpenseRow } from '@/server/use-cases/reports/report.logic';
@@ -18,106 +19,85 @@ const RANKING_VISIBLE = 3;
 
 interface TopExpensesRankingProps {
   items: TopExpenseRow[];
-  periodExpenses: number;
   hrefForCategory?: (categoryKey: string, categoryId: string) => string | undefined;
 }
 
-function spendSharePercent(total: number, periodExpenses: number): number {
-  if (periodExpenses <= 0) return 0;
-  return Math.round((total / periodExpenses) * 100);
+function spendSharePercent(total: number, sumPositiveCents: bigint): number {
+  if (total <= 0 || sumPositiveCents === BigInt(0)) return 0;
+  const numerator = moneyToMinorUnits(total) * BigInt(100);
+  return Number((numerator + sumPositiveCents / BigInt(2)) / sumPositiveCents);
 }
 
 function RankingRowBody({
   row,
-  periodExpenses,
+  percent,
   formatMoney,
   percentLabel,
   showChevron,
 }: {
-  row: TopExpenseRow;
-  periodExpenses: number;
+  row: Pick<TopExpenseRow, 'name' | 'total'>;
+  percent?: number;
   formatMoney: (n: number) => string;
-  percentLabel: string;
+  percentLabel: string | null;
   showChevron: boolean;
 }) {
   const isCredit = row.total < 0;
-  const pct = spendSharePercent(Math.abs(row.total), periodExpenses);
 
   return (
     <>
       <div className={cn(stitchReports.rankingRowHeader, 'flex-wrap')}>
         <span className="flex min-w-0 flex-[1_1_10ch] items-center gap-2">
-          <span
-            className={cn(
-              stitchReports.rankingLabel,
-              'min-w-0 break-words',
-              row.key === 'remaining' && 'text-muted-foreground'
-            )}
-          >
-            {row.name}
-          </span>
+          <span className={cn(stitchReports.rankingLabel, 'min-w-0 break-words')}>{row.name}</span>
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap">
           <span
             className={cn(
               stitchReports.rankingAmount,
-              isCredit ? stitchHome.amountIncome : 'text-expense'
+              isCredit
+                ? stitchHome.amountIncome
+                : row.total > 0
+                  ? 'text-expense'
+                  : 'text-foreground'
             )}
           >
-            {isCredit ? '+' : ''}
-            {formatMoney(-row.total || 0)}
+            {formatReportSpending(row.total, formatMoney)}
           </span>
           {showChevron ? (
             <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
           ) : null}
         </span>
       </div>
-      {isCredit ? (
-        <p className={stitchReports.rankingMeta}>{percentLabel}</p>
-      ) : (
+      {percent !== undefined && percentLabel ? (
         <>
           <div className={cn(stitchReports.progressTrack, 'h-2')} aria-hidden="true">
             <div
               className="h-full min-h-2 rounded-full bg-muted-foreground"
-              style={{ width: `${Math.min(100, pct)}%` }}
+              style={{ width: `${percent}%` }}
             />
           </div>
           <p className={stitchReports.rankingMeta}>{percentLabel}</p>
         </>
-      )}
+      ) : percentLabel ? (
+        <p className={stitchReports.rankingMeta}>{percentLabel}</p>
+      ) : null}
     </>
   );
 }
 
-export function TopExpensesRanking({
-  items,
-  periodExpenses,
-  hrefForCategory,
-}: TopExpensesRankingProps) {
+export function TopExpensesRanking({ items, hrefForCategory }: TopExpensesRankingProps) {
   const t = useTranslations('Reports.TopExpenses');
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
-  const canExpand = items.length > RANKING_VISIBLE;
+  const activeItems = items.filter((row) => row.contributionCount > 0);
+  const canExpand = activeItems.length > RANKING_VISIBLE;
   const { format: formatMoney } = useFormatCurrency();
-  const outflowTotal = roundMoney(
-    items.filter((row) => row.total > 0).reduce((sum, row) => sum + row.total, 0)
-  );
-  const hasCredits = items.some((row) => row.total < 0);
-  const shareBase = hasCredits && outflowTotal > 0 ? outflowTotal : periodExpenses;
-  const visible = expanded ? items : items.slice(0, RANKING_VISIBLE);
-  const foldedItems = expanded ? [] : items.slice(RANKING_VISIBLE);
-  const folded = roundMoney(foldedItems.reduce((sum, row) => sum + row.total, 0));
-  const leftover = roundMoney(periodExpenses - items.reduce((sum, row) => sum + row.total, 0));
-  const remainingTotal = roundMoney(folded + leftover);
-  const showEmpty = periodExpenses <= 0;
-  const showRemaining = !showEmpty && remainingTotal > 0;
-  const remainingCount = expanded ? 0 : items.length - RANKING_VISIBLE;
-  const remainingLabel =
-    remainingCount > 0 && leftover <= 0
-      ? t('remainingCategories', { count: remainingCount })
-      : t('remainingSpending');
+  const sumCents = (rows: TopExpenseRow[]) =>
+    rows.reduce((total, row) => total + moneyToMinorUnits(row.total), BigInt(0));
+  const shareBase = sumCents(activeItems.filter((row) => row.total > 0));
+  const visible = expanded ? activeItems : activeItems.slice(0, RANKING_VISIBLE);
+  const folded = expanded ? [] : activeItems.slice(RANKING_VISIBLE);
 
-  if (showEmpty) {
+  if (activeItems.length === 0) {
     return (
       <section aria-labelledby="reports-top-expenses-heading" className={stitchHome.briefingPanel}>
         <h2 id="reports-top-expenses-heading" className={stitchHome.scanSectionTitle}>
@@ -136,13 +116,17 @@ export function TopExpensesRanking({
       <div id={listId} className="flex flex-col">
         {visible.map((row) => {
           const href = hrefForCategory?.(row.key, row.id);
-          const percent = spendSharePercent(Math.abs(row.total), shareBase);
+          const percent = spendSharePercent(row.total, shareBase);
           const percentLabel =
-            row.total < 0 ? t('incomeOffset') : t('percentOfExpenses', { percent });
+            row.total < 0
+              ? t('incomeOffset')
+              : row.total === 0
+                ? t('offset')
+                : t('percentOfExpenses', { percent });
           const body = (
             <RankingRowBody
               row={row}
-              periodExpenses={shareBase}
+              {...(row.total > 0 ? { percent } : {})}
               formatMoney={formatMoney}
               percentLabel={percentLabel}
               showChevron={Boolean(href)}
@@ -166,21 +150,15 @@ export function TopExpensesRanking({
             </div>
           );
         })}
-        {showRemaining ? (
+        {folded.length ? (
           <div className={stitchReports.rankingRow} data-testid="reports-remaining-categories">
             <RankingRowBody
               row={{
-                id: 'remaining',
-                key: 'remaining',
-                name: remainingLabel,
-                total: remainingTotal,
-                color: '',
+                name: t('remainingCategories', { count: folded.length }),
+                total: minorUnitsToPresentation(sumCents(folded)),
               }}
-              periodExpenses={shareBase}
               formatMoney={formatMoney}
-              percentLabel={t('percentOfExpenses', {
-                percent: spendSharePercent(remainingTotal, shareBase),
-              })}
+              percentLabel={null}
               showChevron={false}
             />
           </div>
