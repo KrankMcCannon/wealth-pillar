@@ -170,14 +170,38 @@ test('compares a renamed envelope using the saved cycle and opens read-only hist
   await expect(comparison).not.toContainText('Differenza di spesa:');
   await comparison.getByRole('link', { name: 'Apri ciclo precedente' }).click();
   await expect(page).toHaveURL(/reports\/periods\//);
+  const overviewUrl = page.url();
   const saved = page.getByRole('region', { name: 'Buste salvate' });
-  await expect(saved).toContainText('E2E Previous Food');
-  await expect(saved).toContainText(/18,00/);
+  expect(new URL(overviewUrl).searchParams.get('from')).toMatch(/^\/budgets\//);
+  await expect(saved).toHaveCount(0);
   await expect(page.getByText('Correggi storico', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Modifica date', exact: true })).toBeHidden();
   await page.getByText('Correggi storico', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Modifica date', exact: true })).toBeVisible();
 
-  await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
+  const back = page.getByRole('banner').getByRole('link', { name: 'Torna indietro' });
+  await page.getByRole('link', { name: 'Dati salvati alla chiusura' }).click();
+  await expect(page).toHaveURL(/\/snapshot(?:\?|$)/);
+  await expect(saved).toContainText('E2E Previous Food');
+  await expect(saved).toContainText(/18,00/);
+  await expect(page.getByText('Correggi storico', { exact: true })).toHaveCount(0);
+  await back.click();
+  await expect(page).toHaveURL(overviewUrl);
+
+  await page.getByRole('link', { name: 'Confronto cicli' }).click();
+  await expect(page).toHaveURL(/\/comparison(?:\?|$)/);
+  await expect(page.locator('#budget-cycle-comparison')).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  await back.click();
+  await expect(page).toHaveURL(overviewUrl);
+
+  await page.getByRole('link', { name: 'Categorie e movimenti' }).click();
+  await expect(page).toHaveURL(/\/activity(?:\?|$)/);
+  await expect(page.locator('#period-live-categories')).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  await back.click();
+  await expect(page).toHaveURL(overviewUrl);
+
+  await back.click();
   await expect(page.locator('#main-budget-detail:visible')).toBeVisible();
 });

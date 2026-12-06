@@ -17,11 +17,14 @@ import { cn } from '@/lib/utils';
 import {
   parseBudgetCycleReturnTo,
   parseReportsReturnTo,
-  pathWithoutReturnTo,
   withReturnTo,
 } from '@/lib/navigation/return-to';
 import { stitchHome, stitchReports, stitchSurface } from '@/styles/home-design-foundation';
 import { useFormatCurrency } from '@/features/reports/hooks/use-format-currency';
+import {
+  buildPeriodDetailHref,
+  type PeriodDetailView,
+} from '@/features/reports/utils/period-detail-navigation';
 import { formatPeriodLabel } from '@/features/reports/utils/format-period-label';
 import { BudgetContributionRows } from '@/features/budgets/components/budget-contribution-rows';
 import {
@@ -74,6 +77,7 @@ function CompareRow({
 
 interface PeriodDetailContentProps {
   pageDataPromise: Promise<ReportPeriodDetailPageData>;
+  view: PeriodDetailView;
   backPreset: ReportsTimePreset;
   backCustomStart?: string | undefined;
   backCustomEnd?: string | undefined;
@@ -82,6 +86,7 @@ interface PeriodDetailContentProps {
 
 export default function PeriodDetailContent({
   pageDataPromise,
+  view,
   backPreset,
   backCustomStart,
   backCustomEnd,
@@ -115,24 +120,29 @@ export default function PeriodDetailContent({
     scope: backScope,
   });
   const returnParams = useSearchParams();
+  const detailParams = new URLSearchParams(backQuery);
+  if (!returnParams.has('preset')) detailParams.delete('preset');
+  const detailQuery = detailParams.toString();
   const originHref =
     parseBudgetCycleReturnTo(returnParams.get('from')) ?? parseReportsReturnTo(returnParams);
-  const backHref = originHref ?? (backQuery ? `/reports/cycles?${backQuery}` : '/reports/cycles');
-  const hereBase = pathWithoutReturnTo(`/reports/periods/${pageData.periodId}`, backQuery);
-  const here = originHref ? withReturnTo(hereBase, originHref) : hereBase;
-
-  function previousCycleHref(periodId: string) {
-    const href = pathWithoutReturnTo(`/reports/periods/${periodId}`, backQuery);
-    return originHref ? withReturnTo(href, originHref) : href;
-  }
-
-  const contributionHref = (category: string, cursor?: string | null) => {
-    const params = new URLSearchParams(backQuery);
-    if (originHref) params.set('from', originHref);
-    params.set('category', category);
-    if (cursor) params.set('cursor', cursor);
-    return `/reports/periods/${pageData.periodId}?${params}#budget-contributions`;
-  };
+  const overviewHref = buildPeriodDetailHref(
+    pageData.periodId,
+    'overview',
+    detailQuery,
+    originHref
+  );
+  const here = buildPeriodDetailHref(pageData.periodId, view, detailQuery, originHref);
+  const backHref =
+    view === 'overview'
+      ? (originHref ?? (backQuery ? `/reports/cycles?${backQuery}` : '/reports/cycles'))
+      : overviewHref;
+  const previousCycleHref = (periodId: string) =>
+    buildPeriodDetailHref(periodId, 'overview', detailQuery, originHref);
+  const contributionHref = (category: string, cursor?: string | null) =>
+    buildPeriodDetailHref(pageData.periodId, 'activity', detailQuery, originHref, {
+      category,
+      cursor,
+    });
   const transactionsHref = withReturnTo(
     buildPeriodTransactionsHref({
       startDate: pageData.startDate,
@@ -141,14 +151,21 @@ export default function PeriodDetailContent({
     }),
     here
   );
-
-  usePageHeader({
-    title: formatPeriodLabel(pageData.summary, locale, tHome('periodOngoing')),
-    backHref,
-  });
+  const periodLabel = formatPeriodLabel(pageData.summary, locale, tHome('periodOngoing'));
+  const detailTitle =
+    view === 'activity'
+      ? t('activityPage')
+      : view === 'comparison'
+        ? t('comparisonPage')
+        : t('snapshotPage');
+  usePageHeader({ title: view === 'overview' ? periodLabel : detailTitle, backHref });
 
   const remaining = pageData.summary.remaining;
-  const remainingSigned = `${remaining > 0 ? '+' : ''}${formatMoney(remaining)}`;
+  const overview = view === 'overview';
+  const closed = !pageData.summary.isOpen;
+  const hasDrift = pageData.hasSavedSnapshot && !pageData.snapshotMatchesLive;
+  const showCorrection =
+    closed && pageData.periodBudgets.length > 0 && (hasDrift || !pageData.hasVerifiableEnvelopes);
 
   const handleRecalculate = async () => {
     if (isRecalculating) return;
@@ -231,66 +248,99 @@ export default function PeriodDetailContent({
     <>
       <HomeDashboardMain id="main-report-period-detail">
         <div className={stitchReports.sectionStack}>
-          <section className={stitchHome.scanSection} aria-labelledby="period-metrics-heading">
-            <div className={stitchHome.scanSectionHeader}>
-              <h2 id="period-metrics-heading" className={stitchHome.scanSectionTitle}>
-                {t('metricsTitle')}
-              </h2>
-              <div className="flex min-w-0 flex-col items-end gap-1 text-right">
+          {!overview ? <p className="text-sm text-muted-foreground">{periodLabel}</p> : null}
+          {overview ? (
+            <section className={stitchHome.briefingPanel} aria-labelledby="period-metrics-heading">
+              <div className={stitchHome.overviewHeader}>
+                <h2 id="period-metrics-heading" className={stitchHome.scanSectionTitle}>
+                  {t(closed ? 'remainingRecalculated' : 'remainingActive')}
+                </h2>
                 <span className="text-sm text-muted-foreground">
-                  {t(pageData.summary.isOpen ? 'remainingActive' : 'remainingRecalculated')}
-                </span>
-                <span
-                  className={cn(
-                    'text-base font-semibold tabular-nums',
-                    remaining < 0 ? stitchHome.amountExpense : stitchHome.amountIncome
-                  )}
-                  aria-label={`${remaining < 0 ? tPeriods('badgeOverBudget') : tPeriods('badgeOnTrack')} ${remainingSigned}`}
-                >
-                  {remainingSigned}
+                  {tPeriods(closed ? 'closed' : 'active')}
                 </span>
               </div>
-            </div>
-            <p className="text-sm font-medium text-muted-foreground">
-              {tPeriods(pageData.summary.isOpen ? 'active' : 'closed')}
-            </p>
-            <dl className="mt-2 grid grid-cols-2 gap-3">
-              <div>
-                <dt className="text-sm text-muted-foreground">{t('allocatedLabel')}</dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatMoney(pageData.summary.allocated)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-muted-foreground">
-                  {t(pageData.summary.isOpen ? 'spendLabel' : 'liveSpending')}
-                </dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatMoney(pageData.summary.spendableSpent)}
-                </dd>
-              </div>
-              {pageData.hasSavedSnapshot ? (
-                <div>
-                  <dt className="text-sm text-muted-foreground">{t('savedSpending')}</dt>
-                  <dd className="font-semibold tabular-nums">
-                    {formatMoney(pageData.storedAmounts.spendableSpent)}
+              <p
+                className={cn(
+                  'font-display text-[clamp(1.75rem,7vw,2.5rem)] font-semibold tabular-nums [overflow-wrap:anywhere]',
+                  remaining < 0 && stitchHome.amountExpense
+                )}
+              >
+                {formatMoney(remaining)}
+              </p>
+              <dl className="grid min-w-0 grid-cols-2 gap-3 border-t border-border pt-2">
+                <div className="min-w-0">
+                  <dt className="text-sm text-muted-foreground">{t('allocatedLabel')}</dt>
+                  <dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">
+                    {formatMoney(pageData.summary.allocated)}
                   </dd>
                 </div>
-              ) : null}
-            </dl>
-            {!pageData.hasSavedSnapshot ? null : pageData.snapshotMatchesLive ? (
-              <p id="period-snapshot-status" className="sr-only" role="status">
-                {t('snapshotUpToDate')}
-              </p>
-            ) : (
-              <>
+                <div className="min-w-0">
+                  <dt className="text-sm text-muted-foreground">
+                    {t(closed ? 'liveSpending' : 'spendLabel')}
+                  </dt>
+                  <dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">
+                    {formatMoney(pageData.summary.spendableSpent)}
+                  </dd>
+                </div>
+              </dl>
+              {hasDrift ? (
                 <p
                   id="period-snapshot-status"
                   className={stitchReports.incompleteNotice}
                   role="status"
                 >
-                  {t('snapshotOutOfDate')}
+                  {t('snapshotDriftSummary')}
                 </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          {overview ? (
+            <nav aria-label={t('detailNavigation')} className={stitchReports.periodActionGroup}>
+              <PeriodDetailLink
+                href={buildPeriodDetailHref(pageData.periodId, 'activity', detailQuery, originHref)}
+              >
+                {t('activityPage')}
+              </PeriodDetailLink>
+              {closed ? (
+                <>
+                  <PeriodDetailLink
+                    href={buildPeriodDetailHref(
+                      pageData.periodId,
+                      'comparison',
+                      detailQuery,
+                      originHref
+                    )}
+                  >
+                    {t('comparisonPage')}
+                  </PeriodDetailLink>
+                  <PeriodDetailLink
+                    href={buildPeriodDetailHref(
+                      pageData.periodId,
+                      'snapshot',
+                      detailQuery,
+                      originHref
+                    )}
+                  >
+                    {t('snapshotPage')}
+                  </PeriodDetailLink>
+                </>
+              ) : null}
+            </nav>
+          ) : null}
+
+          {view === 'snapshot' && pageData.hasSavedSnapshot ? (
+            <section
+              aria-labelledby="snapshot-totals-heading"
+              className={stitchHome.overviewSection}
+            >
+              <h2 id="snapshot-totals-heading" className={stitchHome.scanSectionTitle}>
+                {t('snapshotTotals')}
+              </h2>
+              <p className="text-sm text-muted-foreground" role="status">
+                {t(hasDrift ? 'snapshotDriftSummary' : 'snapshotUpToDate')}
+              </p>
+              <div className="min-w-0 overflow-x-auto">
                 <table className={stitchReports.periodCompareTable}>
                   <thead>
                     <tr>
@@ -312,39 +362,41 @@ export default function PeriodDetailContent({
                     />
                   </tbody>
                 </table>
-              </>
-            )}
-          </section>
-
-          {!pageData.summary.isOpen && pageData.cycleComparisons?.length ? (
-            <SectionDisclosure
-              id="budget-cycle-comparison"
-              label={tHistory('comparePrevious')}
-              className="scroll-mt-24 rounded-xl border border-border/60 px-3"
-            >
-              <p className="pb-2 text-sm text-muted-foreground">
-                {tHistory('cycleComparisonBasis')}
-              </p>
-              <div className="flex flex-col gap-3">
-                {pageData.cycleComparisons.map((row) => (
-                  <div key={row.id}>
-                    <h3 className="py-2 font-semibold">{row.name}</h3>
-                    <EnvelopeCycleComparison
-                      comparison={row.comparison}
-                      currentIsClosed
-                      previousHref={
-                        row.comparison.kind === 'compared'
-                          ? previousCycleHref(row.comparison.data.previous.id)
-                          : undefined
-                      }
-                    />
-                  </div>
-                ))}
               </div>
-            </SectionDisclosure>
+            </section>
           ) : null}
 
-          {!pageData.summary.isOpen ? (
+          {view === 'comparison' ? (
+            <section id="budget-cycle-comparison" aria-label={t('comparisonPage')}>
+              {pageData.cycleComparisons?.length ? (
+                <>
+                  <p className="pb-2 text-sm text-muted-foreground">
+                    {tHistory('cycleComparisonBasis')}
+                  </p>
+                  <div className="flex flex-col gap-3">
+                    {pageData.cycleComparisons.map((row) => (
+                      <div key={row.id}>
+                        <h2 className="py-2 font-semibold">{row.name}</h2>
+                        <EnvelopeCycleComparison
+                          comparison={row.comparison}
+                          currentIsClosed
+                          previousHref={
+                            row.comparison.kind === 'compared'
+                              ? previousCycleHref(row.comparison.data.previous.id)
+                              : undefined
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t('comparisonUnavailable')}</p>
+              )}
+            </section>
+          ) : null}
+
+          {view === 'snapshot' ? (
             <section className={stitchHome.briefingPanel} aria-labelledby="frozen-envelope-heading">
               <h2 id="frozen-envelope-heading" className={stitchHome.scanSectionTitle}>
                 {tHistory('savedEnvelopes')}
@@ -382,186 +434,205 @@ export default function PeriodDetailContent({
             </section>
           ) : null}
 
-          <section className={stitchHome.scanSection} aria-labelledby="period-live-categories">
-            <h2 className={stitchHome.scanSectionTitle} id="period-live-categories">
-              {t('liveCategories')}
-            </h2>
-            <p className="text-sm text-muted-foreground">{t('liveCategoryNote')}</p>
-            <ul className={stitchHome.plainList}>
-              {pageData.categoryRows.map((row) => (
-                <li key={row.id}>
-                  <Link
-                    href={contributionHref(row.key)}
-                    className={stitchHome.plainRow}
-                    aria-current={pageData.selectedCategory === row.key ? 'true' : undefined}
-                  >
-                    <span className={stitchHome.plainRowTitle}>{row.name}</span>
-                    <span className="font-semibold tabular-nums">{formatMoney(row.total)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-          {pageData.selectedCategory && pageData.liveContributions ? (
-            <BudgetContributionRows
-              rows={pageData.liveContributions.rows}
-              total={pageData.liveAmounts.categorySpending[pageData.selectedCategory] ?? 0}
-              formatMoney={formatMoney}
-              labelFor={(key) => pageData.categoryRows.find((row) => row.key === key)?.name ?? key}
-              isFloored={false}
-              nextHref={
-                pageData.liveContributions.nextCursor
-                  ? contributionHref(
-                      pageData.selectedCategory,
-                      pageData.liveContributions.nextCursor
-                    )
-                  : null
-              }
-              previousHref={
-                pageData.isContinuation ? contributionHref(pageData.selectedCategory) : null
-              }
-            />
+          {view === 'activity' ? (
+            <>
+              <section className={stitchHome.scanSection} aria-labelledby="period-live-categories">
+                <h2 className={stitchHome.scanSectionTitle} id="period-live-categories">
+                  {t('liveCategories')}
+                </h2>
+                {pageData.categoryRows.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t('activityEmpty')}</p>
+                ) : null}
+                <ul className={stitchHome.plainList}>
+                  {pageData.categoryRows.map((row) => (
+                    <li key={row.id}>
+                      <Link
+                        href={contributionHref(row.key)}
+                        className={stitchReports.periodRowLink}
+                        aria-current={pageData.selectedCategory === row.key ? 'true' : undefined}
+                      >
+                        <span className={stitchHome.plainRowTitle}>{row.name}</span>
+                        <span className="font-semibold tabular-nums">{formatMoney(row.total)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              {pageData.selectedCategory && pageData.liveContributions ? (
+                <BudgetContributionRows
+                  rows={pageData.liveContributions.rows}
+                  total={pageData.liveAmounts.categorySpending[pageData.selectedCategory] ?? 0}
+                  formatMoney={formatMoney}
+                  labelFor={(key) =>
+                    pageData.categoryRows.find((row) => row.key === key)?.name ?? key
+                  }
+                  isFloored={false}
+                  nextHref={
+                    pageData.liveContributions.nextCursor
+                      ? contributionHref(
+                          pageData.selectedCategory,
+                          pageData.liveContributions.nextCursor
+                        )
+                      : null
+                  }
+                  previousHref={
+                    pageData.isContinuation ? contributionHref(pageData.selectedCategory) : null
+                  }
+                />
+              ) : null}
+
+              <PeriodDetailLink href={transactionsHref}>{t('viewTransactions')}</PeriodDetailLink>
+            </>
           ) : null}
 
-          <div className={stitchReports.periodActions}>
-            <Link href={transactionsHref} className={stitchReports.periodActionRow}>
-              <span>{t('viewTransactions')}</span>
-              <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
-            </Link>
-            <SectionDisclosure
-              label={tHistory(pageData.summary.isOpen ? 'manageCycle' : 'correctHistory')}
-            >
-              <p className="mb-2 text-sm text-muted-foreground">
-                {tHistory(pageData.summary.isOpen ? 'manageNote' : 'correctionNote')}
-              </p>
-              {!pageData.summary.isOpen &&
-              pageData.periodBudgets.length > 0 &&
-              (!pageData.snapshotMatchesLive || !pageData.frozenEnvelopes) ? (
-                <button
-                  type="button"
-                  className={stitchSurface.primaryCta}
-                  onClick={() => setRecalculateOpen(true)}
-                  disabled={isRecalculating}
-                  aria-describedby="period-snapshot-status"
-                >
-                  {isRecalculating ? t('recalculating') : t('recalculate')}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className={stitchReports.periodActionRow}
-                onClick={() => setEditOpen(true)}
+          {overview ? (
+            <div className={stitchReports.periodActions}>
+              <SectionDisclosure
+                label={tHistory(pageData.summary.isOpen ? 'manageCycle' : 'correctHistory')}
               >
-                <span>{t('editDates')}</span>
-                <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
-              </button>
-              {!pageData.summary.isOpen ? (
+                <p className="mb-2 text-sm text-muted-foreground">
+                  {tHistory(pageData.summary.isOpen ? 'manageNote' : 'correctionNote')}
+                </p>
+                {showCorrection ? (
+                  <button
+                    type="button"
+                    className={stitchSurface.primaryCta}
+                    onClick={() => setRecalculateOpen(true)}
+                    disabled={isRecalculating}
+                    aria-describedby={hasDrift ? 'period-snapshot-status' : undefined}
+                  >
+                    {isRecalculating ? t('recalculating') : t('recalculate')}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className={stitchReports.periodActionRow}
-                  onClick={() => {
-                    setBudgetEditId(null);
-                    setBudgetFormOpen(true);
-                  }}
+                  onClick={() => setEditOpen(true)}
                 >
-                  <span>{t('addBudget')}</span>
+                  <span>{t('editDates')}</span>
                   <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
                 </button>
-              ) : null}
-              {!pageData.summary.isOpen ? (
-                <section
-                  className={stitchHome.scanSection}
-                  aria-labelledby="period-budgets-heading"
-                >
-                  <h2 id="period-budgets-heading" className={stitchHome.scanSectionTitle}>
-                    {t('budgetsTitle')}
-                  </h2>
-                  {pageData.budgetProgress.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">{t('budgetsEmpty')}</p>
-                  ) : (
-                    <div className="flex flex-col gap-2">
-                      {pageData.budgetProgress.map((progress) => (
-                        <BudgetCategoryCard
-                          key={progress.id}
-                          progress={progress}
-                          categories={pageData.categories}
-                          isSelected={false}
-                          onPress={() => {
-                            setBudgetEditId(progress.id);
-                            setBudgetFormOpen(true);
-                          }}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              ) : null}
-            </SectionDisclosure>
-            {pageData.summary.isOpen ? (
-              <div className={stitchReports.periodDangerWrap}>
-                {pageData.canRewind ? (
+                {!pageData.summary.isOpen ? (
                   <button
                     type="button"
-                    className={cn(stitchSurface.dangerButton, stitchReports.periodActionDanger)}
-                    onClick={() => setDeleteOpen(true)}
+                    className={stitchReports.periodActionRow}
+                    onClick={() => {
+                      setBudgetEditId(null);
+                      setBudgetFormOpen(true);
+                    }}
                   >
-                    {t('deleteAndReopen')}
+                    <span>{t('addBudget')}</span>
+                    <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
                   </button>
-                ) : (
-                  <p className="text-sm text-muted-foreground">{t('deleteDisabled')}</p>
-                )}
-              </div>
-            ) : null}
-          </div>
+                ) : null}
+                {!pageData.summary.isOpen ? (
+                  <section
+                    className={stitchHome.scanSection}
+                    aria-labelledby="period-budgets-heading"
+                  >
+                    <h2 id="period-budgets-heading" className={stitchHome.scanSectionTitle}>
+                      {t('budgetsTitle')}
+                    </h2>
+                    {pageData.budgetProgress.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">{t('budgetsEmpty')}</p>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        {pageData.budgetProgress.map((progress) => (
+                          <BudgetCategoryCard
+                            key={progress.id}
+                            progress={progress}
+                            categories={pageData.categories}
+                            isSelected={false}
+                            onPress={() => {
+                              setBudgetEditId(progress.id);
+                              setBudgetFormOpen(true);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                ) : null}
+              </SectionDisclosure>
+              {pageData.summary.isOpen ? (
+                <div className={stitchReports.periodDangerWrap}>
+                  {pageData.canRewind ? (
+                    <button
+                      type="button"
+                      className={cn(stitchSurface.dangerButton, stitchReports.periodActionDanger)}
+                      onClick={() => setDeleteOpen(true)}
+                    >
+                      {t('deleteAndReopen')}
+                    </button>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{t('deleteDisabled')}</p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </HomeDashboardMain>
 
-      <EditClosingDateModal
-        isOpen={editOpen}
-        onClose={() => setEditOpen(false)}
-        userId={pageData.userId}
-        editStart
-        editEnd={!pageData.summary.isOpen}
-        period={{
-          id: pageData.periodId,
-          start_date: pageData.startDate,
-          end_date: pageData.summary.isOpen ? null : pageData.endDate,
-        }}
-      />
+      {overview ? (
+        <>
+          <EditClosingDateModal
+            isOpen={editOpen}
+            onClose={() => setEditOpen(false)}
+            userId={pageData.userId}
+            editStart
+            editEnd={!pageData.summary.isOpen}
+            period={{
+              id: pageData.periodId,
+              start_date: pageData.startDate,
+              end_date: pageData.summary.isOpen ? null : pageData.endDate,
+            }}
+          />
 
-      {budgetFormOpen && !pageData.summary.isOpen ? (
-        <BudgetFormModal
-          isOpen
-          onClose={() => {
-            setBudgetFormOpen(false);
-            setBudgetEditId(null);
-          }}
-          editId={budgetEditId}
-          periodId={pageData.periodId}
-          periodUserId={pageData.userId}
-          periodBudgets={pageData.periodBudgets}
-        />
+          {budgetFormOpen && !pageData.summary.isOpen ? (
+            <BudgetFormModal
+              isOpen
+              onClose={() => {
+                setBudgetFormOpen(false);
+                setBudgetEditId(null);
+              }}
+              editId={budgetEditId}
+              periodId={pageData.periodId}
+              periodUserId={pageData.userId}
+              periodBudgets={pageData.periodBudgets}
+            />
+          ) : null}
+
+          <ConfirmationDialog
+            isOpen={recalculateOpen}
+            onCancel={() => setRecalculateOpen(false)}
+            onConfirm={handleRecalculate}
+            title={tHistory('confirmCorrection')}
+            message={tHistory('confirmCorrectionNote')}
+            confirmText={t('recalculate')}
+            isLoading={isRecalculating}
+          />
+          <ConfirmationDialog
+            isOpen={deleteOpen}
+            onCancel={() => setDeleteOpen(false)}
+            onConfirm={handleRewind}
+            title={t('deleteConfirmTitleOpen')}
+            message={t('deleteConfirmMessageOpen')}
+            confirmText={t('deleteAndReopen')}
+            variant="destructive"
+            isLoading={isDeleting}
+          />
+        </>
       ) : null}
-
-      <ConfirmationDialog
-        isOpen={recalculateOpen}
-        onCancel={() => setRecalculateOpen(false)}
-        onConfirm={handleRecalculate}
-        title={tHistory('confirmCorrection')}
-        message={tHistory('confirmCorrectionNote')}
-        confirmText={t('recalculate')}
-        isLoading={isRecalculating}
-      />
-      <ConfirmationDialog
-        isOpen={deleteOpen}
-        onCancel={() => setDeleteOpen(false)}
-        onConfirm={handleRewind}
-        title={t('deleteConfirmTitleOpen')}
-        message={t('deleteConfirmMessageOpen')}
-        confirmText={t('deleteAndReopen')}
-        variant="destructive"
-        isLoading={isDeleting}
-      />
     </>
+  );
+}
+
+function PeriodDetailLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link href={href} prefetch={false} className={stitchReports.periodActionRow}>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+      <ChevronRight className={stitchReports.rankingChevron} aria-hidden />
+    </Link>
   );
 }
