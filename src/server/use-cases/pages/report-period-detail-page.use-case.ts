@@ -26,7 +26,7 @@ import {
 import { isSyntheticBudgetPeriodId } from '../budget-periods/synthetic-active-period.logic';
 import { calculatePeriodBudgetRollup } from '../budgets/budget.logic';
 import { getBudgetsByUserUseCase } from '../budgets/get-budgets.use-case';
-import type { ReportsTopExpenseRow } from '../reports/report.logic';
+import type { ReportCategoryMetadata } from '../reports/report.logic';
 import type { ReportPeriodSummary } from '../reports/reports.use-cases';
 import {
   budgetCycleWindow,
@@ -59,7 +59,7 @@ export interface ReportPeriodDetailPageData {
   isLatestClosed: boolean;
   canRewind: boolean;
   previousPeriodId: string | null;
-  categoryRows: ReportsTopExpenseRow[];
+  categoryRows: Array<ReportCategoryMetadata & { total: number }>;
   periodBudgets: Budget[];
   budgetProgress: BudgetProgress[];
   frozenEnvelopes?: SavedEnvelope[] | null;
@@ -83,10 +83,9 @@ function periodAmountsMatch(a: PeriodLiquidityAmounts, b: PeriodLiquidityAmounts
 function categoryRowsFromSpending(
   spending: Record<string, number>,
   categories: Category[]
-): ReportsTopExpenseRow[] {
+): ReportPeriodDetailPageData['categoryRows'] {
   const byKey = new Map(categories.map((category) => [category.key, category]));
   return Object.entries(spending)
-    .filter(([, total]) => total !== 0)
     .sort((a, b) => b[1] - a[1])
     .map(([key, total]) => {
       const category = byKey.get(key);

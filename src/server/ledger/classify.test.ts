@@ -283,6 +283,18 @@ describe('foldCashFlow', () => {
 });
 
 describe('foldBudgetCategorySpending', () => {
+  it('keeps a category with offsetting movements even though its spend is zero', () => {
+    expect(
+      foldBudgetCategorySpending(
+        [
+          tx({ amount: 25, type: 'expense', category: 'food' }),
+          tx({ amount: 25, type: 'income', category: 'food' }),
+        ],
+        []
+      )
+    ).toEqual({ food: 0 });
+  });
+
   it('keeps income as a negative category so rows can sum to envelope spent', () => {
     const spending = foldBudgetCategorySpending(
       [

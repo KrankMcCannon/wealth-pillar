@@ -99,8 +99,8 @@ it('reconciles daily report aggregates and every paginated row for both scopes',
   ]);
 
   for (const [actor, person, cents, rowCount] of [
-    [viewer(admin, 'admin'), undefined, BigInt(350), 35],
-    [viewer(member, 'member'), member, BigInt(482), 37],
+    [viewer(admin, 'admin'), undefined, BigInt(-150), 36],
+    [viewer(member, 'member'), member, BigInt(-18), 38],
   ] as const) {
     const overview = computeCategoryStats(transactions, categories, window, person, accounts);
     expect(overview.map(({ id, total }) => [id, moneyToMinorUnits(total)])).toEqual([
@@ -117,6 +117,7 @@ it('reconciles daily report aggregates and every paginated row for both scopes',
       })
     ).rejects.toThrow('NOT_FOUND');
     expect(moneyToMinorUnits(first.total!)).toBe(cents);
+    expect(first.contributionCount).toBe(rowCount);
     const second = await getReportContributionsPage(actor, { ...request, after: first.next! });
     const combined = [...first.rows, ...second.rows];
     expect(combined).toHaveLength(rowCount);
@@ -169,8 +170,8 @@ it('rejects invalid dates, reversed spans and malformed cursors as missing views
 
 it('reconciles the scoped R3 projections and both independent windows with R1 detail', async () => {
   for (const [actor, rankedCents, expenseCents, income] of [
-    [viewer(admin, 'admin'), 350, 357, 5.3],
-    [viewer(member, 'member'), 482, 482, 5.3],
+    [viewer(admin, 'admin'), -150, 357, 5.3],
+    [viewer(member, 'member'), -18, 482, 5.3],
     [viewer(otherMember, 'member'), 0, 0, 1.25],
   ] as const) {
     const result = await getReportsPageDataUseCase(group, [admin, member, otherMember], actor, {
@@ -181,9 +182,8 @@ it('reconciles the scoped R3 projections and both independent windows with R1 de
     });
     expect(result.section.expenses).toBe(expenseCents / 100);
     expect(result.section.income).toBe(income);
-    expect(result.comparison?.expenseDelta).toBe(expenseCents / 100);
-    expect(result.comparison?.previousExpenses).toBe(0);
-    expect(result.comparison?.otherExpenseDelta).toBe((expenseCents - rankedCents) / 100);
+    expect(result.comparison?.expenseDelta).toBe(rankedCents / 100);
+    expect(result.comparison?.previousSpending).toBe(0);
     if (rankedCents) {
       const row = result.comparison!.drivers[0]!;
       const drilldown = await getReportContributionsPage(actor, {
@@ -191,8 +191,9 @@ it('reconciles the scoped R3 projections and both independent windows with R1 de
         endDate: result.comparisonCurrentWindow!.end,
         category: row.id,
       });
-      expect(drilldown.total).toBe(row.current);
-      expect(row.current).toBe(rankedCents / 100);
+      expect(drilldown.total).toBe(row.current.total);
+      expect(row.current.total).toBe(rankedCents / 100);
+      expect(drilldown.contributionCount).toBe(row.current.contributionCount);
     }
     expect(JSON.stringify(result)).not.toContain('Private transfer memo');
     expect(result.comparisonWindow).toEqual({ start: '2026-03-28', end: '2026-03-28' });
@@ -207,13 +208,17 @@ it('links the previous and current driver amounts to different exact R1 totals',
     customEnd: '2026-03-30',
   });
   const row = result.comparison!.drivers[0]!;
-  expect(row).toMatchObject({ id: category, previous: 3.5, current: 500, delta: 496.5 });
-  expect(result.comparison?.expenseDelta).toBe(496.43);
-  expect(result.comparison?.otherExpenseDelta).toBe(-0.07);
+  expect(row).toMatchObject({
+    id: category,
+    previous: { total: -1.5, contributionCount: 36 },
+    current: { total: 500, contributionCount: 1 },
+    delta: 501.5,
+  });
+  expect(result.comparison?.expenseDelta).toBe(501.5);
 
   for (const [bounds, total] of [
-    [result.comparisonWindow!, row.previous],
-    [result.comparisonCurrentWindow!, row.current],
+    [result.comparisonWindow!, row.previous.total],
+    [result.comparisonCurrentWindow!, row.current.total],
   ] as const) {
     const detail = await getReportContributionsPage(actor, {
       startDate: bounds.start,
@@ -245,8 +250,8 @@ it('includes the last day of the longer closed month in both the driver and its 
       expect(result.comparisonWindow).toEqual({ start: '2026-01-01', end: '2026-01-31' });
       expect(result.comparison?.expenseDelta).toBe(-56.68);
       expect(result.comparison?.drivers[0]).toMatchObject({
-        previous: 91.25,
-        current: 34.57,
+        previous: { total: 91.25, contributionCount: 1 },
+        current: { total: 34.57, contributionCount: 1 },
         delta: -56.68,
       });
       const detail = await getReportContributionsPage(actor, {
@@ -259,5 +264,45 @@ it('includes the last day of the longer closed month in both the driver and its 
     }
   } finally {
     vi.useRealTimers();
+  }
+});
+
+it('keeps a zero balance discoverable, counts movements, and reconciles the detail', async () => {
+  // Exercise an already-recorded reversal without changing today's write guard.
+  await client.begin(async (tx) => {
+    await tx`alter table transactions disable trigger trigger_validate_transaction_accounts`;
+    await tx`
+    insert into transactions(description,amount,type,category,date,account_id,user_id,group_id)
+    values ('Expense',12.34,'expense','r1_food','2026-04-04',${memberAccount},${member},${group}),
+           ('Expense reversal',-12.34,'expense','r1_food','2026-04-04',${memberAccount},${member},${group})
+  `;
+    await tx`alter table transactions enable trigger trigger_validate_transaction_accounts`;
+  });
+  const day = '2026-04-04';
+  for (const actor of [viewer(admin, 'admin'), viewer(member, 'member')]) {
+    const result = await getReportsPageDataUseCase(group, [admin, member, otherMember], actor, {
+      preset: 'custom',
+      customStart: day,
+      customEnd: day,
+    });
+    expect(result.section).toMatchObject({ expenses: 12.34, income: 12.34, netFlow: 0 });
+    expect(result.section.topExpenses).toMatchObject([
+      { id: category, total: 0, contributionCount: 2 },
+    ]);
+    expect(result.comparison?.drivers).toMatchObject([
+      {
+        id: category,
+        current: { total: 0, contributionCount: 2 },
+        previous: { total: 0, contributionCount: 0 },
+        delta: 0,
+      },
+    ]);
+    const detail = await getReportContributionsPage(actor, {
+      category,
+      startDate: day,
+      endDate: day,
+    });
+    expect(detail).toMatchObject({ total: 0, contributionCount: 2 });
+    expect(detail.rows.map((row) => row.amount).sort((a, b) => a - b)).toEqual([-12.34, 12.34]);
   }
 });

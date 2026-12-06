@@ -127,7 +127,7 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
     .click();
   await expect(page).toHaveURL(/\/reports\/contributions\?/);
   await expect(page).toHaveURL(/category=[a-f0-9-]{36}/);
-  await expect(page.getByText('Totale dei contributi', { exact: true })).toBeVisible();
+  await expect(page.getByText('Spesa netta', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/startDate=/);
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Questo mese', exact: true })).toHaveAttribute(

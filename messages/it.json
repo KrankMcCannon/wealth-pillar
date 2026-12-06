@@ -460,14 +460,12 @@
         "down": "Saldo: {amount} in meno",
         "same": "Saldo invariato"
       },
-      "driverTitle": "Categorie che incidono di più",
+      "driverTitle": "Categorie a confronto",
       "detailLink": "Movimenti di {category}, {range}: {amount}",
       "unchanged": "Nessuna variazione di spesa per categoria.",
-      "other": {
-        "up": "Altre categorie e rettifiche: {amount} in più di spesa",
-        "down": "Altre categorie e rettifiche: {amount} in meno di spesa",
-        "same": "Nessun’altra variazione"
-      }
+      "showAll": "Mostra tutte le categorie",
+      "showLess": "Mostra meno",
+      "spendingBasis": "Spesa netta per periodo"
     },
     "TimeFilter": {
       "ariaLabel": "Periodo del rapporto",
@@ -503,14 +501,13 @@
     },
     "TopExpenses": {
       "title": "Dove spendi di più",
-      "empty": "Nessuna uscita in questo periodo.",
-      "percentOfExpenses": "{percent}% delle spese",
-      "incomeOffset": "Riduce il budget",
+      "empty": "Nessun movimento di spesa nel periodo.",
+      "percentOfExpenses": "{percent}% delle spese nette",
+      "incomeOffset": "Rettifica a credito",
       "remainingCategories": "{count, plural, one {# altra categoria} other {# altre categorie}}",
-      "remainingSpending": "Altre spese",
-      "openCategoryAria": "{name}, {amount}, {percent}% delle uscite",
       "showAll": "Mostra tutte le categorie",
-      "showLess": "Mostra meno"
+      "showLess": "Mostra meno",
+      "offset": "Movimenti compensati"
     },
     "AccountBreakdown": {
       "title": "Dove sta il denaro",
@@ -2531,11 +2528,11 @@
   "ReportContributions": {
     "title": "Dettaglio categoria",
     "back": "Torna ai rapporti",
-    "total": "Totale dei contributi",
+    "total": "Spesa netta",
     "groupScope": "Intero gruppo",
     "personalScope": "Vista personale",
-    "groupBasis": "Spese esterne del gruppo. Rimborsi e trasferimenti interni non riducono questo totale lordo.",
-    "personalBasis": "Uscite della persona, inclusi i trasferimenti personali che incidono sul rapporto. I rimborsi sono entrate, non riduzioni di questo totale lordo.",
+    "groupBasis": "Spese esterne e relative rettifiche.",
+    "personalBasis": "Spese, rettifiche e trasferimenti personali in uscita.",
     "expense": "Spesa",
     "splitTransfer": "Trasferimento personale",
     "empty": "Nessun contributo in questa parte dell’elenco.",
@@ -2543,7 +2540,8 @@
     "first": "Prima pagina",
     "adjustment": "Rettifica",
     "totalUnavailable": "Totale non disponibile per questo intervallo. Scegli un intervallo più breve nei Rapporti.",
-    "liveView": "Totale ricalcolato dai movimenti attuali."
+    "liveView": "Totale ricalcolato dai movimenti attuali.",
+    "expenseCredit": "Rettifica a credito"
   },
   "ReserveContributions": {
     "title": "Movimenti della riserva",

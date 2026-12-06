@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout';
 import { usePageHeader } from '@/hooks/use-page-header';
 import { Link } from '@/i18n/routing';
+import { formatReportSpending } from '@/features/reports/utils/format-report-spending';
 import { useFormatCurrency } from '@/features/reports/hooks/use-format-currency';
 import { stitchHome, stitchReports } from '@/styles/home-design-foundation';
 import type { getReportContributionsPage } from '@/server/use-cases/pages/report-contributions-page.use-case';
@@ -48,7 +49,7 @@ export default function ReportContributionsContent({
           <dl>
             <dt className="text-sm text-muted-foreground">{t('total')}</dt>
             <dd className="font-display text-3xl font-semibold tabular-nums">
-              {formatMoney(data.total)}
+              {formatReportSpending(data.total, formatMoney)}
             </dd>
           </dl>
         )}
@@ -61,7 +62,9 @@ export default function ReportContributionsContent({
               row.kind === 'split_transfer'
                 ? 'splitTransfer'
                 : row.kind === 'expense'
-                  ? 'expense'
+                  ? row.amount < 0
+                    ? 'expenseCredit'
+                    : 'expense'
                   : 'adjustment'
             );
             return (
@@ -74,7 +77,7 @@ export default function ReportContributionsContent({
                   </span>
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums">
-                  {formatMoney(row.amount)}
+                  {formatReportSpending(row.amount, formatMoney)}
                 </span>
               </li>
             );

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { readWithRetry } from '@/server/db/read-with-retry';
 import { transactions, categories } from '@/server/db/schema';
@@ -75,12 +75,12 @@ function categoryPredicates(input: ReportCategoryFilter) {
           eq(transactions.user_id, input.memberId),
           or(
             and(eq(transactions.type, 'income'), lt(transactions.amount, '0')),
-            and(eq(transactions.type, 'expense'), gt(transactions.amount, '0'))
+            and(eq(transactions.type, 'expense'), ne(transactions.amount, '0'))
           )
         ),
         and(eq(transactions.type, 'transfer'), ne(transactions.amount, '0'), or(...ownerCandidates))
       )
-    : and(eq(transactions.type, 'expense'), gt(transactions.amount, '0'));
+    : and(eq(transactions.type, 'expense'), ne(transactions.amount, '0'));
   return and(...datePredicates(input), cat, contributors);
 }
 
@@ -192,6 +192,7 @@ export class ReportContributionsRepository {
         ...coordinates,
         date: sql<string>`${input.start}::text`,
         amount: sql<string>`sum(${transactions.amount})`,
+        transaction_count: sql<number>`count(*)::int`,
       })
       .from(transactions)
       .where(categoryPredicates(input))

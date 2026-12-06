@@ -101,8 +101,8 @@ export function foldBudgetCategorySpending(
   }
   const spending: Record<string, number> = {};
   for (const [key, value] of Object.entries(cents)) {
-    const euros = fromCents(value);
-    if (euros !== 0) spending[key] = euros;
+    // A key is created only for an observed leg; zero can be a reconciliation.
+    spending[key] = fromCents(value);
   }
   return spending;
 }

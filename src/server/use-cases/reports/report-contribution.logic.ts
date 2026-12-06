@@ -11,7 +11,12 @@ export const REPORT_CONTRIBUTION_TYPES = [
 ] as const;
 export type ReportContributionKind = (typeof REPORT_CONTRIBUTION_TYPES)[number];
 
-/** The report ranks gross outflows: ordinary refunds remain on the inflow side. */
+/**
+ * Category spending is signed (expense positive, expense reversal negative).
+ * Income entries such as an ordinary refund remain inflows, not category
+ * credits inferred by description or alias. Keep existing personal outgoing
+ * split transfers and debit adjustments; group scope excludes both.
+ */
 export function reportExpenseContribution(
   entry: LedgerEntry,
   personId?: string,
@@ -20,13 +25,15 @@ export function reportExpenseContribution(
   if (!personId) {
     if (entry.type !== 'expense') return null;
     const cents = moneyToMinorUnits(entry.amount);
-    return cents > BigInt(0) ? { cents, kind: 'expense' } : null;
+    return cents !== BigInt(0) ? { cents, kind: 'expense' } : null;
   }
 
   if (!movement) throw new Error('Movement required for a personal expense contribution');
   const cents = movement.cashLegs.reduce(
     (sum, leg) =>
-      leg.userId === personId && leg.signedCents > BigInt(0) ? sum + leg.signedCents : sum,
+      leg.userId === personId && (entry.type === 'expense' || leg.signedCents > BigInt(0))
+        ? sum + leg.signedCents
+        : sum,
     BigInt(0)
   );
   if (cents === BigInt(0)) return null;

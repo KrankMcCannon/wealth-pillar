@@ -1,5 +1,12 @@
 import { minorUnitsToPresentation, moneyToMinorUnits } from '@/lib/utils/exact-money';
-import { ledgerRowCount, type LedgerEntry as Transaction } from '@/server/ledger/aggregate';
+import { ledgerEntryCount, type LedgerEntry as Transaction } from '@/server/ledger/aggregate';
+import {
+  addActivity,
+  emptyActivity,
+  presentActivity,
+  type PresentedActivity,
+  type SignedActivity,
+} from '@/server/ledger/signed-activity';
 import { financialDateKey } from '@/lib/utils/financial-date';
 import type { Account, Category } from '@/lib/types';
 import { resolveAccountLiquidity } from '@/lib/utils/account-classification';
@@ -139,13 +146,14 @@ export function sumIncomeExpenseInWindow(
   };
 }
 
-export interface ReportsTopExpenseRow {
+export interface ReportCategoryMetadata {
   id: string;
   key: string;
   name: string;
-  total: number;
   color: string;
 }
+
+export type ReportsTopExpenseRow = ReportCategoryMetadata & PresentedActivity;
 
 function computeCategoryStatsMinor(
   transactions: Transaction[],
@@ -156,26 +164,21 @@ function computeCategoryStatsMinor(
   prepared?: PreparedReportsCalculations
 ) {
   const resolveCategory = createReportCategoryResolver(categories);
-  const statsMap = new Map<
-    string,
-    { id: string; key: string; name: string; type: string; total: bigint; color: string }
-  >();
+  const statsMap = new Map<string, ReportCategoryMetadata & SignedActivity>();
 
   const addExpense = (tx: Transaction, amount: bigint) => {
-    if (amount <= BigInt(0)) return;
-    const catId = tx.category;
-    const { identity: catKey, category } = resolveCategory(catId);
-    if (!statsMap.has(catKey)) {
-      statsMap.set(catKey, {
-        id: catKey,
-        key: category?.key ?? catId,
-        name: category?.label || formatCategoryFallback(catId),
-        type: 'expense',
-        total: BigInt(0),
+    const { identity: id, category } = resolveCategory(tx.category);
+    const previous = statsMap.get(id);
+    const activity = addActivity(previous ?? emptyActivity, amount, ledgerEntryCount(tx));
+    statsMap.set(id, {
+      ...(previous ?? {
+        id,
+        key: category?.key ?? tx.category,
+        name: category?.label || formatCategoryFallback(tx.category),
         color: category?.color || 'var(--color-muted-foreground)',
-      });
-    }
-    statsMap.get(catKey)!.total += amount;
+      }),
+      ...activity,
+    });
   };
 
   for (const tx of transactionsInWindow(transactions, window, prepared)) {
@@ -188,14 +191,17 @@ function computeCategoryStatsMinor(
   }
 
   return [...statsMap.values()].sort((a, b) =>
-    a.total === b.total ? a.id.localeCompare(b.id) : a.total > b.total ? -1 : 1
+    a.netCents === b.netCents ? a.id.localeCompare(b.id) : a.netCents > b.netCents ? -1 : 1
   );
 }
 
 export function computeCategoryStats(...args: Parameters<typeof computeCategoryStatsMinor>) {
-  return computeCategoryStatsMinor(...args).map((row) => ({
-    ...row,
-    total: minorUnitsToPresentation(row.total),
+  return computeCategoryStatsMinor(...args).map(({ id, key, name, color, ...activity }) => ({
+    id,
+    key,
+    name,
+    color,
+    ...presentActivity(activity),
   }));
 }
 
@@ -203,17 +209,16 @@ export interface ReportSpendingDriver {
   id: string;
   key: string;
   name: string;
-  current: number;
-  previous: number;
+  current: PresentedActivity;
+  previous: PresentedActivity;
   delta: number;
 }
 
 export interface ReportsComparison {
-  currentExpenses: number;
-  previousExpenses: number;
+  currentSpending: number;
+  previousSpending: number;
   expenseDelta: number;
   netDelta: number;
-  otherExpenseDelta: number;
   drivers: ReportSpendingDriver[];
 }
 
@@ -242,12 +247,11 @@ export function buildReportsComparison(
     accounts,
     priorPrepared
   );
-  const expenseDelta =
-    moneyToMinorUnits(currentTotals.expenses) - moneyToMinorUnits(previousTotals.expenses);
   const netDelta =
     moneyToMinorUnits(currentTotals.income) -
-    moneyToMinorUnits(previousTotals.income) -
-    expenseDelta;
+    moneyToMinorUnits(currentTotals.expenses) -
+    moneyToMinorUnits(previousTotals.income) +
+    moneyToMinorUnits(previousTotals.expenses);
   const before = computeCategoryStatsMinor(
     previous,
     categories,
@@ -271,12 +275,18 @@ export function buildReportsComparison(
     .map((id) => {
       const now = currentById.get(id);
       const then = previousById.get(id);
-      const currentTotal = now?.total ?? BigInt(0);
-      const previousTotal = then?.total ?? BigInt(0);
+      const currentActivity = now ?? emptyActivity;
+      const previousActivity = then ?? emptyActivity;
       const { key, name } = (now ?? then)!;
-      return { id, key, name, currentTotal, previousTotal, delta: currentTotal - previousTotal };
+      return {
+        id,
+        key,
+        name,
+        currentActivity,
+        previousActivity,
+        delta: currentActivity.netCents - previousActivity.netCents,
+      };
     })
-    .filter(({ delta }) => delta !== BigInt(0))
     .sort((a, b) =>
       absolute(a.delta) === absolute(b.delta)
         ? a.id.localeCompare(b.id)
@@ -284,21 +294,21 @@ export function buildReportsComparison(
           ? -1
           : 1
     )
-    .slice(0, 3)
-    .map(({ currentTotal, previousTotal, delta, ...row }) => ({
+    .map(({ currentActivity, previousActivity, delta, ...row }) => ({
       ...row,
-      current: minorUnitsToPresentation(currentTotal),
-      previous: minorUnitsToPresentation(previousTotal),
+      current: presentActivity(currentActivity),
+      previous: presentActivity(previousActivity),
       delta: minorUnitsToPresentation(delta),
     }));
+  const sumSpending = (rows: readonly SignedActivity[]) =>
+    rows.reduce((sum, row) => sum + row.netCents, BigInt(0));
+  const currentSpending = sumSpending(after);
+  const previousSpending = sumSpending(before);
   return {
-    currentExpenses: currentTotals.expenses,
-    previousExpenses: previousTotals.expenses,
-    expenseDelta: minorUnitsToPresentation(expenseDelta),
+    currentSpending: minorUnitsToPresentation(currentSpending),
+    previousSpending: minorUnitsToPresentation(previousSpending),
+    expenseDelta: minorUnitsToPresentation(currentSpending - previousSpending),
     netDelta: minorUnitsToPresentation(netDelta),
-    otherExpenseDelta: minorUnitsToPresentation(
-      expenseDelta - drivers.reduce((sum, row) => sum + moneyToMinorUnits(row.delta), BigInt(0))
-    ),
     drivers,
   };
 }
@@ -473,7 +483,7 @@ function computePreparedNetSavings(
     if (userId !== undefined && movement.savingsUserId !== userId) continue;
     if (movement.savingsDeltaCents > BigInt(0)) depositsCents += movement.savingsDeltaCents;
     else withdrawalsCents -= movement.savingsDeltaCents;
-    count += ledgerRowCount([transaction]);
+    count += ledgerEntryCount(transaction);
   }
   return {
     deposits: minorUnitsToPresentation(depositsCents),
@@ -525,7 +535,7 @@ export function buildReportsSectionViewModel(
     comparisonPercent = netFlowDeltaPercent(netFlow, prevNet);
   }
 
-  const expenseStats = computeCategoryStats(
+  const topExpenses = computeCategoryStats(
     transactions,
     categories,
     window,
@@ -533,14 +543,6 @@ export function buildReportsSectionViewModel(
     accounts,
     prepared
   );
-  const topExpenses = expenseStats.map((s) => ({
-    id: s.id,
-    key: s.key,
-    name: s.name,
-    total: s.total,
-    color: s.color,
-  }));
-
   const accountBreakdown =
     userId !== undefined
       ? flowsToAccountTypeSummary(

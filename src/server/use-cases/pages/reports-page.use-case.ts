@@ -122,7 +122,7 @@ async function getCachedReportsPageData(
     prepared
   );
   return {
-    section: { ...section, topExpenses: section.topExpenses.slice(0, 12) },
+    section,
     comparison: matched
       ? buildReportsComparison(
           shorten ? shortened : headline,
