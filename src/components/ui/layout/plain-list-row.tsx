@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 import { Link } from '@/i18n/routing';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -11,7 +11,7 @@ export interface PlainListRowProps {
   meta?: string;
   children: ReactNode;
   href?: string | undefined;
-  onClick?: (() => void) | undefined;
+  onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
   testId?: string | undefined;
   ariaLabel?: string | undefined;
   className?: string | undefined;

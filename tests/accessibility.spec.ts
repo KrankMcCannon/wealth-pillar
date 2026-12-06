@@ -219,7 +219,7 @@ test('checks WCAG A and AA regressions in Home, new transaction and Reports', as
   const { userId } = readFixture();
   await page.goto(`/it/home?user=${userId}`);
   const main = page.getByRole('main');
-  const recent = main.getByRole('region', { name: 'Movimenti registrati' });
+  const recent = main.getByRole('region', { name: 'Ultimi movimenti' });
   await expect(recent.getByRole('button', { name: /E2E Seed/ }).first()).toBeVisible();
   await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
   await expect(main.getByText('Dati temporaneamente non disponibili.')).toHaveCount(0);

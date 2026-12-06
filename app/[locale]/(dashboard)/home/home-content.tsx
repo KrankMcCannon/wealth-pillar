@@ -15,6 +15,7 @@ import { isAdmin } from '@/lib/utils/permissions';
 import { Link } from '@/i18n/routing';
 import { OnboardingWelcome } from '@/features/onboarding/components/onboarding-welcome';
 import { HomeBalance } from '@/features/dashboard/components/home-balance';
+import { HomeScopeRecovery } from '@/features/dashboard/components/home-scope-recovery';
 import { BudgetSection } from '@/features/budgets/components/budget-section';
 import { HomeUpcomingSection } from '@/features/recurring/components/home-upcoming-section';
 import { RecentActivitySection } from '@/features/transactions/components/recent-activity-section';
@@ -26,7 +27,8 @@ import type { DashboardBalanceViewModel } from '@/server/use-cases/accounts/acco
 import type { HomeByScope } from '@/server/use-cases/pages/dashboard.use-case';
 import type { HomeBudgetRow } from '@/server/use-cases/pages/home-budget-briefing';
 import type { ReactNode } from 'react';
-import { stitchHome } from '@/styles/home-design-foundation';
+import { stitchHome, stitchSurface } from '@/styles/home-design-foundation';
+import { cn } from '@/lib/utils';
 
 interface Props {
   viewer: Pick<User, 'id' | 'role'>;
@@ -43,7 +45,7 @@ export default function HomeContent(props: Props) {
 
   return (
     <HomeDashboardMain className="gap-4 pt-2">
-      <Suspense fallback={<HomePlaceholder title={t('spendableLabel')} />}>
+      <Suspense fallback={<HomePlaceholder title={t('spendableLabel')} hero />}>
         <HomeSections {...props} />
       </Suspense>
     </HomeDashboardMain>
@@ -57,9 +59,17 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
   const seedRecurring = useRecurringEditStore((state) => state.setSeed);
   const seedTransaction = useTransactionEditStore((state) => state.setSeed);
   const admin = isAdmin(viewer);
-  const options = admin && selectedUserId ? use(users) : null;
-  const selected =
-    admin && options?.some(({ id }) => id === selectedUserId) ? selectedUserId : undefined;
+  const requested = admin ? selectedUserId : undefined;
+  const options = requested !== undefined ? use(users) : null;
+  if (requested !== undefined && !options?.some(({ id }) => id === requested)) {
+    return (
+      <HomeScopeRecovery
+        unavailable={options === null}
+        onChooseGroup={() => setSelectedGroupFilter('all')}
+      />
+    );
+  }
+  const selected = requested;
   const scope = admin ? selected : viewer.id;
   const selectedMemberName = options?.find(({ id }) => id === selected)?.name?.trim();
   const withUser = (path: string) => {
@@ -69,7 +79,7 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
   const homeLink = (path: string) => withReturnTo(withUser(path), withUser('/home'));
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-5">
       {admin ? (
         <Suspense fallback={null}>
           <HomeSelector
@@ -80,7 +90,7 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
           />
         </Suspense>
       ) : null}
-      <Suspense fallback={<HomePlaceholder title={t('spendableLabel')} />}>
+      <Suspense fallback={<HomePlaceholder title={t('spendableLabel')} hero />}>
         <Balance result={balances} userId={scope} href={homeLink('/accounts')} />
       </Suspense>
       <OnboardingWelcome
@@ -93,7 +103,10 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
                 openModal('transaction');
               }}
               aria-describedby={selectedMemberName ? 'home-add-movement-context' : undefined}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-fit"
+              className={cn(
+                stitchSurface.primaryCta,
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-fit'
+              )}
             >
               <Plus size={18} aria-hidden /> {t('addMovement')}
             </button>
@@ -105,9 +118,10 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
           </div>
         }
       />
-      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
         <HomeSlice
           title={t('budgetTitle')}
+          linkLabel={t('budgetViewAll')}
           result={budgets}
           scope={scope}
           href={homeLink('/budgets')}
@@ -123,6 +137,7 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
         </HomeSlice>
         <HomeSlice
           title={t('upcomingTitle')}
+          linkLabel={t('upcomingViewAll')}
           result={upcoming}
           scope={scope}
           href={homeLink('/transactions?tab=Recurrent')}
@@ -141,6 +156,7 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
       </div>
       <HomeSlice
         title={t('recentActivityTitle')}
+        linkLabel={t('recentActivityViewAll')}
         result={recent}
         scope={scope}
         href={homeLink('/transactions')}
@@ -199,7 +215,16 @@ function Balance({
 }) {
   const data = use(result);
   const t = useTranslations('HomeContent');
-  if (!data) return <HomeUnavailable title={t('spendableLabel')} href={href} />;
+  if (!data) {
+    return (
+      <HomeUnavailable
+        title={t('spendableLabel')}
+        href={href}
+        linkLabel={t('spendableViewAll')}
+        hero
+      />
+    );
+  }
   return (
     <HomeBalance
       href={href}
@@ -214,17 +239,19 @@ function HomeSlice<T>({
   scope,
   title,
   href,
+  linkLabel,
   children,
 }: {
   result: Promise<HomeByScope<T[]> | null>;
   scope: string | undefined;
   title: string;
   href: string;
+  linkLabel: string;
   children: (rows: T[]) => ReactNode;
 }) {
   return (
     <Suspense fallback={<HomePlaceholder title={title} />}>
-      <ResolvedSlice result={result} scope={scope} title={title} href={href}>
+      <ResolvedSlice result={result} scope={scope} title={title} href={href} linkLabel={linkLabel}>
         {children}
       </ResolvedSlice>
     </Suspense>
@@ -236,43 +263,63 @@ function ResolvedSlice<T>({
   scope,
   title,
   href,
+  linkLabel,
   children,
 }: {
   result: Promise<HomeByScope<T[]> | null>;
   scope: string | undefined;
   title: string;
   href: string;
+  linkLabel: string;
   children: (rows: T[]) => ReactNode;
 }) {
   const data = use(result);
   return data ? (
     children(scope ? (data.byUserId[scope] ?? []) : data.all)
   ) : (
-    <HomeUnavailable title={title} href={href} />
+    <HomeUnavailable title={title} href={href} linkLabel={linkLabel} />
   );
 }
 
-function HomePlaceholder({ title }: { title: string }) {
+function HomePlaceholder({ title, hero = false }: { title: string; hero?: boolean }) {
   return (
-    <section aria-busy="true" aria-label={title} className={stitchHome.briefingPanel}>
+    <section
+      aria-busy="true"
+      aria-label={title}
+      className={hero ? stitchHome.briefingPanel : stitchHome.overviewSection}
+    >
       <div className={stitchHome.scanSectionTitle}>{title}</div>
-      <Skeleton className="h-10 w-2/3" />
-      <Skeleton className="h-4 w-1/2" />
+      <Skeleton className={hero ? 'h-10 w-2/3' : 'h-5 w-2/3'} />
     </section>
   );
 }
 
-function HomeUnavailable({ title, href }: { title: string; href: string }) {
+function HomeUnavailable({
+  title,
+  href,
+  linkLabel,
+  hero = false,
+}: {
+  title: string;
+  href: string;
+  linkLabel: string;
+  hero?: boolean;
+}) {
   const t = useTranslations('HomeContent');
   return (
-    <section className={stitchHome.briefingPanel} aria-label={title}>
-      <h2 className={stitchHome.scanSectionTitle}>{title}</h2>
+    <section
+      className={hero ? stitchHome.briefingPanel : stitchHome.overviewSection}
+      aria-label={title}
+    >
+      <div className={stitchHome.overviewHeader}>
+        <h2 className={stitchHome.scanSectionTitle}>{title}</h2>
+        <Link href={href} prefetch={false} className={stitchHome.overviewLink}>
+          {linkLabel}
+        </Link>
+      </div>
       <p className="text-sm text-muted-foreground" role="status">
         {t('sectionUnavailable')}
       </p>
-      <Link href={href} prefetch={false} className={stitchHome.viewAllLink}>
-        {t('openSection')}
-      </Link>
     </section>
   );
 }

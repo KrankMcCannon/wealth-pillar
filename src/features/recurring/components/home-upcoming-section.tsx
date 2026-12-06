@@ -2,12 +2,12 @@
 
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
+import { focusModalOpener } from '@/lib/navigation/focus-modal-opener';
 import { Amount } from '@/components/ui/primitives/amount';
 import { PlainListRow } from '@/components/ui/layout/plain-list-row';
 import type { DecoratedRecurringSeries } from '@/lib/recurring/recurring-view';
 import type { RecurringTransactionSeries } from '@/lib/types';
 import { stitchHome } from '@/styles/home-design-foundation';
-import { cn } from '@/lib/utils';
 
 interface HomeUpcomingSectionProps {
   upcoming: DecoratedRecurringSeries[];
@@ -24,12 +24,12 @@ export function HomeUpcomingSection({
   const tSeries = useTranslations('Recurring.SeriesCard');
 
   return (
-    <section aria-labelledby="home-upcoming-heading" className={stitchHome.briefingPanel}>
-      <div className={stitchHome.scanSectionHeader}>
+    <section aria-labelledby="home-upcoming-heading" className={stitchHome.overviewSection}>
+      <div className={stitchHome.overviewHeader}>
         <h2 id="home-upcoming-heading" className={stitchHome.scanSectionTitle}>
           {t('upcomingTitle')}
         </h2>
-        <Link href={href} prefetch={false} className={cn(stitchHome.viewAllLink, 'min-w-0')}>
+        <Link href={href} prefetch={false} className={stitchHome.overviewLink}>
           {t('upcomingViewAll')}
         </Link>
       </div>
@@ -37,7 +37,7 @@ export function HomeUpcomingSection({
       {upcoming.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('upcomingEmpty')}</p>
       ) : (
-        <ul className={stitchHome.plainList}>
+        <ul className={stitchHome.overviewList}>
           {upcoming.map((item) => {
             const when =
               item.daysUntilDue < 0
@@ -51,11 +51,19 @@ export function HomeUpcomingSection({
               <li key={item.id}>
                 <PlainListRow
                   title={item.description}
-                  meta={when}
-                  onClick={() => onEditRecurringSeries(item)}
+                  meta={item.type === 'transfer' ? t('upcomingTransfer', { when }) : when}
+                  onClick={(event) => {
+                    focusModalOpener(event.currentTarget);
+                    onEditRecurringSeries(item);
+                  }}
                 >
+                  {item.type === 'transfer' ? (
+                    <span aria-hidden>↔</span>
+                  ) : item.type === 'income' && item.amount > 0 ? (
+                    <span aria-hidden>+</span>
+                  ) : null}
                   <Amount
-                    type={item.type === 'income' ? 'income' : 'expense'}
+                    type={item.type === 'transfer' ? 'neutral' : item.type}
                     size="md"
                     emphasis="strong"
                   >
