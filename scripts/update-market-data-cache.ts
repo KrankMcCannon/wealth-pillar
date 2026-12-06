@@ -3,6 +3,11 @@ import { investments, availableShares, marketDataCache } from '../src/server/db/
 import { refreshMarketSymbol } from '../src/server/use-cases/market-data/market-data.use-cases';
 import { and, notInArray, sql } from 'drizzle-orm';
 import { createMarketRequestThrottle } from '../src/lib/market-provider-request';
+import { historicalOnlyCatalogSymbols } from '../src/server/use-cases/market-data/listing-lifecycle';
+import {
+  planMarketCatalogExclusions,
+  runScheduledMarketRefresh,
+} from '../src/server/use-cases/market-data/scheduled-refresh-policy';
 import { portfolioMarketSymbols } from '../src/server/use-cases/investments/currency-conversion';
 
 const DEFAULT_INTERVAL = '1day';
@@ -69,6 +74,8 @@ const main = async () => {
   for (const pair of ['EUR/USD', 'EUR/GBP', 'EUR/CHF'])
     if (!symbols.includes(pair)) symbols.push(pair);
 
+  const required = new Set(symbols);
+
   // Benchmarks and other catalog symbols may be viewed without being held.
   // Refresh a bounded oldest-first batch after the held assets and FX pairs.
   if (!options.symbols.length && options.from === 'investments') {
@@ -79,13 +86,19 @@ const main = async () => {
         and(
           sql`case when jsonb_typeof(${marketDataCache.data}) = 'array'
           then jsonb_array_length(${marketDataCache.data}) > 0 else false end`,
-          notInArray(marketDataCache.symbol, symbols),
+          notInArray(
+            marketDataCache.symbol,
+            planMarketCatalogExclusions(required, historicalOnlyCatalogSymbols)
+          ),
           sql`${marketDataCache.refresh_lease_until} is null or ${marketDataCache.refresh_lease_until} <= clock_timestamp()`
         )
       )
       .orderBy(sql`${marketDataCache.last_checked_at} asc nulls first, ${marketDataCache.symbol}`)
       .limit(20);
     symbols.push(...cached.map((row) => row.symbol));
+    process.stdout.write(
+      `Historical-only catalog policy configured for ${historicalOnlyCatalogSymbols.length} listing(s).\n`
+    );
   }
 
   if (symbols.length === 0) {
@@ -95,38 +108,45 @@ const main = async () => {
 
   process.stdout.write(`Updating ${symbols.length} symbols from ${options.from}...\n`);
 
-  let failureCount = 0;
-  let processed = 0;
   const signal = AbortSignal.timeout(24 * 60_000);
   // Basic includes 8 credits per minute. This spaces this job's own attempts;
   // on-demand callers using the same API key have a separate request policy.
   const beforeTwelveDataRequest = createMarketRequestThrottle(8_000);
-  for (const symbol of symbols) {
-    if (signal.aborted) break;
-    const result = await refreshMarketSymbol(symbol, 'scheduled', {
-      interval: options.interval,
-      outputsize: options.outputsize,
-      dryRun: options.dryRun,
-      signal,
-      beforeTwelveDataRequest,
-    });
-    processed++;
-    if (result.outcome === 'failed') {
-      failureCount++;
-      process.stderr.write(`[ERR] ${symbol}: no usable provider result\n`);
-    } else {
-      process.stdout.write(
-        `[${options.dryRun ? 'DRY' : result.outcome}] ${symbol}: ${result.data.length} rows\n`
-      );
-    }
-    await sleep(250); // Applies after failures too.
-  }
-  if (failureCount || processed < symbols.length) process.exitCode = 1;
+  const stats = await runScheduledMarketRefresh({
+    symbols,
+    required,
+    signal,
+    async refresh(symbol) {
+      const result = await refreshMarketSymbol(symbol, 'scheduled', {
+        interval: options.interval,
+        outputsize: options.outputsize,
+        dryRun: options.dryRun,
+        signal,
+        beforeTwelveDataRequest,
+      });
+      // Give a canceled job the chance to record deferrals without waiting.
+      if (!signal.aborted) await sleep(250);
+      return result;
+    },
+  });
+  process.stdout.write(
+    `Market refresh summary: ${JSON.stringify({ dryRun: options.dryRun, ...stats })}\n`
+  );
+  if (stats.failed || stats.deferred) process.exitCode = 1;
 };
 
 main()
-  .catch((err) => {
-    console.error(err instanceof Error ? err.message : 'Market refresh failed');
+  .catch(() => {
+    console.error(
+      'Market refresh failed before completion. Check the database and job configuration.'
+    );
     process.exitCode = 1;
   })
-  .finally(() => db.$client.end());
+  .finally(async () => {
+    try {
+      await db.$client.end();
+    } catch {
+      console.error('Market refresh could not close the database client cleanly.');
+      process.exitCode = 1;
+    }
+  });

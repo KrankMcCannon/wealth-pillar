@@ -2,7 +2,8 @@ import { isCurrency } from '@/lib/currency/types';
 import { fetchExchangeRates } from '@/lib/currency/frankfurter';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import { twelveData } from '@/lib/twelve-data';
-import type { MarketRequestPolicy } from '@/lib/market-provider-request';
+import { MarketHttpError, type MarketRequestPolicy } from '@/lib/market-provider-request';
+import { marketProviderFailure, type MarketRefreshFailure } from './scheduled-refresh-policy';
 import type { TimeSeriesEntry, MarketDataBatchResult } from '@/lib/types/market-data.types';
 import {
   validSeriesValues,
@@ -89,19 +90,31 @@ export async function refreshMarketSymbol(
     signal?: AbortSignal;
     beforeTwelveDataRequest?: MarketRequestPolicy['beforeRequest'];
   } = {}
-): Promise<{ outcome: 'refreshed' | 'skipped' | 'failed'; data: TimeSeriesEntry[] }> {
+): Promise<
+  | { outcome: 'refreshed' | 'skipped'; data: TimeSeriesEntry[] }
+  | { outcome: 'failed'; data: TimeSeriesEntry[]; reason: MarketRefreshFailure }
+> {
+  const failed = (reason: MarketRefreshFailure) => ({
+    outcome: 'failed' as const,
+    data: [],
+    reason,
+  });
+  const skipped = async () => {
+    const cached = await MarketDataRepository.findBySymbol(symbol);
+    const data = validSeriesValues(cached?.data);
+    if (reason === 'cold') return { outcome: 'skipped' as const, data };
+    const checkedAt = Date.parse(cached?.last_checked_at ?? '');
+    return data.length &&
+      Number.isFinite(checkedAt) &&
+      checkedAt >= Date.now() - SCHEDULED_CHECK_INTERVAL_MS
+      ? { outcome: 'skipped' as const, data }
+      : failed('cache-unverified');
+  };
   try {
     const token = options.dryRun
       ? null
       : await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS);
-    if (!token && !options.dryRun)
-      return {
-        outcome: 'skipped',
-        data:
-          reason === 'cold'
-            ? validSeriesValues((await MarketDataRepository.findBySymbol(symbol))?.data)
-            : [],
-      };
+    if (!token && !options.dryRun) return await skipped();
 
     const [base, quote] = symbol.split('/');
     const isFx = isCurrency(base) && isCurrency(quote);
@@ -117,53 +130,54 @@ export async function refreshMarketSymbol(
       budgetMs: budget,
       signal,
     };
-    let values: TimeSeriesEntry[];
-    if (isFx) {
-      const from = new Date();
-      from.setUTCFullYear(from.getUTCFullYear() - 2);
-      values = validSeriesValues(
-        (
-          await fetchExchangeRates(
-            base,
-            [quote],
-            undefined,
-            from.toISOString().slice(0, 10),
-            policy
-          )
-        ).map((row) => ({ datetime: row.date, close: row.rate }))
-      );
-    } else {
-      const stockPolicy = options.beforeTwelveDataRequest
-        ? { ...policy, beforeRequest: options.beforeTwelveDataRequest }
-        : policy;
-      values = validSeriesValues(
-        await twelveData.getTimeSeries(
-          symbol,
-          options.interval ?? '1day',
-          options.outputsize ?? 730,
-          stockPolicy
-        )
-      );
-      if (!values.length) {
-        const quote = await twelveData.getQuote(symbol, stockPolicy);
-        if (quote?.close)
-          values = validSeriesValues([{ datetime: quote.datetime, close: quote.close }]);
+    let values: TimeSeriesEntry[] = [];
+    try {
+      if (isFx) {
+        const from = new Date();
+        from.setUTCFullYear(from.getUTCFullYear() - 2);
+        values = validSeriesValues(
+          (
+            await fetchExchangeRates(
+              base,
+              [quote],
+              undefined,
+              from.toISOString().slice(0, 10),
+              policy
+            )
+          ).map((row) => ({ datetime: row.date, close: row.rate }))
+        );
+      } else {
+        const stockPolicy = options.beforeTwelveDataRequest
+          ? { ...policy, beforeRequest: options.beforeTwelveDataRequest }
+          : policy;
+        try {
+          values = validSeriesValues(
+            await twelveData.getTimeSeries(
+              symbol,
+              options.interval ?? '1day',
+              options.outputsize ?? 730,
+              stockPolicy
+            )
+          );
+        } catch (error) {
+          if (!(error instanceof MarketHttpError) || error.status !== 404) throw error;
+        }
+        if (!values.length) {
+          const quote = await twelveData.getQuote(symbol, stockPolicy);
+          if (quote?.close)
+            values = validSeriesValues([{ datetime: quote.datetime, close: quote.close }]);
+        }
       }
+    } catch (error) {
+      return failed(marketProviderFailure(error));
     }
-    if (!values.length) return { outcome: 'failed', data: [] };
+    if (!values.length) return failed('no-usable-data');
     if (!token) return { outcome: 'refreshed', data: values };
     const saved = await MarketDataRepository.completeRefresh(symbol, token, values);
-    if (!saved)
-      return {
-        outcome: 'skipped',
-        data:
-          reason === 'cold'
-            ? validSeriesValues((await MarketDataRepository.findBySymbol(symbol))?.data)
-            : [],
-      };
+    if (!saved) return await skipped();
     return { outcome: 'refreshed', data: validSeriesValues(saved.data) };
   } catch {
     // No provider URL or credentials in logs. The failed lease expires on its own.
-    return { outcome: 'failed', data: [] };
+    return failed('cache-error');
   }
 }

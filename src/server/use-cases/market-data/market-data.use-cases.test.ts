@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
+import { MarketHttpError } from '@/lib/market-provider-request';
 import { twelveData } from '@/lib/twelve-data';
 import { getBatchMarketDataUseCase, refreshMarketSymbol } from './market-data.use-cases';
 vi.mock('@/server/repositories/market-data.repository', () => ({
@@ -131,4 +132,56 @@ it('passes the same scheduled attempt throttle to series and quote fallback', as
   const seriesPolicy = vi.mocked(twelveData.getTimeSeries).mock.calls[0]?.[3];
   expect(seriesPolicy).toMatchObject({ beforeRequest: beforeTwelveDataRequest, retries: 2 });
   expect(twelveData.getQuote).toHaveBeenCalledExactlyOnceWith('AAA', seriesPolicy);
+});
+
+it('does not call quote fallback for credentials, quota, or malformed payload', async () => {
+  for (const [status, reason] of [
+    [401, 'provider-auth'],
+    [429, 'provider-quota'],
+    [422, 'provider-invalid-response'],
+  ] as const) {
+    vi.mocked(twelveData.getTimeSeries).mockRejectedValueOnce(new MarketHttpError(status));
+    await expect(refreshMarketSymbol('AAA', 'scheduled')).resolves.toMatchObject({
+      outcome: 'failed',
+      reason,
+      data: [],
+    });
+  }
+  expect(twelveData.getQuote).not.toHaveBeenCalled();
+  expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
+});
+
+it('preserves the provider reason when the genuine not-found fallback also fails', async () => {
+  vi.mocked(twelveData.getTimeSeries).mockRejectedValue(new MarketHttpError(404));
+  vi.mocked(twelveData.getQuote).mockRejectedValue(new MarketHttpError(403));
+  await expect(refreshMarketSymbol('AAA', 'scheduled')).resolves.toMatchObject({
+    outcome: 'failed',
+    reason: 'provider-entitlement',
+  });
+  expect(twelveData.getQuote).toHaveBeenCalledOnce();
+  expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
+});
+
+it('only skips a scheduled lease when the cache is both usable and recently verified', async () => {
+  vi.mocked(MarketDataRepository.tryClaimRefresh).mockResolvedValue(null);
+  const old = {
+    symbol: 'AAA',
+    data: [{ datetime: '2026-10-30', close: '12' }],
+    last_updated: '2026-10-30T12:00:00Z',
+  };
+  vi.mocked(MarketDataRepository.findBySymbol)
+    .mockResolvedValueOnce(old)
+    .mockResolvedValueOnce({
+      ...old,
+      last_checked_at: new Date().toISOString(),
+    });
+  await expect(refreshMarketSymbol('AAA', 'scheduled')).resolves.toMatchObject({
+    outcome: 'failed',
+    reason: 'cache-unverified',
+  });
+  await expect(refreshMarketSymbol('AAA', 'scheduled')).resolves.toMatchObject({
+    outcome: 'skipped',
+    data: old.data,
+  });
+  expect(twelveData.getTimeSeries).not.toHaveBeenCalled();
 });
