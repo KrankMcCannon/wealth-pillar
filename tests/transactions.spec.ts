@@ -290,7 +290,10 @@ test('switches ledger panels over the network and preserves each view history on
   const recurring = page.getByRole('tab', { name: 'Ricorrenti', exact: true });
   await expect(page.getByRole('searchbox')).toHaveValue('E2E');
   await expect(recorded).toHaveAttribute('aria-selected', 'true');
+  await expect(recorded).toBeEnabled();
+  await expect(recurring).toBeEnabled();
   await recorded.focus();
+  await expect(recorded).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(recurring).toBeFocused();
   // Moving focus is not activation: no offscreen read on arrow navigation.

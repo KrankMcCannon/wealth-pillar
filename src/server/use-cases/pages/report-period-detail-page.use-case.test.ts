@@ -222,6 +222,35 @@ describe('getReportPeriodDetailPageData', () => {
     expect(end!.toISOString()).toBe('2024-05-31T21:59:59.999Z');
   });
 
+  it('does not attach comparison, activity or saved rows to the summary', async () => {
+    const closed = closedPeriod({ budgets_snapshot: [foodBudget] });
+    vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);
+    mockPeriodIndex([closed, previousPeriod(), activePeriod()]);
+    const result = await getReportPeriodDetailPageData('group-1', 'closed-1', owner, {
+      view: 'overview',
+    });
+    expect(result.summary.spendableSpent).toBe(40);
+    expect(result.categoryRows).toEqual([]);
+    expect(result.cycleComparisons).toEqual([]);
+    expect(result.frozenEnvelopes).toBeNull();
+    expect(result.liveContributions).toBeNull();
+    expect(BudgetPeriodsRepository.findPredecessors).not.toHaveBeenCalled();
+  });
+
+  it('keeps activity scoped and does not read other cycles or management state', async () => {
+    const closed = closedPeriod({ budgets_snapshot: [foodBudget] });
+    vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);
+    mockPeriodIndex([closed, previousPeriod(), activePeriod()]);
+    const result = await getReportPeriodDetailPageData('group-1', 'closed-1', owner, {
+      view: 'activity',
+    });
+    expect(result.categoryRows[0]).toMatchObject({ key: 'food', total: 40 });
+    expect(result.periodBudgets).toEqual([]);
+    expect(result.budgetProgress).toEqual([]);
+    expect(BudgetPeriodsRepository.findPredecessors).not.toHaveBeenCalled();
+    expect(BudgetPeriodsRepository.findActiveByUser).not.toHaveBeenCalled();
+  });
+
   it('does not surface live envelopes when a closed period has no snapshot', async () => {
     const closed = closedPeriod();
     vi.mocked(BudgetPeriodsRepository.findById).mockResolvedValue(closed);

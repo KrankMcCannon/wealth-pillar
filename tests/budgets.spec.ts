@@ -170,14 +170,50 @@ test('compares a renamed envelope using the saved cycle and opens read-only hist
   await expect(comparison).not.toContainText('Differenza di spesa:');
   await comparison.getByRole('link', { name: 'Apri ciclo precedente' }).click();
   await expect(page).toHaveURL(/reports\/periods\//);
+  const overviewUrl = page.url();
+  const { pathname, search, searchParams } = new URL(overviewUrl);
+  const overview = page.locator('#main-report-period-detail:visible');
+  const snapshot = page.locator('#main-report-period-snapshot:visible');
   const saved = page.getByRole('region', { name: 'Buste salvate' });
-  await expect(saved).toContainText('E2E Previous Food');
-  await expect(saved).toContainText(/18,00/);
-  await expect(page.getByText('Correggi storico', { exact: true })).toBeVisible();
+  expect(searchParams.get('from')).toMatch(/^\/budgets\//);
+  await expect(saved).toHaveCount(0);
+  await expect(overview.getByText('Correggi storico', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Modifica date', exact: true })).toBeHidden();
-  await page.getByText('Correggi storico', { exact: true }).click();
+  await overview.getByText('Correggi storico', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Modifica date', exact: true })).toBeVisible();
 
-  await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
+  const back = page.getByRole('banner').getByRole('link', { name: 'Torna indietro' });
+  await page.getByRole('link', { name: 'Dati salvati alla chiusura' }).click();
+  await expect(page).toHaveURL(/\/snapshot(?:\?|$)/);
+  await expect(saved).toContainText('E2E Previous Food');
+  await expect(saved).toContainText(/18,00/);
+  await expect(overview).toHaveCount(0);
+  await expect(snapshot.locator('summary')).toHaveCount(0);
+  await expect(snapshot.getByRole('button', { name: 'Modifica date', exact: true })).toHaveCount(0);
+  await expect(back).toHaveAttribute('href', pathname + search);
+  await back.click();
+  await expect(page).toHaveURL(overviewUrl);
+  await expect(overview).toBeVisible();
+
+  await page.getByRole('link', { name: 'Confronto cicli' }).click();
+  await expect(page).toHaveURL(/\/comparison(?:\?|$)/);
+  await expect(page.locator('#budget-cycle-comparison')).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  await expect(back).toHaveAttribute('href', pathname + search);
+  await back.click();
+  await expect(page).toHaveURL(overviewUrl);
+  await expect(overview).toBeVisible();
+
+  await page.getByRole('link', { name: 'Categorie e movimenti' }).click();
+  await expect(page).toHaveURL(/\/activity(?:\?|$)/);
+  await expect(page.locator('#period-live-categories')).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  await expect(back).toHaveAttribute('href', pathname + search);
+  await back.click();
+  await expect(page).toHaveURL(overviewUrl);
+  await expect(overview).toBeVisible();
+
+  await expect(back).toHaveAttribute('href', '/it' + searchParams.get('from'));
+  await back.click();
   await expect(page.locator('#main-budget-detail:visible')).toBeVisible();
 });
