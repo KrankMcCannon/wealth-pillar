@@ -67,10 +67,12 @@ export interface TimeSeriesData {
 
 export const twelveData = {
   async getQuote(symbol: string, policy?: MarketRequestPolicy): Promise<StockQuote | null> {
+    if (!API_KEY && policy) throw new MarketHttpError(401);
     if (!API_KEY) return null;
     try {
       return (await request('quote', { symbol }, 60, policy)) as StockQuote;
-    } catch {
+    } catch (error) {
+      if (policy) throw error;
       return null;
     }
   },
@@ -92,6 +94,7 @@ export const twelveData = {
     outputsize = 30,
     policy?: MarketRequestPolicy
   ): Promise<TimeSeriesData[]> {
+    if (!API_KEY && policy) throw new MarketHttpError(401);
     if (!API_KEY) return [];
     try {
       const data = (await request(
@@ -102,8 +105,8 @@ export const twelveData = {
       )) as { values?: TimeSeriesData[] };
       return Array.isArray(data.values) ? data.values : [];
     } catch (error) {
-      // Only a genuinely absent symbol warrants a second (quote) endpoint.
-      if (policy && (!(error instanceof MarketHttpError) || error.status !== 404)) throw error;
+      // The refresh use case decides whether a fallback is appropriate.
+      if (policy) throw error;
       return [];
     }
   },
