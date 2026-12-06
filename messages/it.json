@@ -562,6 +562,14 @@
       "toggleUserPeriodsAria": "Mostra o nascondi i periodi di {name}"
     },
     "PeriodDetail": {
+      "activityPage": "Categorie e movimenti",
+      "comparisonPage": "Confronto cicli",
+      "snapshotPage": "Dati salvati alla chiusura",
+      "detailNavigation": "Approfondimenti del ciclo",
+      "snapshotTotals": "Confronto dei totali",
+      "snapshotDriftSummary": "I movimenti sono cambiati dopo la chiusura.",
+      "comparisonUnavailable": "Non c’è un confronto verificabile per questo ciclo.",
+      "activityEmpty": "Nessuna spesa attribuita alle categorie di questo ciclo.",
       "metricsTitle": "Totali del periodo",
       "remainingActive": "Rimanente attuale",
       "remainingRecalculated": "Rimanente ricalcolato",

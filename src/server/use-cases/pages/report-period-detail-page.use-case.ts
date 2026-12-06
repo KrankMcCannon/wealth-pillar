@@ -1,3 +1,4 @@
+import type { PeriodDetailView } from '@/features/reports/utils/period-detail-navigation';
 import { AccessScope } from '@/lib/permissions/access-scope';
 import {
   hasContributionCursorShape,
@@ -51,6 +52,7 @@ export interface ReportPeriodDetailPageData {
   endDate: string;
   storedAmounts: PeriodLiquidityAmounts;
   hasSavedSnapshot: boolean;
+  hasVerifiableEnvelopes: boolean;
   liveContributions: BudgetContributionPage | null;
   selectedCategory: string | null;
   isContinuation: boolean;
@@ -103,9 +105,17 @@ export async function getReportPeriodDetailPageData(
   groupId: string,
   periodId: string,
   currentUser: User,
-  selection: { category?: string | undefined; cursor?: string | undefined } = {}
+  selection: {
+    view?: PeriodDetailView;
+    category?: string | undefined;
+    cursor?: string | undefined;
+  } = {}
 ): Promise<ReportPeriodDetailPageData> {
   const scope = AccessScope.for(currentUser);
+  const overview = selection.view === undefined || selection.view === 'overview';
+  const compareCycles = selection.view === undefined || selection.view === 'comparison';
+  const activity = selection.view === undefined || selection.view === 'activity';
+  const showFrozenEnvelopes = selection.view === undefined || selection.view === 'snapshot';
   if (
     currentUser.group_id !== groupId ||
     (selection.cursor && (!hasContributionCursorShape(selection.cursor) || !selection.category))
@@ -212,17 +222,22 @@ export async function getReportPeriodDetailPageData(
             cursorScope,
             executor,
           });
-    const previousRows = await BudgetPeriodsRepository.findPredecessors(
-      period.user_id,
-      groupId,
-      periodStart.toISODate()!,
-      period.id,
-      executor
-    );
+    const previousRows =
+      compareCycles || (overview && !period.end_date)
+        ? await BudgetPeriodsRepository.findPredecessors(
+            period.user_id,
+            groupId,
+            periodStart.toISODate()!,
+            period.id,
+            executor
+          )
+        : [];
     const [previous, second] = previousRows;
     const active = period.is_active
       ? period
-      : await BudgetPeriodsRepository.findActiveByUser(period.user_id, executor);
+      : overview
+        ? await BudgetPeriodsRepository.findActiveByUser(period.user_id, executor)
+        : null;
     const saved = readFrozenBudgetSnapshot(period, groupId);
     const priorSaved = previous ? readFrozenBudgetSnapshot(previous, groupId) : null;
     const previousWindow = previous ? budgetCycleWindow(previous) : null;
@@ -231,7 +246,7 @@ export async function getReportPeriodDetailPageData(
       (!second || financialDateKey(second.start_date) !== previousWindow.start) &&
       previousWindow.end < periodStart.toISODate()!;
     const cycleComparisons =
-      saved.kind === 'saved'
+      compareCycles && saved.kind === 'saved'
         ? saved.rows.map(
             (
               row
@@ -290,7 +305,8 @@ export async function getReportPeriodDetailPageData(
     saved,
     cycleComparisons,
   } = data;
-  const categories = await getAllCategoriesDeduped(groupId);
+  const categories =
+    activity || (overview && period.end_date != null) ? await getAllCategoriesDeduped(groupId) : [];
   const isOpen = period.end_date == null;
   const isLatestClosed =
     !isOpen &&
@@ -311,8 +327,13 @@ export async function getReportPeriodDetailPageData(
     summary,
     startDate: summary.startDate,
     endDate: summary.endDate,
-    storedAmounts,
-    liveAmounts,
+    storedAmounts:
+      selection.view === undefined
+        ? storedAmounts
+        : { spendableSpent: storedAmounts.spendableSpent, categorySpending: {} },
+    liveAmounts: activity
+      ? liveAmounts
+      : { spendableSpent: liveAmounts.spendableSpent, categorySpending: {} },
     hasSavedSnapshot: periodHasFrozenSnapshot(period),
     snapshotMatchesLive:
       !periodHasFrozenSnapshot(period) || periodAmountsMatch(storedAmounts, liveAmounts),
@@ -322,10 +343,11 @@ export async function getReportPeriodDetailPageData(
     isLatestClosed,
     canRewind,
     previousPeriodId: canRewind ? previous!.id : null,
-    categoryRows: categoryRowsFromSpending(rollup.categorySpending, categories),
-    periodBudgets,
-    budgetProgress: rollup.budgetProgress,
-    frozenEnvelopes: saved.kind === 'saved' ? saved.rows : null,
+    categoryRows: activity ? categoryRowsFromSpending(rollup.categorySpending, categories) : [],
+    periodBudgets: overview ? periodBudgets : [],
+    budgetProgress: overview ? rollup.budgetProgress : [],
+    hasVerifiableEnvelopes: saved.kind === 'saved',
+    frozenEnvelopes: showFrozenEnvelopes && saved.kind === 'saved' ? saved.rows : null,
     cycleComparisons,
     snapshotRecordedAt:
       periodHasFrozenSnapshot(period) && period.snapshot_at

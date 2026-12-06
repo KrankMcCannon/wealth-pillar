@@ -562,6 +562,14 @@
       "toggleUserPeriodsAria": "Show or hide periods for {name}"
     },
     "PeriodDetail": {
+      "activityPage": "Categories and transactions",
+      "comparisonPage": "Cycle comparison",
+      "snapshotPage": "Saved closing figures",
+      "detailNavigation": "Cycle details",
+      "snapshotTotals": "Totals comparison",
+      "snapshotDriftSummary": "Transactions changed after closing.",
+      "comparisonUnavailable": "No verified comparison is available for this cycle.",
+      "activityEmpty": "No spending was attributed to this cycle’s categories.",
       "metricsTitle": "Period totals",
       "remainingActive": "Current remaining amount",
       "remainingRecalculated": "Recalculated remaining amount",
