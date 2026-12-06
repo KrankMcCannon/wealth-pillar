@@ -24,6 +24,7 @@ export function DashboardShell({ children }: Readonly<DashboardShellProps>) {
         ready={headerConfig.ready === true}
         {...(headerConfig.title !== undefined ? { title: headerConfig.title } : {})}
         showBack={headerConfig.showBack ?? false}
+        {...(headerConfig.routePath !== undefined ? { routePath: headerConfig.routePath } : {})}
         {...(headerConfig.backHref !== undefined ? { backHref: headerConfig.backHref } : {})}
       />
 

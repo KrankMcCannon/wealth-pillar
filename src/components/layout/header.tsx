@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react';
 import { useLinkStatus } from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { usePathname as useRawPathname, useSearchParams } from 'next/navigation';
 import { Link, usePathname, useRouter } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, Settings } from 'lucide-react';
@@ -24,6 +24,7 @@ interface HeaderProps {
   title?: string;
   showBack?: boolean;
   backHref?: string;
+  routePath?: string;
   className?: string;
   ready?: boolean;
 }
@@ -32,10 +33,15 @@ export function Header({
   title,
   showBack = false,
   backHref,
+  routePath,
   className,
   ready = true,
 }: Readonly<HeaderProps>) {
   const pathname = usePathname();
+  const rawPathname = useRawPathname();
+  // Retaining the previous title during streaming is harmless; retaining its
+  // back action can send a fast tap to the wrong report and discard context.
+  const ownsBackAction = routePath === undefined || routePath === rawPathname;
   const t = useTranslations('Header');
 
   const pathSegments = pathname.split('/').filter(Boolean);
@@ -49,9 +55,9 @@ export function Header({
     >
       <div className={headerStyles.inner}>
         <HeaderBack
-          showBack={showBack}
+          showBack={ownsBackAction && showBack}
           label={t('aria.back')}
-          {...(backHref !== undefined ? { backHref } : {})}
+          {...(ownsBackAction && backHref !== undefined ? { backHref } : {})}
         />
 
         {ready ? (

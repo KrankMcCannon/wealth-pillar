@@ -191,7 +191,11 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
   const drilldown = new URL(page.url());
   expect(drilldown.searchParams.get('startDate')).toBe(day);
   expect(drilldown.searchParams.get('endDate')).toBe(day);
-  await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
-  await expect(page).toHaveURL(/preset=custom/);
+  const expectedReturn = `/reports/comparison?preset=custom&customStart=${day}&customEnd=${day}`;
+  expect(drilldown.searchParams.get('from')).toBe(expectedReturn);
+  const back = page.getByRole('banner').getByRole('link', { name: 'Torna indietro' });
+  await expect(back).toHaveAttribute('href', `/it${expectedReturn}`);
+  await back.click();
+  await expect(page).toHaveURL(new URL(`/it${expectedReturn}`, drilldown).href);
   await expect(changes).toBeVisible();
 });
