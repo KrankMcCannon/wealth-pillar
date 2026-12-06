@@ -62,12 +62,7 @@ function HomeSections({ viewer, users, balances, budgets, upcoming, recent }: Pr
   const requested = admin ? selectedUserId : undefined;
   const options = requested !== undefined ? use(users) : null;
   if (requested !== undefined && !options?.some(({ id }) => id === requested)) {
-    return (
-      <HomeScopeRecovery
-        unavailable={options === null}
-        onChooseGroup={() => setSelectedGroupFilter('all')}
-      />
-    );
+    return <HomeScopeRecovery unavailable={options === null} />;
   }
   const selected = requested;
   const scope = admin ? selected : viewer.id;

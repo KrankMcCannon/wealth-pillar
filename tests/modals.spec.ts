@@ -137,9 +137,15 @@ test('registers an invitation without email delivery and lists it after reload',
   await page.goto('/it/settings');
   await page.getByRole('link', { name: 'Inviti al gruppo', exact: true }).click();
   await expect(page).toHaveURL(/\/it\/settings\/invitations$/);
-  const main = page.locator('#main-settings-invitations');
-  await expect(main.getByText('Nessuna email viene inviata.', { exact: false })).toBeVisible();
+  const main = page.getByRole('main').and(page.locator('#main-settings-invitations'));
+  // Ignore retained, hidden route markup, but fail if two notices are actually visible.
+  const notice = main
+    .getByText('Nessuna email viene inviata.', { exact: false })
+    .filter({ visible: true });
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toBeVisible();
   const opener = main.getByRole('button', { name: 'Crea invito', exact: true });
+  await expect(opener).toBeEnabled();
   await opener.click();
   const dialog = page.getByRole('dialog', { name: 'Invita membro' });
   await dialog.getByRole('textbox', { name: 'Email' }).fill(email);
