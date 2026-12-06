@@ -387,3 +387,28 @@ describe('dirty drafts', () => {
     expect(screen.queryByText('discardTitle')).not.toBeInTheDocument();
   });
 });
+
+it('fits even a primary form sheet when the visual viewport shrinks', async () => {
+  const visual = new EventTarget() as EventTarget & { height: number; offsetTop: number };
+  visual.height = window.innerHeight;
+  visual.offsetTop = 0;
+  vi.stubGlobal('visualViewport', visual);
+  try {
+    const view = render(<TestHarness />);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.style.getPropertyValue('--sheet-keyboard-inset')).toBe('0px');
+    await act(async () => {
+      visual.height = 420;
+      visual.offsetTop = 22;
+      visual.dispatchEvent(new Event('resize'));
+    });
+    expect(dialog.style.getPropertyValue('--sheet-viewport-height')).toBe('420px');
+    expect(dialog.style.getPropertyValue('--sheet-keyboard-inset')).toBe(
+      `${Math.max(0, window.innerHeight - 442)}px`
+    );
+    view.unmount();
+    expect(dialog.style.getPropertyValue('--sheet-viewport-height')).toBe('');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

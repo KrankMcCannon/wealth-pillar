@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { requireUserAuth } from '@/lib/auth/page-auth';
-import { parseReturnTo, withReturnTo } from '@/lib/navigation/return-to';
+import { parseReportsReturnTo, withReturnTo } from '@/lib/navigation/return-to';
 import {
   getReportContributionsPage,
   parseReportContributionRequest,
@@ -18,11 +18,10 @@ async function Data({ params, searchParams }: Props) {
   const [{ currentUser }, raw] = await Promise.all([requireUserAuth(params), searchParams]);
   const request = parseReportContributionRequest(raw);
   if (!request) notFound();
-  const proposedBack = parseReturnTo({
-    get: (name) => (typeof raw[name] === 'string' ? raw[name] : null),
-  });
   const backHref =
-    proposedBack && /^\/reports(?:\?|$)/.test(proposedBack) ? proposedBack : '/reports';
+    parseReportsReturnTo({
+      get: (name) => (typeof raw[name] === 'string' ? raw[name] : null),
+    }) ?? '/reports';
   const data = await getReportContributionsPage(currentUser, request).catch((error: unknown) => {
     if (error instanceof Error && error.message === 'NOT_FOUND') notFound();
     throw error;

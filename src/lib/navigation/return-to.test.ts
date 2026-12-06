@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseHomeReturnTo, parseReturnTo, pathWithoutReturnTo, withReturnTo } from './return-to';
+import {
+  parseHomeReturnTo,
+  parseReportsReturnTo,
+  parseReturnTo,
+  pathWithoutReturnTo,
+  withReturnTo,
+} from './return-to';
 
 describe('withReturnTo', () => {
   it('appends a safe internal path as from', () => {
@@ -42,4 +48,24 @@ describe('parseHomeReturnTo', () => {
     expect(parseHomeReturnTo(new URLSearchParams({ from: '/home/another' }))).toBeUndefined();
     expect(parseHomeReturnTo(new URLSearchParams({ from: '//outside.test/home' }))).toBeUndefined();
   });
+});
+
+describe('parseReportsReturnTo', () => {
+  it.each([
+    '/reports',
+    '/reports/comparison?preset=weekly&member=u1',
+    '/reports/categories?preset=custom',
+    '/reports/cycles?preset=monthly',
+  ])('retains the authorized report route and its query: %s', (from) =>
+    expect(parseReportsReturnTo(new URLSearchParams({ from }))).toBe(from)
+  );
+
+  it.each([
+    '/reports/contributions',
+    '/reports/comparison/other',
+    '/settings',
+    '//example.org/reports',
+  ])('rejects invalid targets and nested detail loops: %s', (from) =>
+    expect(parseReportsReturnTo(new URLSearchParams({ from }))).toBeUndefined()
+  );
 });

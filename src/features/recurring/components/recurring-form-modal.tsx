@@ -34,7 +34,8 @@ import { toast } from '@/hooks/use-toast';
 import { useRecurringEditStore } from '../stores/recurring-edit-store';
 
 import { RecurringFormFields } from './recurring-form-fields';
-import { calculateDefaultAccountId, formatDateForInput } from './recurring-form-helpers';
+import { formatDateForInput } from './recurring-form-helpers';
+import { resolveScopedDraftAccount } from '@/features/accounts/utils/default-account-id';
 import {
   createRecurringSchema,
   type RecurringFormData,
@@ -123,23 +124,26 @@ function RecurringFormModalBody({
     });
   }, [accounts, watchedUserIds, currentUser.id]);
 
-  const defaultAccountId = useMemo(() => {
-    return calculateDefaultAccountId(
+  useEffect(() => {
+    if (!isOpen || isEditMode || !watchedUserIds?.length) return;
+    const next = resolveScopedDraftAccount(
+      watchedAccountId,
       watchedUserIds,
       filteredAccounts,
-      accounts,
-      currentUser,
       groupUsers
     );
-  }, [watchedUserIds, filteredAccounts, accounts, currentUser, groupUsers]);
-
-  useEffect(() => {
-    if (!isOpen || !defaultAccountId) return;
-
-    if (!isEditMode && defaultAccountId !== watchedAccountId) {
-      setValue('account_id', defaultAccountId);
+    if (next !== (watchedAccountId ?? '')) {
+      setValue('account_id', next, { shouldValidate: true });
     }
-  }, [isOpen, watchedUserIds, defaultAccountId, watchedAccountId, setValue, isEditMode]);
+  }, [
+    isOpen,
+    isEditMode,
+    watchedUserIds,
+    watchedAccountId,
+    filteredAccounts,
+    groupUsers,
+    setValue,
+  ]);
 
   return (
     <>
@@ -337,6 +341,7 @@ function RecurringFormModal({ isOpen, onClose, editId }: Readonly<RecurringFormM
   return (
     <EntityFormModal<RecurringFormData>
       isOpen={isOpen}
+      protectUnsavedChanges
       onClose={handleClose}
       title={title}
       schema={recurringSchema}
@@ -362,12 +367,12 @@ function RecurringFormModal({ isOpen, onClose, editId }: Readonly<RecurringFormM
       loadFailed={loadFailed}
       onRetryLoad={retryLoad}
       onSubmit={handleSubmit}
-      footer={(_, isSubmitting) => (
+      footer={(_, isSubmitting, { requestClose }) => (
         <EntityFormFooter
           isSubmitting={isSubmitting}
           disabled={loadFailed || !isReady}
           submitLabel={isEditMode ? t('buttons.saveChanges') : t('buttons.createSeries')}
-          onCancel={handleClose}
+          onCancel={requestClose}
           secondaryAction={
             isEditMode && editId ? (
               <button

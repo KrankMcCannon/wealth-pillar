@@ -1,11 +1,12 @@
 'use client';
 
 import { forwardRef, type ReactNode } from 'react';
+import type { PickerFieldBinding } from '../field-feedback';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formModalStyles as s } from '@/components/form/form-modal-styles';
 
-export interface ModalSelectorTriggerProps {
+export interface ModalSelectorTriggerProps extends Omit<PickerFieldBinding, 'ref'> {
   label: string;
   value: string;
   valueMuted?: boolean;
@@ -20,7 +21,7 @@ export const ModalSelectorTrigger = forwardRef<
   HTMLButtonElement,
   Readonly<ModalSelectorTriggerProps>
 >(function ModalSelectorTrigger(
-  { label, value, valueMuted = false, disabled, onClick, className, children, expanded },
+  { label, value, valueMuted = false, disabled, onClick, className, children, expanded, ...field },
   ref
 ) {
   const inner = (
@@ -34,6 +35,7 @@ export const ModalSelectorTrigger = forwardRef<
 
   return (
     <button
+      {...field}
       ref={ref}
       type="button"
       disabled={disabled}

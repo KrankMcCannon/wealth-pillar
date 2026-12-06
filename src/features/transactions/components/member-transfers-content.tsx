@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { withDeadline } from '@/lib/utils/with-deadline';
 import { useLocale, useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout';
 import { Button, Input } from '@/components/ui';
@@ -14,6 +15,8 @@ import {
   findPendingFinancialSlot,
   PendingFinancialSlotOccupiedError,
   runPendingFinancialOperation,
+  replayPendingFinancialOperation,
+  verifyPendingFinancialOperation,
   verifyRegisteredFinancialOperation,
   type PendingFinancialSlot,
 } from '@/lib/utils/pending-financial-operations';
@@ -43,8 +46,11 @@ export function MemberTransfersContent({
   const [amount, setAmount] = useState('');
   const [receivingSelection, setReceivingSelection] = useState<string | null>(null);
   const [intent, setIntent] = useState<MemberTransferInput | null>(null);
+  const [replayId, setReplayId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingFinancialSlot | null>(null);
-  const [registryReady, setRegistryReady] = useState(false);
+  const [registry, setRegistry] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [registryAttempt, setRegistryAttempt] = useState(0);
+  const registryReady = registry === 'ready';
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [receiveNotice, setReceiveNotice] = useState('');
@@ -54,19 +60,19 @@ export function MemberTransfersContent({
 
   useEffect(() => {
     let current = true;
-    findPendingFinancialSlot(scope, slot)
+    withDeadline(findPendingFinancialSlot(scope, slot))
       .then((operation) => {
         if (!current) return;
         setPending(operation ?? null);
-        setRegistryReady(true);
+        setRegistry('ready');
       })
       .catch(() => {
-        if (current) setNotice(t('registryUnavailable'));
+        if (current) setRegistry('failed');
       });
     return () => {
       current = false;
     };
-  }, [scope, t]);
+  }, [scope, registryAttempt]);
 
   useEffect(() => {
     if (intent) confirmHeading.current?.focus();
@@ -74,6 +80,7 @@ export function MemberTransfersContent({
 
   function prepare(event: React.FormEvent) {
     event.preventDefault();
+    if (!registryReady || locked.current) return;
     const clean = amount.trim().replace(',', '.');
     if (
       !/^\d{1,13}(?:\.\d{1,2})?$/.test(clean) ||
@@ -91,38 +98,68 @@ export function MemberTransfersContent({
     setIntent({ recipientId, sourceAccountId, amount: normalized });
   }
 
+  function refreshView() {
+    try {
+      router.refresh();
+    } catch {
+      // A stale view cannot undo a confirmed command or its receipt.
+    }
+  }
+
   async function send() {
-    if (!intent || locked.current) return;
+    if (!intent || !registryReady || locked.current) return;
     locked.current = true;
     setBusy(true);
     try {
-      const result = await runPendingFinancialOperation(
-        scope,
-        sendToMemberKind,
-        [intent],
-        (id) => sendToMemberAction(intent, id),
-        undefined,
-        slot
+      const execute = (id: string) => sendToMemberAction(intent, id);
+      const result = await withDeadline(
+        replayId || pending
+          ? replayPendingFinancialOperation(
+              scope,
+              sendToMemberKind,
+              [intent],
+              replayId ?? pending!.id,
+              execute,
+              replayId ? undefined : pending?.key
+            )
+          : runPendingFinancialOperation(
+              scope,
+              sendToMemberKind,
+              [intent],
+              execute,
+              setReplayId,
+              slot
+            )
       );
+      if (result.errorCode === 'RECOVERY_PAYLOAD_MISMATCH') {
+        setNotice(t('anotherPending'));
+        return;
+      }
       if (result.data) {
+        setReplayId(null);
         setReceipt(result.data);
         setPending(null);
         setIntent(null);
         setAmount('');
         setNotice('');
-        router.refresh();
+        refreshView();
       } else {
         const uncertain = result.errorCode === 'OUTCOME_UNKNOWN';
-        setPending(uncertain ? ((await findPendingFinancialSlot(scope, slot)) ?? null) : null);
+        if (uncertain) await recoverPendingSlot();
+        else setPending(null);
         setNotice(t(uncertain ? 'uncertain' : 'unavailable'));
-        if (!uncertain) setIntent(null);
+        if (!uncertain) {
+          setReplayId(null);
+          setIntent(null);
+        }
       }
     } catch (error) {
-      const saved =
-        error instanceof PendingFinancialSlotOccupiedError
-          ? error.operation
-          : await findPendingFinancialSlot(scope, slot).catch(() => undefined);
-      setPending(saved ?? null);
+      if (error instanceof PendingFinancialSlotOccupiedError) {
+        setPending(error.operation);
+        setNotice(t('anotherPending'));
+        return;
+      }
+      await recoverPendingSlot();
       setNotice(t('uncertain'));
     } finally {
       locked.current = false;
@@ -130,22 +167,46 @@ export function MemberTransfersContent({
     }
   }
 
+  async function recoverPendingSlot() {
+    try {
+      const existing = await withDeadline(findPendingFinancialSlot(scope, slot));
+      if (existing) setPending(existing);
+      else setRegistry('failed');
+    } catch {
+      setRegistry('failed');
+    }
+  }
+
   async function verify() {
-    if (!pending || locked.current) return;
+    if ((!pending && !(replayId && intent)) || locked.current) return;
     locked.current = true;
     setBusy(true);
     try {
-      const verified = await verifyRegisteredFinancialOperation<MemberTransferReceipt>(pending);
+      const verified = await withDeadline(
+        replayId && intent
+          ? verifyPendingFinancialOperation<MemberTransferReceipt>(
+              scope,
+              sendToMemberKind,
+              [intent],
+              replayId
+            )
+          : verifyRegisteredFinancialOperation<MemberTransferReceipt>(pending!)
+      );
       if (verified.status === 'committed') {
+        setReplayId(null);
         setPending(null);
         setIntent(null);
         setAmount('');
         setReceipt(verified.result.data);
         setNotice(verified.result.data ? '' : t('unavailable'));
-        router.refresh();
+        refreshView();
       } else {
-        setNotice(t('uncertain'));
+        setNotice(
+          t(verified.status === 'verification_failed' ? 'verificationFailed' : 'uncertain')
+        );
       }
+    } catch {
+      setNotice(t('verificationFailed'));
     } finally {
       locked.current = false;
       setBusy(false);
@@ -172,7 +233,7 @@ export function MemberTransfersContent({
       );
       if (result.data) {
         setReceivingSelection(null);
-        router.refresh();
+        refreshView();
       }
     } catch {
       setReceiveNotice(t('settingsUncertain'));
@@ -194,7 +255,24 @@ export function MemberTransfersContent({
         {!canSend && !intent && (
           <p>{t(options.accounts.length ? 'noRecipients' : 'noOwnAccount')}</p>
         )}
-        {pending && (
+        {registry === 'loading' && <p role="status">{t('registryChecking')}</p>}
+        {registry === 'failed' && (
+          <div className="space-y-2">
+            <p role="alert">{t('registryUnavailable')}</p>
+            <Button
+              variant="outline"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setRegistry('loading');
+                setRegistryAttempt((attempt) => attempt + 1);
+              }}
+            >
+              {t('retryRegistry')}
+            </Button>
+          </div>
+        )}
+        {(pending || replayId) && (
           <Button variant="outline" type="button" disabled={busy} onClick={verify}>
             {t('verify')}
           </Button>
@@ -253,21 +331,28 @@ export function MemberTransfersContent({
             <h3 ref={confirmHeading} tabIndex={-1} className="font-semibold">
               {t('confirmTitle')}
             </h3>
-            <p>
-              {t('summary', {
-                amount: eur.format(Number(intent.amount)),
-                senderAccount:
-                  options.accounts.find((a) => a.id === intent.sourceAccountId)?.name ??
-                  t('source'),
-                recipient:
-                  options.recipients.find((r) => r.id === intent.recipientId)?.name ??
-                  t('recipient'),
-              })}
-            </p>
-            <Button type="button" disabled={busy} onClick={send}>
-              {t(pending ? 'retrySame' : 'confirm')}
+            <dl className="grid gap-1">
+              <dt className="text-sm text-muted-foreground">{t('amount')}</dt>
+              <dd className="font-semibold tabular-nums">{eur.format(Number(intent.amount))}</dd>
+              <dt className="text-sm text-muted-foreground">{t('source')}</dt>
+              <dd className="wrap-break-word">
+                {options.accounts.find((a) => a.id === intent.sourceAccountId)?.name ?? t('source')}
+              </dd>
+              <dt className="text-sm text-muted-foreground">{t('recipient')}</dt>
+              <dd className="wrap-break-word">
+                {options.recipients.find((r) => r.id === intent.recipientId)?.name ??
+                  t('recipient')}
+              </dd>
+            </dl>
+            <Button type="button" disabled={!registryReady || busy} onClick={send}>
+              {t(pending || replayId ? 'retrySame' : 'confirm')}
             </Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setIntent(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || Boolean(replayId)}
+              onClick={() => setIntent(null)}
+            >
               {t('back')}
             </Button>
           </div>

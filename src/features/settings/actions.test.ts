@@ -107,6 +107,27 @@ describe('sendGroupInvitationAction', () => {
     expect(result.error).toBe('Permission denied');
     expect(createGroupInvitationUseCase).not.toHaveBeenCalled();
   });
+
+  it('creates an invitation for a same-group admin without exposing its token', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      id: 'u1',
+      group_id: 'g1',
+      role: 'admin',
+    } as never);
+    vi.mocked(createGroupInvitationUseCase).mockResolvedValue({
+      invitation_token: 'secret-token',
+      status: 'pending',
+    } as never);
+    await expect(sendGroupInvitationAction('g1', 'u1', 'invitee@example.com')).resolves.toEqual({
+      data: { status: 'pending' },
+      error: null,
+    });
+    expect(createGroupInvitationUseCase).toHaveBeenCalledExactlyOnceWith({
+      groupId: 'g1',
+      invitedByUserId: 'u1',
+      email: 'invitee@example.com',
+    });
+  });
 });
 
 describe('getGroupInvitationStatusAction', () => {

@@ -31,15 +31,15 @@ describe('report period details recovery', () => {
     expect(await screen.findByText('u1')).toBeInTheDocument();
     expect(loadReportPeriodsAction).toHaveBeenCalledTimes(2);
   });
-  it('filters a loaded admin dataset when the visible member changes, without fetching again', async () => {
-    vi.mocked(loadReportPeriodsAction).mockResolvedValue({
-      data: [{ userId: 'u1' }, { userId: 'u2' }] as never,
-      error: null,
-    });
+  it('re-queries the selected member and does not display rows from the older scope', async () => {
+    vi.mocked(loadReportPeriodsAction)
+      .mockResolvedValueOnce({ data: [{ userId: 'u1' }, { userId: 'u2' }] as never, error: null })
+      .mockResolvedValueOnce({ data: [{ userId: 'u2' }] as never, error: null });
     const view = render(<ReportPeriodsDetails {...props} />);
     expect(await screen.findByText('u1,u2')).toBeInTheDocument();
     view.rerender(<ReportPeriodsDetails {...props} scope="u2" />);
-    expect(screen.getByText('u2')).toBeInTheDocument();
-    expect(loadReportPeriodsAction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('u1,u2')).not.toBeInTheDocument();
+    expect(await screen.findByText('u2')).toBeInTheDocument();
+    expect(loadReportPeriodsAction).toHaveBeenLastCalledWith(props.window, 'u2');
   });
 });

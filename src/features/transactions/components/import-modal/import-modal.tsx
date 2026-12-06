@@ -1,11 +1,12 @@
 'use client';
 
-import { useFinancialCommand } from '@/hooks/use-financial-command';
+import { useImportCommit } from './use-import-commit';
+import { EXCLUDED_IMPORT_PRODUCT, resolveImportAccount } from './import-mapping';
 
 import { withDeadline, ActionTimeoutError } from '@/lib/utils/with-deadline';
 import { useCurrency } from '@/providers/currency-provider';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Upload } from 'lucide-react';
 import { useRouter } from '@/i18n/routing';
@@ -35,19 +36,10 @@ import {
   useRequiredGroupUsers,
 } from '@/hooks/use-required-user';
 import { useToast } from '@/hooks';
-import {
-  matchCategoryHint,
-  parseImportFile,
-  type ParseImportFileResult,
-  type BulkImportResult,
-} from '@/lib/import';
-import {
-  commitImportAction,
-  prepareImportAction,
-} from '@/features/transactions/actions/import-actions';
+import { matchCategoryHint, parseImportFile, type ParseImportFileResult } from '@/lib/import';
+import { prepareImportAction } from '@/features/transactions/actions/import-actions';
 import { toSelectOptions, sortSelectOptions } from '@/components/form/form-select';
-import { getDefaultAccountIdForUser } from '@/features/accounts/utils/default-account-id';
-import type { Account, User } from '@/lib/types';
+import type { Account } from '@/lib/types';
 import { ImportPreviewRow, type PreviewRow } from './import-preview-row';
 
 type ImportStep = 'upload' | 'mapping' | 'preview' | 'result';
@@ -75,7 +67,6 @@ interface GroupMappingFieldsProps {
   control: Control<ProductMappingForm>;
   setValue: UseFormSetValue<ProductMappingForm>;
   accounts: Account[];
-  groupUsers: User[];
   userOptions: Array<{ value: string; label: string }>;
   t: ReturnType<typeof useTranslations<'Transactions.ImportModal'>>;
 }
@@ -88,7 +79,6 @@ function GroupMappingFields({
   control,
   setValue,
   accounts,
-  groupUsers,
   userOptions,
   t,
 }: Readonly<GroupMappingFieldsProps>) {
@@ -104,7 +94,7 @@ function GroupMappingFields({
 
   const accountOptions = useMemo(
     () => [
-      { value: '__exclude__', label: t('mapping.excludeProduct') },
+      { value: EXCLUDED_IMPORT_PRODUCT, label: t('mapping.excludeProduct') },
       ...sortSelectOptions(
         toSelectOptions(
           userAccounts,
@@ -117,13 +107,10 @@ function GroupMappingFields({
   );
 
   useEffect(() => {
-    if (!accountId || accountId === '__exclude__') return;
+    if (!accountId || accountId === EXCLUDED_IMPORT_PRODUCT) return;
     if (userAccounts.some((account) => account.id === accountId)) return;
-    setValue(
-      accountField,
-      getDefaultAccountIdForUser(userId, accounts, groupUsers) || '__exclude__'
-    );
-  }, [accountField, accountId, accounts, groupUsers, setValue, userAccounts, userId]);
+    setValue(accountField, '', { shouldValidate: true });
+  }, [accountField, accountId, setValue, userAccounts]);
 
   return (
     <>
@@ -134,6 +121,7 @@ function GroupMappingFields({
         options={userOptions}
       />
       <ModalSelectField
+        key={userId}
         control={control}
         name={accountField}
         label={t('mapping.accountForProduct', { product: productLabel })}
@@ -148,8 +136,6 @@ function GroupMappingFields({
 }
 
 export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalProps>) {
-  const financialCommand = useFinancialCommand();
-
   const { format: formatCurrencyLocale } = useCurrency();
 
   const t = useTranslations('Transactions.ImportModal');
@@ -163,10 +149,20 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
   const categories = useCategories();
   const { toast } = useToast();
 
-  const [step, setStep] = useState<ImportStep>('upload');
+  const mappingFormId = useId();
+  const [draftStep, setStep] = useState<ImportStep>('upload');
   const [parseResult, setParseResult] = useState<ParseImportFileResult | null>(null);
   const [previewRows, setPreviewRows] = useState<PreviewRow[]>([]);
-  const [result, setResult] = useState<BulkImportResult | null>(null);
+  const refreshLedger = useCallback(() => router.refresh(), [router]);
+  const commit = useImportCommit(`${groupId}:${currentUser.id}`, isOpen, refreshLedger);
+  const {
+    status: commitStatus,
+    isWorking: writeBusy,
+    run: runCommit,
+    result,
+    reset: resetCommit,
+  } = commit;
+  const step = commitStatus === 'confirmed' ? 'result' : draftStep;
   const [isBusy, setIsBusy] = useState(false);
   const [fileName, setFileName] = useState('');
   const [previewStatus, setPreviewStatus] = useState('all');
@@ -175,8 +171,6 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
   const previewScrollRef = useRef<HTMLDivElement>(null);
 
   const defaultUserId = currentUser.id;
-  const defaultAccountId =
-    getDefaultAccountIdForUser(defaultUserId, accounts, groupUsers) || accounts[0]?.id || '';
 
   const mappingForm = useForm<ProductMappingForm>({
     defaultValues: {},
@@ -191,7 +185,6 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
     setStep('upload');
     setParseResult(null);
     setPreviewRows([]);
-    setResult(null);
     setIsBusy(false);
     setFileName('');
     setPreviewStatus('all');
@@ -201,8 +194,9 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
 
   const handleClose = useCallback(() => {
     resetState();
+    resetCommit();
     onClose();
-  }, [onClose, resetState]);
+  }, [onClose, resetState, resetCommit]);
 
   const handleFileChange = useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -220,7 +214,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
         const defaults: ProductMappingForm = {};
         for (const group of parsed.groups) {
           defaults[mappingUserField(group.productKey)] = defaultUserId;
-          defaults[mappingAccountField(group.productKey)] = defaultAccountId;
+          defaults[mappingAccountField(group.productKey)] = '';
         }
         mappingForm.reset(defaults);
         setStep('mapping');
@@ -239,7 +233,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
         setIsBusy(false);
       }
     },
-    [defaultAccountId, defaultUserId, mappingForm, t, tStatus, toast]
+    [defaultUserId, mappingForm, t, tStatus, toast]
   );
 
   const handlePrepare = mappingForm.handleSubmit(async (values) => {
@@ -250,10 +244,22 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
       const userByRowId = new Map<string, string>();
       const categoryHintByRowId = new Map<string, string | undefined>();
 
+      let missingMapping = false;
       for (const group of parseResult.groups) {
-        const accountId = values[mappingAccountField(group.productKey)];
+        const accountField = mappingAccountField(group.productKey);
+        const accountId = values[accountField];
         const userId = values[mappingUserField(group.productKey)];
-        if (!accountId || accountId === '__exclude__' || !userId) continue;
+        const mapping = resolveImportAccount(accounts, userId, accountId);
+        if (mapping === 'excluded') continue;
+        if (mapping === 'unassigned' || !accountId || !userId) {
+          mappingForm.setError(
+            accountField,
+            { message: t('mapping.chooseOrExclude') },
+            { shouldFocus: !missingMapping }
+          );
+          missingMapping = true;
+          continue;
+        }
 
         for (const row of group.rows) {
           if (row.amount <= 0) continue;
@@ -271,6 +277,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
         }
       }
 
+      if (missingMapping) return;
       if (preparedInputs.length === 0) {
         toast({ title: t('errors.noRows'), variant: 'destructive' });
         return;
@@ -332,63 +339,26 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
       return;
     }
 
-    setIsBusy(true);
-    try {
-      const response = await withDeadline(
-        financialCommand(
-          'commitImportAction',
-          [
-            {
-              group_id: groupId,
-              rows: selected.map((row) => ({
-                rowId: row.rowId,
-                account_id: row.account_id,
-                date: row.date,
-                description: row.description,
-                amount: row.amount,
-                type: row.type,
-                import_hash: row.import_hash,
-                occurrence_index: row.occurrence_index,
-                preparation_token: row.preparation_token,
-                category: row.category,
-                user_id: row.user_id,
-                ...(row.suggestedRecurringSeriesId
-                  ? { recurring_series_id: row.suggestedRecurringSeriesId }
-                  : {}),
-              })),
-            },
-          ],
-          (operationId, args) => commitImportAction(...args, operationId)
-        )
-      );
-
-      if (response.error || !response.data) {
-        toast({
-          title: t('errors.commitFailed'),
-          description: response.error ?? '',
-          variant: 'destructive',
-        });
-        return;
-      }
-
-      setResult(response.data);
-      setStep('result');
-      router.refresh();
-    } catch (error) {
-      toast({
-        title: t('errors.commitFailed'),
-        description:
-          error instanceof ActionTimeoutError
-            ? tStatus('timeout')
-            : error instanceof Error
-              ? error.message
-              : t('errors.generic'),
-        variant: 'destructive',
-      });
-    } finally {
-      setIsBusy(false);
-    }
-  }, [financialCommand, groupId, previewRows, router, t, tStatus, toast]);
+    await runCommit({
+      group_id: groupId,
+      rows: selected.map((row) => ({
+        rowId: row.rowId,
+        account_id: row.account_id,
+        date: row.date,
+        description: row.description,
+        amount: row.amount,
+        type: row.type,
+        import_hash: row.import_hash,
+        occurrence_index: row.occurrence_index,
+        preparation_token: row.preparation_token,
+        category: row.category,
+        user_id: row.user_id,
+        ...(row.suggestedRecurringSeriesId
+          ? { recurring_series_id: row.suggestedRecurringSeriesId }
+          : {}),
+      })),
+    });
+  }, [groupId, previewRows, runCommit, t, toast]);
 
   // Referential equality of unchanged rows is preserved by these updaters (see ImportPreviewRow),
   // which keeps the virtualized list from re-rendering rows the user didn't touch.
@@ -434,10 +404,41 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
       }}
       title={t('title')}
       isLoading={isBusy && step === 'upload'}
-      disableOutsideClose={isBusy}
+      disableOutsideClose={isBusy || writeBusy}
     >
       <ModalBody>
-        {step === 'upload' ? (
+        {commitStatus === 'checking' && <p role="status">{t('recovery.checking')}</p>}
+        {commitStatus === 'unavailable' && (
+          <section className="space-y-2">
+            <p role="alert">{t('recovery.unavailable')}</p>
+            <Button type="button" variant="outline" onClick={commit.retryRegistry}>
+              {t('recovery.retryCheck')}
+            </Button>
+          </section>
+        )}
+        {commitStatus === 'uncertain' && (
+          <section className="space-y-2">
+            <p role="status">{t('recovery.uncertain')}</p>
+            {!commit.canReplay && (
+              <p className="text-sm text-muted-foreground">{t('recovery.verifyOnly')}</p>
+            )}
+            <Button type="button" disabled={writeBusy} onClick={commit.verify}>
+              {t('recovery.verify')}
+            </Button>
+            {commit.canReplay && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={writeBusy}
+                onClick={() => commit.run()}
+              >
+                {t('recovery.replay')}
+              </Button>
+            )}
+          </section>
+        )}
+        {commitStatus === 'rejected' && <p role="alert">{t('recovery.rejected')}</p>}
+        {step === 'upload' && (commitStatus === 'ready' || commitStatus === 'rejected') ? (
           <ModalSection title={t('upload.title')}>
             <label
               htmlFor="import-file-input"
@@ -458,7 +459,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
         ) : null}
 
         {step === 'mapping' && parseResult ? (
-          <form className="flex flex-col gap-4" onSubmit={handlePrepare}>
+          <form id={mappingFormId} className="flex flex-col gap-4" onSubmit={handlePrepare}>
             <p className="text-sm text-muted-foreground">
               {t('mapping.fileLabel', { file: fileName, format: parseResult.format })}
             </p>
@@ -472,7 +473,6 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
                 control={mappingForm.control}
                 setValue={mappingForm.setValue}
                 accounts={accounts}
-                groupUsers={groupUsers}
                 userOptions={userOptions}
                 t={t}
               />
@@ -480,7 +480,8 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
           </form>
         ) : null}
 
-        {step === 'preview' ? (
+        {writeBusy && commitStatus !== 'uncertain' && <p role="status">{t('recovery.saving')}</p>}
+        {step === 'preview' && commitStatus !== 'uncertain' && !writeBusy ? (
           <div className="flex min-w-0 flex-col gap-3">
             <p
               ref={previewHeadingRef}
@@ -625,7 +626,7 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
         ) : null}
 
         {step === 'result' && result ? (
-          <div className="space-y-2 text-sm">
+          <div className="space-y-2 text-sm" role="status">
             <p>{t('result.inserted', { count: result.inserted })}</p>
             <p className="text-muted-foreground">
               {t('result.skipped', { count: result.skipped })}
@@ -645,12 +646,12 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
             >
               {t('actions.back')}
             </Button>
-            <Button type="button" onClick={handlePrepare} disabled={isBusy}>
+            <Button type="submit" form={mappingFormId} disabled={isBusy}>
               {isBusy ? <Spinner className="size-4" /> : t('actions.continue')}
             </Button>
           </>
         ) : null}
-        {step === 'preview' ? (
+        {step === 'preview' && commitStatus !== 'uncertain' && !writeBusy ? (
           <>
             <Button
               type="button"
@@ -660,12 +661,17 @@ export default function ImportModal({ isOpen, onClose }: Readonly<ImportModalPro
             >
               {t('actions.back')}
             </Button>
-            <Button type="button" onClick={handleCommit} disabled={isBusy || includedCount === 0}>
-              {isBusy ? (
-                <Spinner className="size-4" />
-              ) : (
-                t('actions.import', { count: includedCount })
-              )}
+            <Button
+              type="button"
+              onClick={handleCommit}
+              disabled={
+                isBusy ||
+                writeBusy ||
+                includedCount === 0 ||
+                !['ready', 'rejected'].includes(commitStatus)
+              }
+            >
+              {t('actions.import', { count: includedCount })}
             </Button>
           </>
         ) : null}

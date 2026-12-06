@@ -20,6 +20,7 @@ interface AccountFormFieldsProps {
   currentUserId: string;
   shouldDisableUserField: boolean;
   isSubmitting: boolean;
+  isEditMode: boolean;
 }
 
 export function AccountFormFields({
@@ -28,9 +29,10 @@ export function AccountFormFields({
   currentUserId,
   shouldDisableUserField,
   isSubmitting,
+  isEditMode,
 }: AccountFormFieldsProps) {
   const t = useTranslations('Accounts.FormModal');
-  const { control, setValue, watch } = form;
+  const { control, getFieldState, setValue, watch } = form;
   const accountType = watch('type');
 
   const accountTypes = [
@@ -74,8 +76,14 @@ export function AccountFormFields({
         options={accountTypes}
         onValueChange={(value) => {
           const selected = accountTypes.find((option) => option.value === value)?.value;
-          if (selected && selected !== accountType) {
-            setValue('liquidity', defaultLiquidityForType(selected), { shouldDirty: true });
+          if (
+            selected &&
+            selected !== accountType &&
+            !isEditMode &&
+            !getFieldState('liquidity').isDirty
+          ) {
+            // Suggest liquidity for a new account whose owner has not chosen it.
+            setValue('liquidity', defaultLiquidityForType(selected));
           }
         }}
         variant="cards"

@@ -1104,3 +1104,56 @@ it('loads recurring evidence only for the chosen group, member and eligible ledg
   });
   expect(scopedAdmin.map((row) => row.series.id)).toEqual([peerSeries]);
 });
+
+it('preserves imported notification movements and receipts without maintaining retired rules', async () => {
+  const created = await createTransactionAction({ ...input(), amount: 12.34 }, randomUUID());
+  expect(created.error).toBeNull();
+  const id = created.data!.id;
+  const importHash = 'notification:synthetic-retirement-fixture';
+  await client`update transactions set import_hash=${importHash} where id=${id}`;
+  await client`insert into categories(key,label,icon,color,group_id)
+    values('retirement_reclassified','Reclassified','Circle','#000000',${group})`;
+  const device = randomUUID();
+  await client`insert into bank_connections(id,user_id,group_id,account_id,name,token_hash)
+    values(${device},${actorId},${group},${account},'Historical fixture','not-a-real-credential')`;
+  await client`insert into bank_notification_events
+    (connection_id,user_id,group_id,account_id,fingerprint,payload,parsed,status,transaction_id)
+    values(${device},${actorId},${group},${account},'historical-fingerprint',
+    '{"provider":"revolut"}','{"description":"Historical merchant"}','imported',${id})`;
+
+  const kind = 'reviewBankNotificationAction';
+  const operationId = randomUUID();
+  const historicalReceipt = { data: { id, accountBalances: { [account]: -12.34 } }, error: null };
+  await executeFinancialOperation({
+    actor,
+    kind,
+    operationId,
+    payload: ['historical event'],
+    execute: async () => historicalReceipt,
+  });
+
+  expect(
+    (await updateTransactionAction(id, { category: 'missing_category' }, randomUUID())).error
+  ).toBeTruthy();
+  const updated = await updateTransactionAction(
+    id,
+    { category: 'retirement_reclassified' },
+    randomUUID()
+  );
+  expect(updated).toMatchObject({
+    error: null,
+    data: { id, category: 'retirement_reclassified', accountBalances: { [account]: -12.34 } },
+  });
+  const rows = await client`select id, import_hash, amount::text, category from transactions`;
+  expect(rows).toEqual([
+    { id, import_hash: importHash, amount: '12.34', category: 'retirement_reclassified' },
+  ]);
+  expect(await client`select transaction_id from bank_notification_events`).toEqual([
+    { transaction_id: id },
+  ]);
+  expect(await client`select id from bank_merchant_rules`).toHaveLength(0);
+  expect(await readFinancialOperation(actor, kind, operationId)).toEqual({
+    status: 'committed',
+    result: historicalReceipt,
+  });
+});

@@ -972,7 +972,7 @@ export const categoryUsageStats = pgView('category_usage_stats', {
     sql`WITH budget_categories AS ( SELECT budget_categories.category_key FROM budget_categories ), transaction_categories AS ( SELECT transactions.category AS category_key FROM transactions WHERE transactions.category IS NOT NULL ) SELECT c.id, c.key, c.label, c.icon, c.color, COALESCE(budget_usage.usage_count, 0::bigint) + COALESCE(transaction_usage.usage_count, 0::bigint) AS total_usage, COALESCE(budget_usage.usage_count, 0::bigint) AS budget_usage, COALESCE(transaction_usage.usage_count, 0::bigint) AS transaction_usage FROM categories c LEFT JOIN ( SELECT budget_categories.category_key, count(*) AS usage_count FROM budget_categories GROUP BY budget_categories.category_key) budget_usage ON c.key = budget_usage.category_key LEFT JOIN ( SELECT transaction_categories.category_key, count(*) AS usage_count FROM transaction_categories GROUP BY transaction_categories.category_key) transaction_usage ON c.key = transaction_usage.category_key::text`
   );
 
-// Device secrets never leave the server. Only their SHA-256 digests are stored.
+// Retired bank-notification storage: schema mirror only until a separate reviewed cleanup.
 export const bankConnections = pgTable(
   'bank_connections',
   {
@@ -1028,8 +1028,8 @@ export const bankNotificationEvents = pgTable(
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
     fingerprint: text().notNull(),
-    payload: jsonb().$type<import('@/lib/bank-notifications/parser').BankNotification | null>(),
-    parsed: jsonb().$type<import('@/lib/bank-notifications/parser').ParsedNotification | null>(),
+    payload: jsonb(),
+    parsed: jsonb(),
     category: text(),
     status: text().notNull().default('pending'),
     reason: text(),

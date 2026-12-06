@@ -244,7 +244,7 @@ export function EntityFormModal<TInput extends FieldValues, TOutput extends Fiel
           disableOutsideClose || blockedClose || Boolean(step) || dirtyDraft || discardOpen
         }
         repositionInputs={!step && repositionInputs}
-        fitVisualViewport={Boolean(step)}
+        fitVisualViewport={Boolean(step) || !repositionInputs}
         isLoading={isLoading}
         {...wrapperProps}
         showCloseButton={!step && (wrapperProps?.showCloseButton ?? true)}

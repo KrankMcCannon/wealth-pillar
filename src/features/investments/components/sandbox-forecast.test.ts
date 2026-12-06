@@ -1,30 +1,44 @@
 import { describe, it, expect } from 'vitest';
-import { buildForecastSeries, clampAmount, clampRate, clampYears } from './sandbox-forecast-tab';
+import { buildForecastSeries, parseForecastInput } from '../utils/forecast';
 
-describe('sandbox forecast clamps', () => {
-  it('clamps amount within bounds', () => {
-    expect(clampAmount('invalid', 100)).toBe(100);
-    expect(clampAmount('-5', 100)).toBe(0);
-    expect(clampAmount('2000000000000000', 100)).toBe(1e12);
+describe('forecast inputs', () => {
+  it.each([
+    ['125,50', 'it'],
+    ['125.50', 'en'],
+  ])('parses %s using the %s locale', (input, locale) => {
+    expect(parseForecastInput(input, 'amount', locale)).toEqual({ kind: 'value', value: 125.5 });
   });
 
-  it('clamps years within bounds', () => {
-    expect(clampYears('0', 10)).toBe(1);
-    expect(clampYears('999', 10)).toBe(80);
+  it('does not turn blank or unfinished input into a different scenario', () => {
+    expect(parseForecastInput('', 'amount', 'it')).toEqual({ kind: 'empty' });
+    expect(parseForecastInput('125,', 'amount', 'it')).toEqual({ kind: 'intermediate' });
+    expect(parseForecastInput('-', 'rate', 'en')).toEqual({ kind: 'intermediate' });
+    expect(parseForecastInput('0', 'amount', 'en')).toEqual({ kind: 'value', value: 0 });
   });
 
-  it('clamps rate within bounds', () => {
-    expect(clampRate('-100', 7)).toBe(-50);
-    expect(clampRate('100', 7)).toBe(50);
+  it('checks bounds instead of silently clamping values', () => {
+    expect(parseForecastInput('0', 'years', 'en')).toEqual({ kind: 'range' });
+    expect(parseForecastInput('999', 'years', 'en')).toEqual({ kind: 'range' });
+    expect(parseForecastInput('51', 'rate', 'it')).toEqual({ kind: 'range' });
+    expect(parseForecastInput('1000000000001', 'amount', 'it')).toEqual({ kind: 'range' });
+    expect(parseForecastInput('-50,0', 'rate', 'it')).toEqual({ kind: 'value', value: -50 });
+    expect(parseForecastInput('80', 'years', 'en')).toEqual({ kind: 'value', value: 80 });
+  });
+
+  it('rejects ambiguous grouping, scientific notation, partial years and extra decimals', () => {
+    expect(parseForecastInput('1.234', 'amount', 'it')).toEqual({ kind: 'format' });
+    expect(parseForecastInput('1e3', 'amount', 'en')).toEqual({ kind: 'format' });
+    expect(parseForecastInput('1.5', 'years', 'en')).toEqual({ kind: 'format' });
+    expect(parseForecastInput('12,345', 'amount', 'it')).toEqual({ kind: 'format' });
   });
 });
 
 describe('buildForecastSeries', () => {
-  it('applies compound growth', () => {
-    const data = buildForecastSeries(1000, 2, 10);
+  it('applies compound growth without discarding cents before display', () => {
+    const data = buildForecastSeries(125.5, 2, 10);
     expect(data).toHaveLength(3);
-    expect(data[0]?.amount).toBe(1000);
-    expect(data[1]?.amount).toBe(1100);
-    expect(data[2]?.amount).toBe(1210);
+    expect(data[0]?.amount).toBe(125.5);
+    expect(data[1]?.amount).toBeCloseTo(138.05);
+    expect(data[2]?.amount).toBeCloseTo(151.855);
   });
 });

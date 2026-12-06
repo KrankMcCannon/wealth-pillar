@@ -37,7 +37,7 @@ test('shows the requested filter and pending feedback, then restores filters wit
 });
 
 test('offers last calendar year and opens empty dates in the current month', async ({ page }) => {
-  await page.goto('/it/reports?preset=monthly');
+  await page.goto('/it/reports/comparison?preset=monthly');
   await page.getByRole('button', { name: 'Altro', exact: true }).click();
   await page.getByRole('button', { name: 'Anno scorso', exact: true }).click();
   await expect(page).toHaveURL(/preset=last_year/);
@@ -54,7 +54,7 @@ test('offers last calendar year and opens empty dates in the current month', asy
   );
 });
 
-test('shows custom dates and only fetches budget-period details after expansion', async ({
+test('shows custom dates and only fetches budget-period details on the cycles route', async ({
   page,
 }) => {
   let detailRequests = 0;
@@ -72,7 +72,9 @@ test('shows custom dates and only fetches budget-period details after expansion'
   expect(detailRequests).toBe(0);
   await page.screenshot({ path: test.info().outputPath('reports-custom-mobile.png') });
   const cycles = page.locator('#budget-periods');
-  await cycles.locator('summary').click();
+  await page.getByRole('link', { name: 'Cicli budget' }).click();
+  await expect(page).toHaveURL(/\/reports\/cycles\?/);
+  await expect(cycles).toBeVisible();
   await expect.poll(() => detailRequests).toBe(1);
   await expect(
     page.getByText('Caricamento dei periodi budget…', { exact: true })
@@ -80,8 +82,8 @@ test('shows custom dates and only fetches budget-period details after expansion'
   await expect(
     page.getByText('Periodi non disponibili. Riprova.', { exact: true })
   ).not.toBeVisible();
-  await cycles.locator('summary').click();
-  await expect(cycles).not.toHaveAttribute('open');
+  await page.goBack();
+  await expect(cycles).toHaveCount(0);
 });
 
 test('keeps report bounds on category drill-down and return', async ({ page }) => {
@@ -91,16 +93,17 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
     'true'
   );
   const comparisonLink = page.getByRole('link', { name: 'Confronto spese per date' });
-  await expect(comparisonLink).toHaveAttribute('href', '#reports-spending-comparison');
-  await expect(page.locator('#budget-periods summary')).toHaveText('Cicli budget');
-  await expect(page.locator('#budget-periods')).not.toHaveAttribute('open');
+  await expect(comparisonLink).toHaveAttribute('href', '/it/reports/comparison?preset=monthly');
+  await expect(page.getByRole('link', { name: 'Cicli budget' })).toHaveAttribute(
+    'href',
+    '/it/reports/cycles?preset=monthly'
+  );
   const topExpenses = page.getByRole('region', { name: 'Dove spendi di più' });
   await expect(topExpenses).toBeVisible();
   await expect(topExpenses.getByText(/% delle spese/).first()).toBeVisible();
   await expect(topExpenses.getByRole('progressbar')).toHaveCount(0);
   const changes = page.getByRole('region', { name: 'Come sono cambiate le spese' });
-  await expect(changes).toBeVisible();
-  await expect(changes.getByText('A pari giorni')).toBeVisible();
+  await expect(changes).toHaveCount(0);
   const summary = page.getByRole('region', { name: 'Saldo del periodo' });
   await expect(summary).toBeVisible();
   await expect(summary.getByRole('meter')).toHaveCount(0);
@@ -109,7 +112,7 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
   ).toBeVisible();
   expect(
     await summary.evaluate((node) => {
-      const comparison = document.getElementById('reports-spending-comparison');
+      const comparison = document.querySelector('a[href*="/reports/comparison"]');
       return Boolean(
         comparison && node.compareDocumentPosition(comparison) & Node.DOCUMENT_POSITION_FOLLOWING
       );
@@ -134,11 +137,14 @@ test('keeps report bounds on category drill-down and return', async ({ page }) =
     'aria-pressed',
     'true'
   );
+  await comparisonLink.click();
+  await expect(page).toHaveURL(/\/reports\/comparison\?/);
+  await expect(changes.getByText('A pari giorni')).toBeVisible();
   const driver = changes.getByRole('link', { name: /^Movimenti di E2E Food,/ });
   // When the previous month is shorter, today's rows may deliberately be
   // outside the matched range. A fixed custom day always includes the seed.
   const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
-  await page.goto(`/it/reports?preset=custom&customStart=${day}&customEnd=${day}`);
+  await page.goto(`/it/reports/comparison?preset=custom&customStart=${day}&customEnd=${day}`);
   await expect(changes.getByText(/in più$/).first()).toBeVisible();
   await expect(changes).not.toContainText(/\+\s*\d/);
   const minimumContrast = await changes.evaluate((panel) => {

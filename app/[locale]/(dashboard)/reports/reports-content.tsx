@@ -1,12 +1,11 @@
 'use client';
 
 import { use, useCallback, useMemo, useState, useTransition } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useRouter, usePathname } from '@/i18n/routing';
+import { useRouter, usePathname, Link } from '@/i18n/routing';
 import { HomeDashboardMain } from '@/components/layout';
 import { usePageHeader } from '@/hooks/use-page-header';
-import type { ReportsPageData } from '@/server/use-cases/pages/reports-page.use-case';
+import type { ReportsPageData, ReportsView } from '@/server/use-cases/pages/reports-page.use-case';
 import type { User } from '@/lib/types';
 import { stitchReports } from '@/styles/home-design-foundation';
 import { SectionDisclosure } from '@/components/shared/section-disclosure';
@@ -31,6 +30,7 @@ import type {
 } from '@/features/reports/utils/reporting-window';
 
 interface ReportsContentProps {
+  view?: ReportsView;
   currentUser: User;
   groupUsers: User[];
   reportsBundlePromise: Promise<ReportsPageData>;
@@ -40,6 +40,7 @@ interface ReportsContentProps {
 }
 
 export default function ReportsContent({
+  view = 'overview',
   currentUser,
   groupUsers,
   reportsBundlePromise,
@@ -75,23 +76,7 @@ export default function ReportsContent({
     setTimeSelection({ applied: appliedTime, value: appliedTime });
   }
   const requestedTime = timeSelection.value;
-  const searchParams = useSearchParams();
   const selectedScope = data.scope;
-  const insightsOpen = searchParams.get('periods') === 'open';
-
-  const handleInsightsToggle = useCallback(
-    (open: boolean) => {
-      if (open === insightsOpen) return;
-      const query = buildReportsSearchQuery({
-        preset,
-        customRange,
-        scope: selectedScope,
-        periodsOpen: open,
-      });
-      window.history.pushState(null, '', `?${query}`);
-    },
-    [preset, customRange, selectedScope, insightsOpen]
-  );
 
   const pushTimeParams = useCallback(
     (next: { preset?: ReportsTimePreset; customStart?: string; customEnd?: string }) => {
@@ -106,7 +91,6 @@ export default function ReportsContent({
         preset: nextPreset,
         customRange: nextCustom,
         scope: selectedScope,
-        periodsOpen: insightsOpen,
       });
       setTimeSelection({
         applied: appliedTime,
@@ -116,7 +100,7 @@ export default function ReportsContent({
         router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
       });
     },
-    [pathname, preset, customRange, selectedScope, insightsOpen, router, appliedTime]
+    [pathname, preset, customRange, selectedScope, router, appliedTime]
   );
 
   const handlePresetChange = useCallback(
@@ -136,35 +120,35 @@ export default function ReportsContent({
         preset,
         customRange,
         scope: next,
-        periodsOpen: insightsOpen,
       });
       startTransition(() => router.push(`${pathname}?${query}`, { scroll: false }));
     },
-    [
-      currentUser.role,
-      selectedScope,
-      groupUsers,
-      preset,
-      customRange,
-      insightsOpen,
-      router,
-      pathname,
-    ]
+    [currentUser.role, selectedScope, groupUsers, preset, customRange, router, pathname]
   );
 
   const section = data.section;
-  const here = pathWithoutReturnTo(
-    '/reports',
-    buildReportsSearchQuery({
-      preset,
-      customRange,
-      scope: selectedScope,
-      periodsOpen: insightsOpen,
-    })
-  );
+  const reportQuery = buildReportsSearchQuery({
+    preset,
+    customRange,
+    scope: selectedScope,
+  });
+  const here = pathWithoutReturnTo(pathname, reportQuery);
+  const overviewHref = pathWithoutReturnTo('/reports', reportQuery);
+  const comparisonHref = pathWithoutReturnTo('/reports/comparison', reportQuery);
+  const categoriesHref = pathWithoutReturnTo('/reports/categories', reportQuery);
+  const cyclesHref = pathWithoutReturnTo('/reports/cycles', reportQuery);
 
   usePageHeader({
-    title: t('headerTitle'),
+    title: t(
+      view === 'overview'
+        ? 'headerTitle'
+        : view === 'comparison'
+          ? 'dateComparisonEntry'
+          : view === 'categories'
+            ? 'categoryPageTitle'
+            : 'budgetCyclesEntry'
+    ),
+    ...(view === 'overview' ? {} : { showBack: true, backHref: overviewHref }),
   });
 
   return (
@@ -206,41 +190,15 @@ export default function ReportsContent({
       </div>
       <HomeDashboardMain id="main-reports" ariaBusy={isPending} className="pt-2">
         <div className={stitchReports.sectionStack}>
-          <ReportsHero
-            netFlow={section.netFlow}
-            income={section.income}
-            expenses={section.expenses}
-          />
-
-          <a
-            href="#reports-spending-comparison"
-            className="inline-flex min-h-11 w-fit items-center rounded-sm text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {t('dateComparisonEntry')}
-          </a>
-          <div className="min-w-0 space-y-4">
-            <TopExpensesRanking
-              items={section.topExpenses}
-              hrefForCategory={(categoryKey, categoryId) =>
-                withReturnTo(
-                  buildReportsCategoryTransactionsHref({
-                    preset,
-                    customRange,
-                    scope: selectedScope,
-                    categoryKey,
-                    categoryId,
-                    window: data.currentWindow,
-                  }),
-                  here
-                )
-              }
+          {view === 'overview' ? (
+            <ReportsHero
+              netFlow={section.netFlow}
+              income={section.income}
+              expenses={section.expenses}
             />
-
-            <div
-              id="reports-spending-comparison"
-              tabIndex={-1}
-              className="min-w-0 scroll-mt-36 focus-visible:outline-2 focus-visible:outline-ring"
-            >
+          ) : null}
+          {view === 'comparison' ? (
+            <div id="reports-spending-comparison" className="min-w-0">
               {data.comparison && data.comparisonWindow && data.comparisonCurrentWindow ? (
                 <ReportSpendingChanges
                   comparison={data.comparison}
@@ -286,57 +244,93 @@ export default function ReportsContent({
                 </section>
               )}
             </div>
-          </div>
-
-          <ReserveSection
-            savings={section.netSavings}
-            movementsHref={withReturnTo(
-              buildReportsReserveTransactionsHref({
-                preset,
-                customRange,
-                scope: selectedScope,
-                window: data.currentWindow,
-              }),
-              here
-            )}
-          />
-
-          <div className="min-w-0 divide-y divide-border/40 rounded-xl border border-border/60 px-3">
-            <SectionDisclosure
-              id="budget-periods"
-              label={t('budgetCyclesEntry')}
-              className="scroll-mt-36"
-              open={insightsOpen}
-              onToggle={(event) => handleInsightsToggle(event.currentTarget.open)}
-            >
-              {insightsOpen ? (
-                <div className="flex flex-col gap-3">
-                  <ReportPeriodsDetails
-                    key={`${data.currentWindow.start}:${data.currentWindow.end}`}
-                    window={data.currentWindow}
-                    scope={selectedScope}
-                    users={groupUsers}
-                    viewerId={currentUser.id}
-                    hrefForPeriod={(period) =>
-                      buildReportsPeriodHref({
-                        periodId: period.id,
-                        preset,
-                        customRange,
-                        scope: selectedScope,
-                        periodsOpen: insightsOpen,
-                      })
-                    }
-                  />
-                </div>
-              ) : null}
-            </SectionDisclosure>
-            <SectionDisclosure label={t('accountDetailsTitle')}>
-              <AccountBreakdownSection
-                rows={section.accountBreakdown}
-                totalWealth={section.totalWealth}
+          ) : view !== 'cycles' ? (
+            <TopExpensesRanking
+              items={section.topExpenses}
+              {...(view === 'overview'
+                ? {
+                    previewHref: data.categoryPreview?.hasMore ? categoriesHref : undefined,
+                    positiveCents: data.categoryPreview?.positiveCents,
+                  }
+                : { fullList: true })}
+              hrefForCategory={(categoryKey, categoryId) =>
+                withReturnTo(
+                  buildReportsCategoryTransactionsHref({
+                    preset,
+                    customRange,
+                    scope: selectedScope,
+                    categoryKey,
+                    categoryId,
+                    window: data.currentWindow,
+                  }),
+                  here
+                )
+              }
+            />
+          ) : (
+            <section id="budget-periods" aria-labelledby="report-cycles-title">
+              <h2 id="report-cycles-title" className="sr-only">
+                {t('budgetCyclesEntry')}
+              </h2>
+              <ReportPeriodsDetails
+                key={`${data.currentWindow.start}:${data.currentWindow.end}`}
+                window={data.currentWindow}
+                scope={selectedScope}
+                users={groupUsers}
+                viewerId={currentUser.id}
+                hrefForPeriod={(period) =>
+                  withReturnTo(
+                    buildReportsPeriodHref({
+                      periodId: period.id,
+                      preset,
+                      customRange,
+                      scope: selectedScope,
+                    }),
+                    here
+                  )
+                }
               />
-            </SectionDisclosure>
-          </div>
+            </section>
+          )}
+          {view === 'overview' ? (
+            <>
+              <Link
+                href={comparisonHref}
+                prefetch={false}
+                className="inline-flex min-h-11 w-fit items-center rounded-sm text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {t('dateComparisonEntry')}
+              </Link>
+              <ReserveSection
+                savings={section.netSavings}
+                movementsHref={withReturnTo(
+                  buildReportsReserveTransactionsHref({
+                    preset,
+                    customRange,
+                    scope: selectedScope,
+                    window: data.currentWindow,
+                  }),
+                  here
+                )}
+              />
+
+              <div className="min-w-0 divide-y divide-border/40 rounded-xl border border-border/60 px-3">
+                <Link
+                  href={cyclesHref}
+                  prefetch={false}
+                  className="inline-flex min-h-11 w-full items-center py-2 text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {t('budgetCyclesEntry')}
+                </Link>
+                <SectionDisclosure label={t('accountDetailsTitle')}>
+                  <AccountBreakdownSection
+                    rows={section.accountBreakdown}
+                    totalWealth={section.totalWealth}
+                  />
+                </SectionDisclosure>
+              </div>
+            </>
+          ) : null}
         </div>
       </HomeDashboardMain>
     </div>

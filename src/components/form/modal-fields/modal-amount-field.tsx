@@ -8,6 +8,7 @@ import { useCurrency } from '@/providers/currency-provider';
 import { formModalStyles as s } from '@/components/form/form-modal-styles';
 import { ModalFormField } from './modal-form-field';
 import { ModalFieldError } from './modal-field-error';
+import { useFieldFeedback } from '../field-feedback';
 
 export interface ModalAmountFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
   control: Control<T, unknown, TOutput>;
@@ -35,37 +36,37 @@ export function ModalAmountField<T extends FieldValues, TOutput extends FieldVal
 }: Readonly<ModalAmountFieldProps<T, TOutput>>) {
   const preferred = useCurrency();
   const {
-    field,
+    field: { value, onChange, onBlur, name: fieldName, ref: registerInput },
     fieldState: { error },
   } = useController({ control, name });
   const accountingInput = inputCurrency === 'EUR';
   const inputCode = accountingInput ? 'EUR' : preferred.currency;
   const resolvedLabel = `${label ?? ''}${accountingInput && preferred.currency !== 'EUR' ? ' (EUR)' : ''}`;
   const Input = accountingInput ? FormCurrencyInput : ConvertedCurrencyInput;
-  const amount = parseDecimal(String(field.value ?? ''));
+  const amount = parseDecimal(String(value ?? ''));
   const counterpart =
     accountingInput && preferred.currency !== 'EUR' && Number.isFinite(amount) ? (
       <p className="px-4 pb-2 text-xs text-muted-foreground" aria-live="polite">
         ≈ {preferred.format(amount)}
       </p>
     ) : null;
-  const fieldId = String(name);
-  const errorId = `${fieldId}-error`;
-  const handleChange = field.onChange;
+  const { id: fieldId, errorId, attributes } = useFieldFeedback(error?.message);
 
   const input = (
     <Input
       id={fieldId}
-      value={field.value ?? ''}
-      onChange={handleChange}
+      value={value ?? ''}
+      onChange={onChange}
       placeholder={placeholder}
       disabled={disabled}
       className={variant === 'inline' ? s.field.textInput : s.amountInput}
       showSymbol={false}
       bare
       autoComplete="off"
-      aria-invalid={error ? true : undefined}
-      aria-describedby={error?.message ? errorId : undefined}
+      {...attributes}
+      ref={registerInput}
+      name={fieldName}
+      onBlur={onBlur}
       {...(decimals !== undefined ? { decimals } : {})}
     />
   );

@@ -71,11 +71,12 @@ export function ModalWrapper({
   const tCommon = useTranslations('Common');
   const DrawerRoot = nested ? DrawerNested : Drawer;
   const isAlert = presentation === 'alert';
-  const contentRef = React.useRef<HTMLDivElement>(null);
+  // The drawer portal can mount after this component's first effect. Track
+  // its node so the viewport listener also binds when the portal arrives.
+  const [content, setContent] = React.useState<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     const viewport = window.visualViewport;
-    const content = contentRef.current;
     if (!fitVisualViewport || !isOpen || !viewport || !content) return;
 
     function update() {
@@ -94,7 +95,7 @@ export function ModalWrapper({
       content.style.removeProperty('--sheet-viewport-height');
       content.style.removeProperty('--sheet-keyboard-inset');
     };
-  }, [fitVisualViewport, isOpen]);
+  }, [content, fitVisualViewport, isOpen]);
 
   const handleOpenChange = React.useCallback(
     (open: boolean) => {
@@ -115,7 +116,7 @@ export function ModalWrapper({
       shouldScaleBackground={false}
     >
       <DrawerContent
-        ref={contentRef}
+        ref={setContent}
         {...(contentId ? { id: contentId } : {})}
         onEscapeKeyDown={onEscapeKeyDown}
         onPointerDownOutside={onPointerDownOutside}

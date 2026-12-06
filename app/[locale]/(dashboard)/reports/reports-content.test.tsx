@@ -1,29 +1,17 @@
 import { Suspense } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/lib/types';
-import type { ReportsPageData } from '@/server/use-cases/pages/reports-page.use-case';
+import type { ReportsPageData, ReportsView } from '@/server/use-cases/pages/reports-page.use-case';
 import ReportsContent from './reports-content';
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock('next/navigation', async () => {
-  const { useSyncExternalStore } = await import('react');
-  return {
-    useSearchParams: () =>
-      new URLSearchParams(
-        useSyncExternalStore(
-          (listener) => {
-            window.addEventListener('popstate', listener);
-            return () => window.removeEventListener('popstate', listener);
-          },
-          () => window.location.search
-        )
-      ),
-  };
-});
 vi.mock('@/i18n/routing', () => ({
   useRouter: () => ({ push }),
-  usePathname: () => '/reports',
+  usePathname: () => window.location.pathname.replace(/^\/it/, ''),
+  Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
@@ -79,7 +67,7 @@ const data = {
   comparison: null,
 } as unknown as ReportsPageData;
 
-async function mountReports(role: User['role'] = 'admin') {
+async function mountReports(role: User['role'] = 'admin', viewMode?: ReportsView) {
   function ui(scope = role === 'member' ? 'viewer' : 'all') {
     return (
       <Suspense fallback="loading">
@@ -88,6 +76,7 @@ async function mountReports(role: User['role'] = 'admin') {
           groupUsers={[{ id: 'member-9' } as User, { id: 'viewer' } as User]}
           reportsBundlePromise={Promise.resolve({ ...data, scope })}
           initialPreset="monthly"
+          {...(viewMode ? { view: viewMode } : {})}
         />
       </Suspense>
     );
@@ -110,54 +99,44 @@ describe('Reports insights navigation', () => {
   beforeEach(() => {
     push.mockClear();
     window.history.replaceState(null, '', '/it/reports?preset=monthly');
-    // Next integrates the native history API with useSearchParams.
-    for (const method of ['pushState', 'replaceState'] as const) {
-      const original = window.history[method].bind(window.history);
-      vi.spyOn(window.history, method).mockImplementation((...args) => {
-        original(...args);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      });
-    }
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('serializes opening/closing, preserves locale and retains expansion through member and time changes', async () => {
+  it('links to separate comparison and cycle routes without rendering their detail', async () => {
     await mountReports();
     expect(screen.getByRole('link', { name: 'dateComparisonEntry' })).toHaveAttribute(
       'href',
-      '#reports-spending-comparison'
+      '/reports/comparison?preset=monthly'
+    );
+    expect(screen.getByRole('link', { name: 'budgetCyclesEntry' })).toHaveAttribute(
+      'href',
+      '/reports/cycles?preset=monthly'
     );
     expect(screen.getByText('accountDetailsTitle')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Period' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('budgetCyclesEntry'));
-    await waitFor(() => expect(window.location.search).toContain('periods=open'));
-    expect(window.location.pathname).toBe('/it/reports');
-    expect(screen.getByRole('link', { name: 'Period' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('periods=open')
-    );
     fireEvent.click(screen.getByRole('button', { name: 'Select member' }));
-    expect(push).toHaveBeenCalledWith('/reports?preset=monthly&member=member-9&periods=open', {
-      scroll: false,
-    });
+    expect(push).toHaveBeenCalledWith('/reports?preset=monthly&member=member-9', { scroll: false });
     expect(screen.getByLabelText('Selected member')).toHaveTextContent('all');
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
-    expect(push).toHaveBeenCalledWith('/reports?preset=weekly&periods=open', { scroll: false });
-    fireEvent.click(screen.getByText('budgetCyclesEntry'));
-    await waitFor(() => expect(window.location.search).not.toContain('periods='));
-    expect(screen.queryByRole('link', { name: 'Period' })).toBeNull();
   });
 
-  it('restores expansion from a shared URL and follows browser back/forward navigation', async () => {
-    window.history.replaceState(null, '', '/it/reports?preset=monthly&periods=open');
-    await mountReports();
-    expect(screen.getByRole('link', { name: 'Period' })).toBeInTheDocument();
-    fireEvent.click(screen.getByText('budgetCyclesEntry'));
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Period' })).toBeNull());
-    act(() => window.history.back());
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Period' })).toBeInTheDocument());
-    act(() => window.history.forward());
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Period' })).toBeNull());
+  it('returns from cycle detail to the filter context and applies new filters on the cycles route', async () => {
+    window.history.replaceState(null, '', '/it/reports/cycles?preset=monthly');
+    await mountReports('admin', 'cycles');
+    const href = screen.getByRole('link', { name: 'Period' }).getAttribute('href')!;
+    const detail = new URL(href, 'https://internal.test');
+    expect(detail.pathname).toBe('/reports/periods/closed-1');
+    expect(detail.searchParams.get('from')).toBe('/reports/cycles?preset=monthly');
+    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
+    expect(push).toHaveBeenCalledWith('/reports/cycles?preset=weekly', { scroll: false });
+  });
+
+  it('uses the comparison route while changing filters and shows a missing comparison without exposing overview panels', async () => {
+    window.history.replaceState(null, '', '/it/reports/comparison?preset=monthly');
+    await mountReports('admin', 'comparison');
+    expect(screen.getByText('dateComparisonUnavailable')).toBeVisible();
+    expect(screen.queryByText('accountDetailsTitle')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
+    expect(push).toHaveBeenCalledWith('/reports/comparison?preset=weekly', { scroll: false });
   });
 
   it('pairs the selector with the returned server data, not an unapplied URL filter', async () => {

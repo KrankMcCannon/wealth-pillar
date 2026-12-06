@@ -19,31 +19,43 @@ interface Props {
 
 export function ReportPeriodsDetails({ window, scope, users, viewerId, hrefForPeriod }: Props) {
   const t = useTranslations('ReportsContent');
-  const [state, setState] = useState<{ periods?: ReportPeriodSummary[]; error?: boolean }>({});
+  const queryKey = `${scope}:${window.start}:${window.end}`;
+  const [reply, setReply] = useState<{
+    key: string;
+    periods?: ReportPeriodSummary[];
+    error?: boolean;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    loadReportPeriodsAction(window)
+    loadReportPeriodsAction(
+      { start: window.start, end: window.end },
+      scope === 'all' ? undefined : scope
+    )
       .then((result) => {
-        if (!cancelled) setState(result.data ? { periods: result.data } : { error: true });
+        if (!cancelled)
+          setReply(
+            result.data ? { key: queryKey, periods: result.data } : { key: queryKey, error: true }
+          );
       })
       .catch(() => {
-        if (!cancelled) setState({ error: true });
+        if (!cancelled) setReply({ key: queryKey, error: true });
       });
     return () => {
       cancelled = true;
     };
-  }, [window, attempt]);
+  }, [window.start, window.end, queryKey, scope, attempt]);
 
-  if (state.error)
+  const state = reply?.key === queryKey ? reply : null;
+  if (state?.error)
     return (
       <div role="alert" className="space-y-2">
         <p className="text-sm text-muted-foreground">{t('detailsError')}</p>
         <Button
           variant="outline"
           onClick={() => {
-            setState({});
+            setReply(null);
             setAttempt((n) => n + 1);
           }}
         >
@@ -51,7 +63,7 @@ export function ReportPeriodsDetails({ window, scope, users, viewerId, hrefForPe
         </Button>
       </div>
     );
-  if (!state.periods)
+  if (!state?.periods)
     return (
       <p role="status" className="min-h-11 text-sm text-muted-foreground">
         {t('detailsLoading')}
@@ -59,7 +71,7 @@ export function ReportPeriodsDetails({ window, scope, users, viewerId, hrefForPe
     );
   return (
     <BudgetPeriodSection
-      periods={scope === 'all' ? state.periods : state.periods.filter((p) => p.userId === scope)}
+      periods={state.periods}
       users={users}
       viewerId={viewerId}
       hrefForPeriod={hrefForPeriod}

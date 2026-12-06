@@ -52,3 +52,11 @@ export function parseBudgetCycleReturnTo(value: string | null) {
   }
   return /^\/budgets\/[a-f0-9-]{36}$/i.test(pathname) ? pathname : undefined;
 }
+
+/** Only first-level report projections are accepted as drill-down return paths. */
+export function parseReportsReturnTo(searchParams: Pick<URLSearchParams, 'get'>) {
+  const href = parseReturnTo(searchParams);
+  return href && /^\/reports(?:\/(?:comparison|categories|cycles))?(?:\?|$)/.test(href)
+    ? href
+    : undefined;
+}

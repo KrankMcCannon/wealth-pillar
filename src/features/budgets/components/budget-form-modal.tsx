@@ -4,11 +4,8 @@ import { useFinancialCommand } from '@/hooks/use-financial-command';
 
 import { withDeadline } from '@/lib/utils/with-deadline';
 
-import { parseDecimal } from '@/lib/utils/parse-decimal';
-
 import { useCallback, useMemo } from 'react';
 import { cn } from '@/lib/utils';
-import { z } from 'zod';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from '@/hooks/use-toast';
 import {
@@ -35,6 +32,7 @@ import { useReferenceDataStore } from '@/stores/reference-data-store';
 import { getTempId } from '@/lib/utils/temp-id';
 import type { Budget } from '@/lib/types';
 import { BudgetFormFields, type BudgetFormData } from './budget-form-fields';
+import { createBudgetFormSchema } from './budget-form-schema';
 import { buildBudgetPayload, mapBudgetToFormData } from '@/features/budgets/utils/budget-form-data';
 
 interface BudgetFormModalProps {
@@ -104,23 +102,7 @@ function BudgetFormModal({
   const isEditMode = Boolean(editId);
   const title = isEditMode ? t('title.edit') : t('title.create');
 
-  const budgetSchema = useMemo(
-    () =>
-      z.object({
-        description: z.string().min(2, t('validation.descriptionMin')).trim(),
-        amount: z
-          .string()
-          .min(1, t('validation.amountRequired'))
-          .refine((val) => !Number.isNaN(parseDecimal(val)) && parseDecimal(val) > 0, {
-            message: t('validation.amountPositive'),
-          }),
-        type: z.enum(['monthly', 'annually']),
-        icon: z.string().nullable().optional(),
-        categories: z.array(z.string()).min(1, t('validation.categoriesRequired')),
-        user_id: z.string().min(1, t('validation.userRequired')),
-      }),
-    [t]
-  );
+  const budgetSchema = useMemo(() => createBudgetFormSchema(t), [t]);
 
   const createDefaults = useMemo(
     (): BudgetFormData => ({
@@ -397,6 +379,7 @@ function BudgetFormModal({
   return (
     <EntityFormModal<BudgetFormData>
       isOpen={isOpen}
+      protectUnsavedChanges
       onClose={onClose}
       title={title}
       schema={budgetSchema}
@@ -421,12 +404,12 @@ function BudgetFormModal({
       loadFailed={loadFailed}
       onRetryLoad={retryLoad}
       onSubmit={handleSubmit}
-      footer={(_, isSubmitting) => (
+      footer={(_, isSubmitting, { requestClose }) => (
         <EntityFormFooter
           isSubmitting={isSubmitting}
           disabled={loadFailed || !isReady}
           submitLabel={isEditMode ? t('buttons.confirmChanges') : t('buttons.create')}
-          onCancel={onClose}
+          onCancel={requestClose}
         />
       )}
     >

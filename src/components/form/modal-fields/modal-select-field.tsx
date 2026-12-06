@@ -3,6 +3,7 @@
 import { useController, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { FormSelect, type SelectOption } from '@/components/form/form-select';
 import { ModalFieldError } from './modal-field-error';
+import { useFieldFeedback } from '../field-feedback';
 
 export type ModalSelectOption<V extends string = string> = SelectOption & {
   value: V;
@@ -42,20 +43,14 @@ export function ModalSelectField<
     field,
     fieldState: { error },
   } = useController({ control, name });
-  const errorId = `${String(name)}-error`;
-  const hintId = `${String(name)}-hint`;
-  const handleValueChange = field.onChange;
+  const { errorId, hintId, attributes } = useFieldFeedback(error?.message, hint);
 
   return (
-    <div
-      aria-describedby={
-        [hint ? hintId : null, error?.message ? errorId : null].filter(Boolean).join(' ') ||
-        undefined
-      }
-    >
+    <div>
       <FormSelect
         value={field.value ?? ''}
-        onValueChange={handleValueChange}
+        onValueChange={field.onChange}
+        triggerBinding={{ ref: field.ref, onBlur: field.onBlur, ...attributes }}
         options={options}
         captionLabel={label}
         searchable={searchable}

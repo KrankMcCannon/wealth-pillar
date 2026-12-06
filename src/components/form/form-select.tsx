@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { Select, SelectContent, SelectItem, SelectValue } from '../ui/select';
 import { formModalStyles as s } from './form-modal-styles';
 import { ModalSearchInput } from './modal-fields/modal-search-input';
+import type { PickerFieldBinding } from './field-feedback';
 
 export interface SelectOption {
   value: string;
@@ -28,6 +29,7 @@ export interface FormSelectProps {
   captionLabel?: string;
   /** Search UI. Defaults to on when there are 6+ options. */
   searchable?: boolean | undefined;
+  triggerBinding?: PickerFieldBinding | undefined;
 }
 
 export function isSelectSearchable(optionCount: number, searchable?: boolean | undefined): boolean {
@@ -44,6 +46,7 @@ export function FormSelect({
   renderIcon,
   captionLabel,
   searchable,
+  triggerBinding,
 }: Readonly<FormSelectProps>) {
   const t = useTranslations('Forms.Select');
   const [searchValue, setSearchValue] = React.useState('');
@@ -70,7 +73,7 @@ export function FormSelect({
 
   return (
     <Select
-      {...(value ? { value } : {})}
+      value={value}
       onValueChange={(next) => {
         if (!next) return;
         onValueChange(next);
@@ -79,6 +82,7 @@ export function FormSelect({
       onOpenChange={handleOpenChange}
     >
       <SelectPrimitive.Trigger
+        {...triggerBinding}
         type="button"
         aria-label={captionLabel ?? resolvedPlaceholder}
         disabled={disabled}

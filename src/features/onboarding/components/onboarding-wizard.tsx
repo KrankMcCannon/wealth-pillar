@@ -40,7 +40,8 @@ export function OnboardingWizard() {
     setGroupDescription,
     accounts,
     localError,
-    canProceed,
+    fieldErrors,
+    validationAttempt,
     handleNext,
     handleBack,
     handleSubmit,
@@ -53,6 +54,19 @@ export function OnboardingWizard() {
   } = wizard;
 
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const firstErrorId = Object.keys(fieldErrors)[0];
+  const lastFocusedAttempt = useRef(0);
+  useEffect(() => {
+    if (!validationAttempt || !firstErrorId) return;
+    if (lastFocusedAttempt.current === validationAttempt) return;
+    lastFocusedAttempt.current = validationAttempt;
+    const field = document.getElementById(firstErrorId);
+    if (formRef.current?.contains(field)) field?.focus();
+  }, [firstErrorId, validationAttempt]);
+  useEffect(() => {
+    if (validationAttempt === 0) lastFocusedAttempt.current = 0;
+  }, [validationAttempt]);
   const previousStep = useRef(currentStep);
   useEffect(() => {
     if (previousStep.current !== currentStep) stepHeading.current?.focus();
@@ -67,6 +81,7 @@ export function OnboardingWizard() {
         <OnboardingStepGroup
           t={t}
           loading={isSubmitting}
+          nameError={fieldErrors.groupName}
           groupName={groupName}
           setGroupName={setGroupName}
           groupDescription={groupDescription}
@@ -80,6 +95,7 @@ export function OnboardingWizard() {
           t={t}
           loading={isSubmitting}
           accounts={accounts}
+          fieldErrors={fieldErrors}
           accountTypeOptions={accountTypeOptions}
           accountTypeDescriptions={accountTypeDescriptions}
           updateAccountField={updateAccountField}
@@ -93,7 +109,16 @@ export function OnboardingWizard() {
   };
 
   return (
-    <div className={onboardingStyles.container}>
+    <form
+      ref={formRef}
+      className={onboardingStyles.container}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (isSubmitting) return;
+        if (currentStep === steps.length - 1) await handleSubmit();
+        else handleNext();
+      }}
+    >
       <header className={onboardingStyles.header.container}>
         <div className={onboardingStyles.header.content}>
           <div className={onboardingStyles.header.icon}>
@@ -130,11 +155,8 @@ export function OnboardingWizard() {
         steps={steps}
         currentStep={currentStep}
         loading={isSubmitting}
-        canProceed={canProceed}
         handleBack={handleBack}
-        handleNext={handleNext}
-        handleSubmit={handleSubmit}
       />
-    </div>
+    </form>
   );
 }

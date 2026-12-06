@@ -28,7 +28,7 @@ import {
   getTransactionByIdAction,
   updateTransactionAction,
 } from '@/features/transactions/actions/transaction-actions';
-import { getDefaultAccountIdForUser } from '@/features/accounts/utils/default-account-id';
+import { resolveScopedDraftAccount } from '@/features/accounts/utils/default-account-id';
 import { useToast } from '@/hooks';
 import { getTempId } from '@/lib/utils/temp-id';
 import type { Account, Category, User } from '@/lib/types';
@@ -123,19 +123,16 @@ function TransactionFormModalBody({
   useEffect(() => {
     if (isEditMode || !watchedUserId) return;
 
-    const accountIsValid =
-      !!watchedAccountId && filteredAccounts.some((acc) => acc.id === watchedAccountId);
     const previousUserId = previousUserIdRef.current;
-
-    if (accountIsValid && (!previousUserId || previousUserId === watchedUserId)) {
-      previousUserIdRef.current = watchedUserId;
-      return;
-    }
-
-    if (!accountIsValid || (previousUserId && previousUserId !== watchedUserId)) {
-      const next = getDefaultAccountIdForUser(watchedUserId, accounts, groupUsers);
-      setValue('account_id', next);
-      if (previousUserId && next !== watchedAccountId) {
+    const next = resolveScopedDraftAccount(
+      watchedAccountId,
+      [watchedUserId],
+      filteredAccounts,
+      groupUsers
+    );
+    if (next !== (watchedAccountId ?? '')) {
+      setValue('account_id', next, { shouldValidate: true });
+      if (previousUserId) {
         const name = filteredAccounts.find((account) => account.id === next)?.name;
         toast({
           title: name ? t('sourceChanged', { account: name }) : t('sourceCleared'),
@@ -150,7 +147,6 @@ function TransactionFormModalBody({
     watchedUserId,
     watchedAccountId,
     filteredAccounts,
-    accounts,
     groupUsers,
     setValue,
     t,

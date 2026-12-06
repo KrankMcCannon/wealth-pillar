@@ -19,6 +19,9 @@ const RANKING_VISIBLE = 3;
 
 interface TopExpensesRankingProps {
   items: TopExpenseRow[];
+  previewHref?: string | undefined;
+  positiveCents?: string | undefined;
+  fullList?: boolean | undefined;
   hrefForCategory?: (categoryKey: string, categoryId: string) => string | undefined;
 }
 
@@ -84,18 +87,27 @@ function RankingRowBody({
   );
 }
 
-export function TopExpensesRanking({ items, hrefForCategory }: TopExpensesRankingProps) {
+export function TopExpensesRanking({
+  items,
+  hrefForCategory,
+  previewHref,
+  positiveCents,
+  fullList = false,
+}: TopExpensesRankingProps) {
   const t = useTranslations('Reports.TopExpenses');
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const activeItems = items.filter((row) => row.contributionCount > 0);
-  const canExpand = activeItems.length > RANKING_VISIBLE;
+  const canExpand = !fullList && !previewHref && activeItems.length > RANKING_VISIBLE;
   const { format: formatMoney } = useFormatCurrency();
   const sumCents = (rows: TopExpenseRow[]) =>
     rows.reduce((total, row) => total + moneyToMinorUnits(row.total), BigInt(0));
-  const shareBase = sumCents(activeItems.filter((row) => row.total > 0));
-  const visible = expanded ? activeItems : activeItems.slice(0, RANKING_VISIBLE);
-  const folded = expanded ? [] : activeItems.slice(RANKING_VISIBLE);
+  const shareBase =
+    positiveCents === undefined
+      ? sumCents(activeItems.filter((row) => row.total > 0))
+      : BigInt(positiveCents);
+  const visible = expanded || fullList ? activeItems : activeItems.slice(0, RANKING_VISIBLE);
+  const folded = expanded || fullList || previewHref ? [] : activeItems.slice(RANKING_VISIBLE);
 
   if (activeItems.length === 0) {
     return (
@@ -164,6 +176,11 @@ export function TopExpensesRanking({ items, hrefForCategory }: TopExpensesRankin
           </div>
         ) : null}
       </div>
+      {previewHref ? (
+        <Link prefetch={false} href={previewHref} className={stitchHome.viewAllLink}>
+          {t('showAll')}
+        </Link>
+      ) : null}
       {canExpand ? (
         <Button
           variant="ghost"

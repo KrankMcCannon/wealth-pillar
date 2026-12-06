@@ -3,6 +3,7 @@
 import { useController, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { formModalStyles as s } from '@/components/form/form-modal-styles';
 import { ModalFieldError } from './modal-field-error';
+import { useFieldFeedback } from '../field-feedback';
 
 export interface ModalTextFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
   control: Control<T, unknown, TOutput>;
@@ -32,14 +33,9 @@ export function ModalTextField<T extends FieldValues, TOutput extends FieldValue
     field,
     fieldState: { error },
   } = useController({ control, name });
-  const fieldId = String(name);
-  const errorId = `${fieldId}-error`;
-  const hintId = `${fieldId}-hint`;
+  const { id: fieldId, errorId, hintId, attributes } = useFieldFeedback(error?.message, hint);
   const isNumeric = type === 'number';
   const isPlain = layout === 'plain';
-  const describedBy = [hint ? hintId : null, error?.message ? errorId : null]
-    .filter(Boolean)
-    .join(' ');
 
   return (
     <div>
@@ -63,8 +59,7 @@ export function ModalTextField<T extends FieldValues, TOutput extends FieldValue
           placeholder={placeholder}
           disabled={disabled}
           autoComplete={autoComplete}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy || undefined}
+          {...attributes}
           className={isPlain ? s.field.textInputPlain : s.field.textInput}
           {...field}
           value={field.value ?? ''}

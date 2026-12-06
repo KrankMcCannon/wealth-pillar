@@ -5,6 +5,7 @@ import type { Category } from '@/lib/types';
 import { CategorySelect } from '@/components/form/category-select';
 import type { CategoryPickerStep } from '@/components/form/category-picker';
 import { ModalFieldError } from './modal-field-error';
+import { useFieldFeedback } from '../field-feedback';
 
 export interface ModalCategoryFieldProps<T extends FieldValues, TOutput extends FieldValues = T> {
   control: Control<T, unknown, TOutput>;
@@ -30,20 +31,21 @@ export function ModalCategoryField<T extends FieldValues, TOutput extends FieldV
     fieldState: { error },
   } = useController({ control, name });
 
-  const handleValueChange = field.onChange;
+  const { errorId, attributes } = useFieldFeedback(error?.message);
 
   return (
     <div>
       <CategorySelect
         value={field.value ?? ''}
-        onValueChange={handleValueChange}
+        onValueChange={field.onChange}
+        triggerBinding={{ ref: field.ref, onBlur: field.onBlur, ...attributes }}
         categories={categories}
         pickerStep={pickerStep}
         {...(placeholder !== undefined ? { placeholder } : {})}
         {...(disabled !== undefined ? { disabled } : {})}
         {...(label !== undefined ? { captionLabel: label } : {})}
       />
-      {error?.message ? <ModalFieldError message={error.message} /> : null}
+      {error?.message ? <ModalFieldError id={errorId} message={error.message} /> : null}
     </div>
   );
 }

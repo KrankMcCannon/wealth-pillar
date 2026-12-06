@@ -9,7 +9,7 @@ import { createGroupInvitationUseCase } from '@/server/use-cases/groups/group-in
 import { GroupInvitationsRepository } from '@/server/repositories/group-invitations.repository';
 import { isValidEmail } from '@/lib/utils/validation-utils';
 import { updateGroupUseCase } from '@/server/use-cases/groups/groups.use-cases';
-import type { UserPreferences, GroupInvitation } from '@/lib/types';
+import type { UserPreferences } from '@/lib/types';
 import type { UserPreferencesUpdate } from '@/lib/types';
 import type { ServiceResult } from '@/lib/types/service-result';
 import type { User } from '@/lib/types';
@@ -129,7 +129,7 @@ export async function sendGroupInvitationAction(
   groupId: string,
   invitedByUserId: string,
   email: string
-): Promise<ServiceResult<GroupInvitation>> {
+): Promise<ServiceResult<{ status: 'pending' }>> {
   try {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
@@ -163,19 +163,23 @@ export async function sendGroupInvitationAction(
       };
     }
 
-    const data = await createGroupInvitationUseCase({
+    await createGroupInvitationUseCase({
       groupId,
       invitedByUserId,
       email: email.trim(),
     });
 
     return {
-      data: data as unknown as GroupInvitation,
+      data: { status: 'pending' },
       error: null,
     };
   } catch (error) {
-    if (error instanceof Error && error.message === 'INVITATION_ALREADY_PENDING')
-      return { data: null, error: error.message, errorCode: 'INVITATION_ALREADY_PENDING' };
+    if (
+      error instanceof Error &&
+      (error.message === 'INVITATION_ALREADY_PENDING' || error.message === 'USER_ALREADY_MEMBER')
+    ) {
+      return { data: null, error: error.message, errorCode: error.message };
+    }
     return {
       data: null,
       error: error instanceof Error ? error.message : 'Failed to send invitation',

@@ -121,14 +121,17 @@ it('cancels a statement in PostgreSQL, rolls back writes and reuses the connecti
 });
 
 it('rejects queued work without sending it when the pool is occupied', async () => {
-  const client = createPostgresClient(url, { max: 1, queue_timeout: 0.05 });
-  const reserved = await client.reserve();
+  // The driver applies this deadline to checkout as well as an occupied
+  // queue. Give cold TCP/auth setup room without changing the invariant:
+  // the single connection remains reserved until the blocked query rejects.
+  const client = createPostgresClient(url, { max: 1, queue_timeout: 0.5 });
   try {
-    await expect(client`select 1`).rejects.toMatchObject({ code: 'QUEUE_TIMEOUT' });
-  } finally {
-    reserved.release();
-  }
-  try {
+    const reserved = await client.reserve();
+    try {
+      await expect(client`select 1`).rejects.toMatchObject({ code: 'QUEUE_TIMEOUT' });
+    } finally {
+      reserved.release();
+    }
     expect((await client`select 2::integer as ok`)[0]?.ok).toBe(2);
   } finally {
     await client.end({ timeout: 1 });

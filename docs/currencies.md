@@ -2,7 +2,7 @@
 
 In Impostazioni → Valuta è possibile scegliere EUR, USD, GBP o CHF. La preferenza
 viene salvata sul profilo e applicata a Home, Conti, Transazioni, Ricorrenti,
-Budget, Rapporti, Investimenti, grafici, anteprime di importazione e notifiche bancarie.
+Budget, Rapporti, Investimenti, grafici e anteprime di importazione.
 Il cambio della valuta non modifica i movimenti o i saldi memorizzati.
 
 ## Fonte gratuita

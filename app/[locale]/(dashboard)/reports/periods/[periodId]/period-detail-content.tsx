@@ -16,6 +16,7 @@ import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 import {
   parseBudgetCycleReturnTo,
+  parseReportsReturnTo,
   pathWithoutReturnTo,
   withReturnTo,
 } from '@/lib/navigation/return-to';
@@ -112,21 +113,22 @@ export default function PeriodDetailContent({
         ? { start: backCustomStart, end: backCustomEnd }
         : null,
     scope: backScope,
-    periodsOpen: true,
   });
-  const budgetReturnTo = parseBudgetCycleReturnTo(useSearchParams().get('from'));
-  const backHref = budgetReturnTo ?? (backQuery ? `/reports?${backQuery}` : '/reports');
+  const returnParams = useSearchParams();
+  const originHref =
+    parseBudgetCycleReturnTo(returnParams.get('from')) ?? parseReportsReturnTo(returnParams);
+  const backHref = originHref ?? (backQuery ? `/reports/cycles?${backQuery}` : '/reports/cycles');
   const hereBase = pathWithoutReturnTo(`/reports/periods/${pageData.periodId}`, backQuery);
-  const here = budgetReturnTo ? withReturnTo(hereBase, budgetReturnTo) : hereBase;
+  const here = originHref ? withReturnTo(hereBase, originHref) : hereBase;
 
   function previousCycleHref(periodId: string) {
     const href = pathWithoutReturnTo(`/reports/periods/${periodId}`, backQuery);
-    return budgetReturnTo ? withReturnTo(href, budgetReturnTo) : href;
+    return originHref ? withReturnTo(href, originHref) : href;
   }
 
   const contributionHref = (category: string, cursor?: string | null) => {
     const params = new URLSearchParams(backQuery);
-    if (budgetReturnTo) params.set('from', budgetReturnTo);
+    if (originHref) params.set('from', originHref);
     params.set('category', category);
     if (cursor) params.set('cursor', cursor);
     return `/reports/periods/${pageData.periodId}?${params}#budget-contributions`;

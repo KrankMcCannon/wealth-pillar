@@ -11,6 +11,7 @@ export type OnboardingStepProfileProps = {
   t: OnboardingWizardApi['t'];
   loading: boolean;
   accounts: OnboardingFormAccount[];
+  fieldErrors: Readonly<Record<string, string>>;
   accountTypeOptions: OnboardingWizardApi['accountTypeOptions'];
   accountTypeDescriptions: OnboardingWizardApi['accountTypeDescriptions'];
   updateAccountField: OnboardingWizardApi['updateAccountField'];
@@ -23,6 +24,7 @@ export function OnboardingStepProfile({
   t,
   loading,
   accounts,
+  fieldErrors,
   accountTypeOptions,
   updateAccountField,
   setAccountAsDefault,
@@ -33,6 +35,7 @@ export function OnboardingStepProfile({
     <div className={onboardingStyles.form.section}>
       {accounts.map((account, index) => {
         const nameId = `account-name-${account.id}`;
+        const nameError = fieldErrors[nameId];
         return (
           <div key={account.id} className={onboardingStyles.card}>
             <div className={onboardingStyles.cardHeader}>
@@ -82,12 +85,19 @@ export function OnboardingStepProfile({
               <FieldLabel htmlFor={nameId}>{t('fields.accounts.nameLabel')}</FieldLabel>
               <Input
                 id={nameId}
+                aria-invalid={Boolean(nameError) || undefined}
+                aria-describedby={nameError ? nameId + '-error' : undefined}
                 value={account.name}
                 onChange={(e) => updateAccountField(index, 'name', e.target.value)}
                 placeholder={t('fields.accounts.namePlaceholder')}
                 disabled={loading}
                 className={onboardingStyles.input}
               />
+              {nameError ? (
+                <p id={nameId + '-error'} className="text-sm text-expense">
+                  {nameError}
+                </p>
+              ) : null}
             </Field>
             <ChoiceRadios
               name={`account-type-${account.id}`}
@@ -105,8 +115,17 @@ export function OnboardingStepProfile({
           </div>
         );
       })}
+      {fieldErrors['add-onboarding-account'] ? (
+        <p id="no-onboarding-account" className="text-sm text-expense">
+          {fieldErrors['add-onboarding-account']}
+        </p>
+      ) : null}
       <Button
         type="button"
+        id="add-onboarding-account"
+        aria-describedby={
+          fieldErrors['add-onboarding-account'] ? 'no-onboarding-account' : undefined
+        }
         onClick={addAccount}
         disabled={loading}
         className={onboardingStyles.addButton}

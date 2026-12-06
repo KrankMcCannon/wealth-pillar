@@ -2,7 +2,7 @@
 import { ChartDataTable } from '@/components/ui/chart-data-table';
 import { useCurrency } from '@/providers/currency-provider';
 
-import { useState, useMemo, useCallback, useId } from 'react';
+import { useState, useMemo, useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/input';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -26,71 +26,55 @@ import {
 } from './investment-chart-theme';
 import { InvestmentChartContainer } from './investment-chart-container';
 
-const MAX_FORECAST_AMOUNT = 1e12;
-const MAX_FORECAST_YEARS = 80;
-const MIN_FORECAST_YEARS = 1;
-
-export function clampAmount(raw: string, fallback: number): number {
-  const n = Number(raw);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(MAX_FORECAST_AMOUNT, Math.max(0, n));
-}
-
-export function clampYears(raw: string, fallback: number): number {
-  const n = Math.trunc(Number(raw));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(MAX_FORECAST_YEARS, Math.max(MIN_FORECAST_YEARS, n));
-}
-
-export function clampRate(raw: string, fallback: number): number {
-  const n = Number(raw);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(50, Math.max(-50, n));
-}
-
-export function buildForecastSeries(amount: number, years: number, rate: number) {
-  const data: Array<{ year: number; amount: number }> = [];
-  let current = amount;
-  const r = rate / 100;
-  const currentYear = new Date().getFullYear();
-
-  for (let i = 0; i <= years; i++) {
-    data.push({
-      year: currentYear + i,
-      amount: Math.round(current),
-    });
-    current = current * (1 + r);
-  }
-  return data;
-}
+import {
+  buildForecastSeries,
+  forecastBounds,
+  parseForecastInput,
+  type ForecastField,
+} from '../utils/forecast';
 
 export function SandboxForecastTab() {
-  const { format: formatMoney, toBase, toDisplay, currency } = useCurrency();
-  const t = useTranslations('Investments.SandboxTab');
+  const money = useCurrency();
   const locale = useLocale();
+  return <ForecastEditor key={locale + ':' + money.currency} money={money} locale={locale} />;
+}
+
+function ForecastEditor({
+  money,
+  locale,
+}: {
+  money: ReturnType<typeof useCurrency>;
+  locale: string;
+}) {
+  const { format: formatMoney, toBase, toDisplay, currency } = money;
+  const t = useTranslations('Investments.SandboxTab');
   const common = useTranslations('Common');
   const titleId = useId();
   const chartSummaryId = useId();
-  const [amount, setAmount] = useState<number>(1000);
-  const [years, setYears] = useState<number>(10);
-  const [rateInput, setRateInput] = useState('');
-
-  const rate = useMemo(() => {
-    const normalized = rateInput.trim().replace(',', '.');
-    if (!normalized) return null;
-    const parsed = Number(normalized);
-    if (!Number.isFinite(parsed)) return null;
-    return clampRate(normalized, 0);
-  }, [rateInput]);
-
+  const [draft, setDraft] = useState<Record<ForecastField, string>>(() => ({
+    amount: new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 2 }).format(
+      toDisplay(1000)
+    ),
+    years: '10',
+    rate: '',
+  }));
+  const [touched, setTouched] = useState<Partial<Record<ForecastField, boolean>>>({});
+  const amount = parseForecastInput(draft.amount, 'amount', locale);
+  const years = parseForecastInput(draft.years, 'years', locale);
+  const rate = parseForecastInput(draft.rate, 'rate', locale);
+  const baseAmount = amount.kind === 'value' ? toBase(amount.value) : null;
+  const yearCount = years.kind === 'value' ? years.value : null;
+  const rateValue = rate.kind === 'value' ? rate.value : null;
   const forecastData = useMemo(
-    () => (rate === null ? [] : buildForecastSeries(amount, years, rate)),
-    [amount, years, rate]
+    () =>
+      baseAmount === null || yearCount === null || rateValue === null
+        ? []
+        : buildForecastSeries(baseAmount, yearCount, rateValue),
+    [baseAmount, yearCount, rateValue]
   );
-
   const firstForecast = forecastData[0];
-  const lastForecast = forecastData[forecastData.length - 1];
-  const chartSrSummary =
+  const lastForecast = forecastData.at(-1);
+  const chartSummary =
     firstForecast && lastForecast
       ? t('chartDataSummary', {
           startYear: firstForecast.year,
@@ -99,26 +83,17 @@ export function SandboxForecastTab() {
         })
       : null;
 
-  const onAmountChange = useCallback(
-    (raw: string) => {
-      setAmount((prev) => toBase(clampAmount(raw, toDisplay(prev))));
-    },
-    [toBase, toDisplay]
-  );
-
-  const onYearsChange = useCallback((raw: string) => {
-    setYears((prev) => clampYears(raw, prev));
-  }, []);
-
-  const onRateChange = useCallback((raw: string) => {
-    setRateInput(raw);
-  }, []);
+  const fields = [
+    { field: 'amount', label: t('fields.initialAmount', { currency }), parsed: amount },
+    { field: 'rate', label: t('fields.annualReturn'), parsed: rate },
+    { field: 'years', label: t('fields.durationYears'), parsed: years },
+  ] as const;
 
   return (
     <section
       role="region"
       aria-labelledby={titleId}
-      aria-describedby={chartSrSummary ? chartSummaryId : undefined}
+      aria-describedby={chartSummary ? chartSummaryId : undefined}
       className={stitchInvestments.chartCard}
     >
       <div className={stitchInvestments.chartCardHeader}>
@@ -129,68 +104,52 @@ export function SandboxForecastTab() {
       </div>
       <div>
         <FieldGroup className={investmentsStyles.sandbox.fieldsWrap}>
-          <Field>
-            <FieldLabel htmlFor="amount">
-              {t('fields.initialAmount')} ({currency})
-            </FieldLabel>
-            <Input
-              id="amount"
-              type="text"
-              inputMode="decimal"
-              min={0}
-              max={MAX_FORECAST_AMOUNT}
-              step={1}
-              value={toDisplay(amount)}
-              onChange={(e) => onAmountChange(e.target.value)}
-              autoComplete="off"
-              className={investmentsStyles.sandbox.input}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="rate">{t('fields.annualReturn')}</FieldLabel>
-            <Input
-              id="rate"
-              type="text"
-              inputMode="decimal"
-              min={-50}
-              max={50}
-              step={0.1}
-              value={rateInput}
-              onChange={(e) => onRateChange(e.target.value)}
-              placeholder={t('fields.annualReturnPlaceholder')}
-              autoComplete="off"
-              className={investmentsStyles.sandbox.input}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="years">{t('fields.durationYears')}</FieldLabel>
-            <Input
-              id="years"
-              type="text"
-              inputMode="numeric"
-              min={MIN_FORECAST_YEARS}
-              max={MAX_FORECAST_YEARS}
-              step={1}
-              value={years}
-              onChange={(e) => onYearsChange(e.target.value)}
-              autoComplete="off"
-              className={investmentsStyles.sandbox.input}
-            />
-          </Field>
+          {fields.map(({ field, label, parsed }) => {
+            const id = titleId + '-' + field;
+            const bounds = forecastBounds[field];
+            const invalid = touched[field] && parsed.kind !== 'value';
+            return (
+              <Field key={field}>
+                <FieldLabel htmlFor={id}>{label}</FieldLabel>
+                <Input
+                  id={id}
+                  type="text"
+                  inputMode={field === 'years' ? 'numeric' : 'decimal'}
+                  value={draft[field]}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setDraft((current) => ({ ...current, [field]: value }));
+                  }}
+                  onBlur={() => setTouched((current) => ({ ...current, [field]: true }))}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={id + '-hint'}
+                  autoComplete="off"
+                  className={investmentsStyles.sandbox.input}
+                />
+                <p
+                  id={id + '-hint'}
+                  className={invalid ? 'text-sm text-expense' : 'text-sm text-muted-foreground'}
+                >
+                  {t(invalid && parsed.kind !== 'range' ? 'invalidNumber' : 'numberBounds', {
+                    min: bounds.min,
+                    max: bounds.max,
+                  })}
+                </p>
+              </Field>
+            );
+          })}
         </FieldGroup>
 
         <div className={investmentsStyles.sandbox.chartSection}>
-          {rate === null ? (
+          {!chartSummary ? (
             <div className="rounded-xl border border-border/30 bg-muted/35 p-4 text-sm leading-relaxed text-muted-foreground">
-              {t('rateRequired')}
+              {t('completeInputs')}
             </div>
           ) : (
             <>
-              {chartSrSummary ? (
-                <p id={chartSummaryId} className="sr-only">
-                  {chartSrSummary}
-                </p>
-              ) : null}
+              <p id={chartSummaryId} className="text-base font-medium">
+                {chartSummary}
+              </p>
               <InvestmentChartContainer
                 className={investmentsStyles.charts.sandboxContainer}
                 aria-hidden
