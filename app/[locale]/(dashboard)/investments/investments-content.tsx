@@ -4,9 +4,11 @@ import dynamic from 'next/dynamic';
 import { Suspense, use, useCallback, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { usePathname, useRouter } from '@/i18n/routing';
+import { useRouter } from '@/i18n/routing';
 import { HomeDashboardMain, PageFab } from '@/components/layout';
 import { SimulatorLoading } from '@/features/investments/components/simulator-loading';
+import { isAdmin } from '@/lib/utils/permissions';
+import { investmentViewHref } from '@/features/investments/utils/investment-view-href';
 import { parseAccountsReturnTo } from '@/features/accounts/utils/accounts-return';
 import { usePageHeader } from '@/hooks/use-page-header';
 import UserSelector from '@/components/shared/user-selector';
@@ -15,7 +17,10 @@ import { User } from '@/lib';
 import { PersonalInvestmentTab } from '@/features/investments/components/personal-investment-tab';
 import { stitchInvestments } from '@/styles/home-design-foundation';
 import { useModalState, useTabState } from '@/lib/navigation/url-state';
-import type { InvestmentsPageData } from '@/server/use-cases/pages/investments-page.use-case';
+import type {
+  InvestmentPageView,
+  InvestmentsPageData,
+} from '@/server/use-cases/pages/investments-page.use-case';
 
 const SandboxForecastTab = dynamic(
   () =>
@@ -25,13 +30,23 @@ const SandboxForecastTab = dynamic(
   { ssr: false, loading: SimulatorLoading }
 );
 
+const InvestmentAnalysisView = dynamic(
+  () =>
+    import('@/features/investments/components/investment-analysis-view').then(
+      (m) => m.InvestmentAnalysisView
+    ),
+  { loading: () => <div aria-busy="true" className={stitchInvestments.chartCard} /> }
+);
+
 interface InvestmentsContentProps {
+  view: InvestmentPageView;
   currentUser: User;
   groupUsers: User[];
   pageDataPromise: Promise<InvestmentsPageData>;
 }
 
 export default function InvestmentsContent({
+  view,
   currentUser,
   groupUsers,
   pageDataPromise,
@@ -53,32 +68,49 @@ export default function InvestmentsContent({
   const { openModal, modal } = useModalState();
   const { activeTab, setActiveTab } = useTabState('personal');
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [, startNavigation] = useTransition();
 
-  const selectedUser = searchParams.get('user') ?? 'all';
+  const admin = isAdmin(currentUser);
+  const analysis = view === 'analysis';
+  const overviewHref = investmentViewHref('overview', searchParams, pageData.userScope, admin);
+  const analysisHref = investmentViewHref('analysis', searchParams, pageData.userScope, admin);
 
   const handleUserChange = useCallback(
     (userId: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (userId === 'all') {
-        params.delete('user');
-      } else {
-        params.set('user', userId);
-      }
-      const qs = params.toString();
-      startNavigation(() => {
-        router.push(qs ? `${pathname}?${qs}` : pathname);
-      });
+      startNavigation(() => router.push(investmentViewHref(view, searchParams, userId, admin)));
     },
-    [pathname, router, searchParams]
+    [view, admin, router, searchParams]
+  );
+  const people = (
+    <UserSelector
+      hideTitle
+      currentUser={currentUser}
+      users={groupUsers}
+      value={pageData.userScope}
+      onChange={handleUserChange}
+    />
   );
 
   usePageHeader({
-    title: t('headerTitle'),
-    backHref: parseAccountsReturnTo(searchParams) ?? '/accounts',
+    title: t(analysis ? 'analysisTitle' : 'headerTitle'),
+    backHref: analysis ? overviewHref : (parseAccountsReturnTo(searchParams) ?? '/accounts'),
   });
+
+  if (analysis) {
+    return (
+      <HomeDashboardMain id="main-investments-analysis">
+        {people}
+        <InvestmentAnalysisView
+          investedAllocation={investedAllocation}
+          marketValueAllocation={marketValueAllocation}
+          portfolioHistory={portfolioHistory}
+          indexData={indexData}
+          currentIndex={currentIndex}
+        />
+      </HomeDashboardMain>
+    );
+  }
 
   return (
     <>
@@ -90,15 +122,7 @@ export default function InvestmentsContent({
           { value: 'personal', label: t('tabs.personal') },
           { value: 'sandbox', label: t('tabs.sandbox') },
         ]}
-        leading={
-          <UserSelector
-            hideTitle
-            currentUser={currentUser}
-            users={groupUsers}
-            value={selectedUser}
-            onChange={handleUserChange}
-          />
-        }
+        leading={people}
       />
 
       <HomeDashboardMain id="main-investments">
@@ -112,13 +136,9 @@ export default function InvestmentsContent({
           <div className={stitchInvestments.mainStack}>
             <PersonalInvestmentTab
               summary={summary}
-              investedAllocation={investedAllocation}
-              marketValueAllocation={marketValueAllocation}
-              portfolioHistory={portfolioHistory}
               marketDataUpdatedAt={marketDataUpdatedAt}
-              indexData={indexData}
-              currentIndex={currentIndex}
               holdings={holdings}
+              analysisHref={analysisHref}
             />
           </div>
         )}

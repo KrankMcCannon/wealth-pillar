@@ -165,8 +165,8 @@ describe('HomeContent', () => {
     expect(screen.queryByRole('region', { name: 'spendableLabel' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'addMovement' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'scopeRetry' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'scopeShowGroup' }));
-    expect(state.setScope).toHaveBeenCalledWith('all');
+    expect(screen.getByRole('link', { name: 'scopeShowGroup' })).toHaveAttribute('href', '/home');
+    expect(state.setScope).not.toHaveBeenCalled();
   });
 
   it('offers retry on directory failure in a member view but keeps the explicit group view usable', async () => {
@@ -182,8 +182,10 @@ describe('HomeContent', () => {
     );
     const result = await act(async () => render(view()));
     expect(screen.queryByText(/550/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'scopeShowGroup' })).toHaveAttribute('href', '/home');
     fireEvent.click(screen.getByRole('button', { name: 'scopeRetry' }));
     expect(state.refresh).toHaveBeenCalledTimes(1);
+    expect(state.setScope).not.toHaveBeenCalled();
     state.selected = undefined;
     await act(async () => result.rerender(view()));
     expect(

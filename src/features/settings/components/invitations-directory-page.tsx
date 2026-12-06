@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { Link, useRouter } from '@/i18n/routing';
 import { HomeDashboardMain } from '@/components/layout/home-dashboard-layout';
+import { useMounted } from '@/hooks/use-mounted';
 import { usePageHeader } from '@/hooks/use-page-header';
 import { focusModalOpener } from '@/lib/navigation/focus-modal-opener';
 import { stitchHome, stitchSettings, stitchSurface } from '@/styles/home-design-foundation';
@@ -27,6 +28,7 @@ export function InvitationsDirectoryPage({
   const t = useTranslations('InvitationsDirectory');
   const formatter = useFormatter();
   const router = useRouter();
+  const mounted = useMounted();
   const [isOpen, setOpen] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
   usePageHeader({ title: t('title'), backHref: '/settings' });
@@ -43,6 +45,7 @@ export function InvitationsDirectoryPage({
       <div className="flex flex-col items-start gap-2">
         <button
           type="button"
+          disabled={!mounted}
           className={`${stitchSurface.primaryCta} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-fit`}
           onClick={(event) => {
             focusModalOpener(event.currentTarget);
@@ -63,7 +66,7 @@ export function InvitationsDirectoryPage({
             <button
               type="button"
               className={stitchHome.overviewLink}
-              disabled={isRefreshing}
+              disabled={!mounted || isRefreshing}
               onClick={() => startRefresh(() => router.refresh())}
             >
               {t('retry')}

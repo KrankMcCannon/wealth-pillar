@@ -122,7 +122,11 @@ test.describe('Dashboard navigation', () => {
     ).toBeVisible();
     await expect(balance).toHaveCount(0);
     await expect(main.getByRole('button', { name: 'Aggiungi movimento' })).toHaveCount(0);
-    await main.getByRole('button', { name: 'Vedi il gruppo' }).click();
+    const groupLink = main.getByRole('link', { name: 'Vedi il gruppo' });
+    await expect(groupLink).toHaveAttribute('href', '/it/home');
+    await groupLink.focus();
+    await expect(groupLink).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/it\/home$/);
     await expect(balance.getByText(/\d.*€/).first()).toBeVisible();
   });

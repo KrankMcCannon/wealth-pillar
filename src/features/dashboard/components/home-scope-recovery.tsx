@@ -2,17 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { Link } from '@/i18n/routing';
+import { useMounted } from '@/hooks/use-mounted';
 import { stitchHome } from '@/styles/home-design-foundation';
 
-export function HomeScopeRecovery({
-  unavailable,
-  onChooseGroup,
-}: {
-  unavailable: boolean;
-  onChooseGroup: () => void;
-}) {
+export function HomeScopeRecovery({ unavailable }: { unavailable: boolean }) {
   const t = useTranslations('HomeContent');
   const router = useRouter();
+  const mounted = useMounted();
   return (
     <section className={stitchHome.briefingPanel} aria-labelledby="home-scope-heading">
       <h2 id="home-scope-heading" className={stitchHome.scanSectionTitle}>
@@ -23,14 +20,15 @@ export function HomeScopeRecovery({
           <button
             type="button"
             className={stitchHome.overviewLink}
+            disabled={!mounted}
             onClick={() => router.refresh()}
           >
             {t('scopeRetry')}
           </button>
         ) : null}
-        <button type="button" className={stitchHome.overviewLink} onClick={onChooseGroup}>
+        <Link href="/home" replace prefetch={false} className={stitchHome.overviewLink}>
           {t('scopeShowGroup')}
-        </button>
+        </Link>
       </div>
     </section>
   );

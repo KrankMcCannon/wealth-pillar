@@ -23,7 +23,8 @@ export type {
 } from './investment.types';
 
 export async function getInvestmentsOverviewUseCase(
-  userIds: string | string[]
+  userIds: string | string[],
+  { includeHistory = true }: { includeHistory?: boolean } = {}
 ): Promise<InvestmentsOverviewResult> {
   const ids = Array.isArray(userIds) ? userIds : [userIds];
   const now = new Date();
@@ -33,7 +34,8 @@ export async function getInvestmentsOverviewUseCase(
       ids.length === 1 && ids[0]
         ? await InvestmentRepository.findByUser(ids[0], tx)
         : await InvestmentRepository.findByUsers(ids, tx);
-    const snapshots = rows.length ? await PortfolioSnapshotRepository.findByUserIds(ids, tx) : [];
+    const snapshots =
+      includeHistory && rows.length ? await PortfolioSnapshotRepository.findByUserIds(ids, tx) : [];
     return { rows, snapshots };
   });
 
@@ -71,13 +73,9 @@ export async function getInvestmentsOverviewUseCase(
       : null;
 
   const portfolio = enrichPortfolioFromInvestments(rows, seriesIndex, day);
-  const portfolioHistory = buildPortfolioHistoryWithSnapshots(
-    ids,
-    rows,
-    seriesIndex,
-    snapshots,
-    day
-  );
+  const portfolioHistory = includeHistory
+    ? buildPortfolioHistoryWithSnapshots(ids, rows, seriesIndex, snapshots, day)
+    : [];
 
   return {
     ...portfolio,

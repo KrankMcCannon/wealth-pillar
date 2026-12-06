@@ -615,6 +615,7 @@
     "loadError": "Qualcosa ha interrotto il caricamento della dashboard. Di solito è temporaneo: i tuoi dati restano al sicuro."
   },
   "InvestmentsContent": {
+    "analysisTitle": "Analisi investimenti",
     "headerTitle": "Investimenti",
     "mainLandmark": "Area investimenti",
     "tabLoading": "Caricamento del simulatore…",
@@ -638,8 +639,8 @@
       "allocationMarket": "Ripartizione per valore di mercato",
       "allocationIncomplete": "Valore di mercato incompleto: mostro il capitale versato.",
       "allocationMarketTotal": "Valore di mercato",
-      "marketDataFreshness": "Prezzi al {date}",
-      "marketDataFreshnessUnknown": "Prezzi non disponibili",
+      "marketDataFreshness": "Quotazione più vecchia: {date}",
+      "marketDataFreshnessUnknown": "Quotazioni incomplete",
       "analyticsTitle": "Analisi del portafoglio",
       "analyticsDescription": "Allocazione, andamento e confronto con un indice",
       "assetsLabel": "Asset",
