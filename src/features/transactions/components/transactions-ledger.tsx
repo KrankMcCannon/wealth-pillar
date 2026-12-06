@@ -14,6 +14,8 @@ import { groupByDay } from '@/features/transactions/utils/group-by-day';
 import { currentSpendable, spendableByDay } from '@/features/transactions/utils/spendable';
 import { pickVisibleLedgerDay } from '@/features/transactions/utils/visible-ledger-day';
 import { getCategoryLabel } from '@/server/use-cases/categories/category.logic';
+import { focusModalOpener } from '@/lib/navigation/focus-modal-opener';
+import { useMounted } from '@/hooks/use-mounted';
 import { useInfiniteScrollSentinel } from '@/hooks/use-infinite-scroll-sentinel';
 
 import { cn } from '@/lib/utils';
@@ -26,14 +28,18 @@ import { StickyTotal } from './sticky-total';
 import {
   getActiveFilterDescriptors,
   getActiveFilterLabel,
-  clearAdvancedFilters,
   hasActiveFilters,
 } from './filters/filter-helpers';
-import { hasLedgerFiltersToReset, resetLedgerFilters } from './filters/ledger-origin';
+import {
+  hasLedgerFiltersToReset,
+  resetLedgerFilters,
+  resetLedgerAdvancedFilters,
+} from './filters/ledger-origin';
 import type { TransactionsLedgerProps } from './transactions-workspace-props';
 
 export function TransactionsLedger(props: TransactionsLedgerProps) {
   const { format: formatCurrencyLocale } = useCurrency();
+  const mounted = useMounted();
 
   const tLedger = useTranslations('TransactionsContent.Ledger');
   const tFilters = useTranslations('Transactions.Filters');
@@ -49,23 +55,29 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
   const storeAccounts = useAccounts();
   const accounts = storeAccounts.length > 0 ? storeAccounts : props.accounts;
 
+  const showSpendable = !hasActiveFilters(props.filters);
+  const trackDailySpendable = showSpendable && !props.selectedUserId;
+  const filtersTrigger = useRef<HTMLButtonElement>(null);
+
   const dayGroups = useMemo(
     () => groupByDay(props.transactions, locale, props.filters.accountId),
     [props.transactions, locale, props.filters.accountId]
   );
   const spendableNow = useMemo(
     () =>
-      currentSpendable(accounts, {
-        ...(props.selectedUserId ? { userId: props.selectedUserId } : {}),
-        ...(props.filters.accountId && props.filters.accountId !== 'all'
-          ? { accountId: props.filters.accountId }
-          : {}),
-      }),
-    [accounts, props.selectedUserId, props.filters.accountId]
+      showSpendable
+        ? currentSpendable(accounts, {
+            ...(props.selectedUserId ? { userId: props.selectedUserId } : {}),
+            ...(props.filters.accountId && props.filters.accountId !== 'all'
+              ? { accountId: props.filters.accountId }
+              : {}),
+          })
+        : 0,
+    [showSpendable, accounts, props.selectedUserId, props.filters.accountId]
   );
   const spendableAtDay = useMemo(
-    () => spendableByDay(dayGroups, spendableNow, accounts),
-    [dayGroups, spendableNow, accounts]
+    () => (trackDailySpendable ? spendableByDay(dayGroups, spendableNow, accounts) : null),
+    [trackDailySpendable, dayGroups, spendableNow, accounts]
   );
 
   const totalRef = useRef<HTMLDivElement>(null);
@@ -75,6 +87,7 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
   const topDay = visibleDay.newestDay === newestDay ? visibleDay.day : newestDay;
 
   useLayoutEffect(() => {
+    if (!trackDailySpendable) return;
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -101,12 +114,12 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
       window.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [dayGroups, newestDay]);
+  }, [trackDailySpendable, dayGroups, newestDay]);
 
   // A member's list omits other members' movements on shared accounts, so it
   // cannot reconstruct those accounts' historical balances.
   const atNewestDay = Boolean(props.selectedUserId) || !topDay || topDay === newestDay;
-  const total = atNewestDay ? spendableNow : (spendableAtDay.get(topDay) ?? spendableNow);
+  const total = atNewestDay ? spendableNow : (spendableAtDay?.get(topDay) ?? spendableNow);
   const asOfGroup = dayGroups.find((group) => group.isoDate === topDay);
   const caption = atNewestDay
     ? tLedger('canSpend')
@@ -137,7 +150,13 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
     : activeFilterDescriptors;
   const hasResettableFilters = hasLedgerFiltersToReset(props.filters, accountOrigin);
   const advancedCount = resettableDescriptors.length;
-  const showSpendable = !hasActiveFilters(props.filters);
+  const restoreFilterFocus = () => filtersTrigger.current?.focus({ preventScroll: true });
+
+  const resetDraftAdvancedFilters = () => {
+    setFiltersDraft((draft) => resetLedgerAdvancedFilters(draft, accountOrigin));
+    setFilterRevision((revision) => revision + 1);
+    setRangeValid(true);
+  };
 
   return (
     <>
@@ -195,6 +214,7 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
                 <button
                   type="button"
                   className={cn(stitchHome.viewAllLink, 'min-h-11')}
+                  disabled={!mounted}
                   onClick={() => props.setFilters({ ...props.filters, accountId: 'all' })}
                 >
                   {tLedger('showAllAccounts')}
@@ -203,33 +223,6 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
             ) : null}
           </section>
         ) : null}
-        <FilterDock>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <CompactSegments
-              ariaLabel={tLedger('typesAria')}
-              selected={props.filters.type}
-              onSelect={(type: TransactionTypeFilter) =>
-                props.setFilters({ ...props.filters, type })
-              }
-              options={[
-                { key: 'all' as const, label: tFilters('typeOptions.all') },
-                { key: 'income' as const, label: tFilters('typeOptions.income') },
-                { key: 'expense' as const, label: tFilters('typeOptions.expense') },
-                { key: 'transfer' as const, label: tFilters('typeOptions.transfer') },
-              ]}
-            />
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={props.onImportTransactions}
-                className={cn(stitchHome.viewAllLink, 'min-h-11 gap-1.5')}
-              >
-                <Upload className="size-4" aria-hidden />
-                <span>{tChips('import')}</span>
-              </button>
-            </div>
-          </div>
-        </FilterDock>
 
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -242,6 +235,7 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
                 type="search"
                 enterKeyHint="search"
                 autoComplete="off"
+                disabled={!mounted}
                 value={props.filters.searchQuery}
                 onChange={(event) =>
                   props.setFilters({ ...props.filters, searchQuery: event.target.value })
@@ -253,6 +247,7 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
               {props.filters.searchQuery ? (
                 <button
                   type="button"
+                  disabled={!mounted}
                   onClick={() => props.setFilters({ ...props.filters, searchQuery: '' })}
                   className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                   aria-label={tFilters('clearSearchAria')}
@@ -262,14 +257,17 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
               ) : null}
             </div>
             <button
+              ref={filtersTrigger}
               type="button"
-              onClick={() => {
+              disabled={!mounted}
+              onClick={(event) => {
+                focusModalOpener(event.currentTarget);
                 setFiltersDraft(props.filters);
                 setRangeValid(true);
                 setFiltersOpen(true);
               }}
               className={cn(
-                'relative flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                'flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
                 advancedCount > 0
                   ? 'border border-transparent bg-accent text-foreground ring-1 ring-inset ring-primary/35'
                   : 'border border-border/35 bg-muted/80 text-muted-foreground hover:text-foreground'
@@ -282,14 +280,46 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
                   : tChips('filters')
               }
             >
-              <SlidersHorizontal className="size-4" aria-hidden />
+              <SlidersHorizontal className="size-4 shrink-0" aria-hidden />
+              <span>{tChips('filters')}</span>
               {advancedCount > 0 ? (
-                <span className={stitchTransactions.filterCountBadge} aria-hidden>
+                <span className="rounded-full bg-background px-1.5 tabular-nums" aria-hidden>
                   {advancedCount}
                 </span>
               ) : null}
             </button>
           </div>
+          <FilterDock>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <CompactSegments
+                ariaLabel={tLedger('typesAria')}
+                selected={props.filters.type}
+                onSelect={(type: TransactionTypeFilter) =>
+                  props.setFilters({ ...props.filters, type })
+                }
+                options={[
+                  { key: 'all' as const, label: tFilters('typeOptions.all') },
+                  { key: 'income' as const, label: tFilters('typeOptions.income') },
+                  { key: 'expense' as const, label: tFilters('typeOptions.expense') },
+                  { key: 'transfer' as const, label: tFilters('typeOptions.transfer') },
+                ]}
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={!mounted}
+                  onClick={(event) => {
+                    focusModalOpener(event.currentTarget);
+                    props.onImportTransactions();
+                  }}
+                  className={cn(stitchHome.viewAllLink, 'min-h-11 gap-1.5')}
+                >
+                  <Upload className="size-4" aria-hidden />
+                  <span>{tChips('import')}</span>
+                </button>
+              </div>
+            </div>
+          </FilterDock>
           {hasResettableFilters ? (
             <section
               aria-label={tFilters('activeSummary')}
@@ -299,15 +329,19 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
                 {tFilters('activeSummary')}
               </p>
               {resettableDescriptors.map((descriptor) => {
-                const label = getActiveFilterLabel(descriptor, props.filters, tFilters);
+                const label = getActiveFilterLabel(descriptor, props.filters, tFilters, locale);
                 return (
                   <Button
                     key={descriptor.key}
                     type="button"
                     variant="outline"
                     className="h-auto min-h-11 max-w-full gap-1.5 rounded-full px-3 py-2 text-sm"
+                    disabled={!mounted}
                     aria-label={tFilters('clearFilterAria', { label })}
-                    onClick={() => props.setFilters(descriptor.nextFilters)}
+                    onClick={() => {
+                      restoreFilterFocus();
+                      props.setFilters(descriptor.nextFilters);
+                    }}
                   >
                     <span className="min-w-0 wrap-break-word whitespace-normal text-left">
                       {label}
@@ -318,7 +352,9 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
               })}
               <button
                 type="button"
+                disabled={!mounted}
                 onClick={() => {
+                  restoreFilterFocus();
                   if (props.onClearFilters) props.onClearFilters();
                   else props.setFilters(resetLedgerFilters(props.filters, accountOrigin));
                 }}
@@ -339,7 +375,16 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
               type="button"
               variant="outline"
               className="mt-3 min-h-11"
-              onClick={props.onClearFilters ?? props.onAddTransaction}
+              disabled={!mounted}
+              onClick={(event) => {
+                if (props.onClearFilters) {
+                  restoreFilterFocus();
+                  props.onClearFilters();
+                } else {
+                  focusModalOpener(event.currentTarget);
+                  props.onAddTransaction();
+                }
+              }}
             >
               {props.onClearFilters ? tTable('empty.clearFilters') : tTable('empty.addCta')}
             </Button>
@@ -351,10 +396,14 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
             {dayGroups.map((group) => (
               <section
                 key={group.isoDate}
-                ref={(node) => {
-                  if (node) dayEls.current.set(group.isoDate, node);
-                  else dayEls.current.delete(group.isoDate);
-                }}
+                ref={
+                  trackDailySpendable
+                    ? (node) => {
+                        if (node) dayEls.current.set(group.isoDate, node);
+                        else dayEls.current.delete(group.isoDate);
+                      }
+                    : null
+                }
                 className="flex flex-col"
               >
                 <div className={stitchTransactions.dayHeaderRow}>
@@ -439,7 +488,7 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
                 ? { budgetName: props.budgetName }
                 : {})}
               {...(props.onClearBudgetFilter !== undefined
-                ? { onClearBudgetFilter: () => setFiltersDraft(clearAdvancedFilters(filtersDraft)) }
+                ? { onClearBudgetFilter: resetDraftAdvancedFilters }
                 : {})}
             />
           </div>
@@ -448,14 +497,7 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
               type="button"
               variant="outline"
               className="min-h-11 flex-1"
-              onClick={() => {
-                const cleared = clearAdvancedFilters(filtersDraft);
-                setFiltersDraft(
-                  accountOrigin ? { ...cleared, accountId: accountOrigin.id } : cleared
-                );
-                setFilterRevision((revision) => revision + 1);
-                setRangeValid(true);
-              }}
+              onClick={resetDraftAdvancedFilters}
             >
               {tFilters('clearAdvanced')}
             </Button>
