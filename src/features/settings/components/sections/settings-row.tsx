@@ -1,6 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
+import { Link } from '@/i18n/routing';
 import { ChevronRight } from 'lucide-react';
 import { stitchSettings as s } from '@/styles/home-design-foundation';
 import { cn } from '@/lib/utils';
@@ -10,8 +11,10 @@ export interface SettingsRowProps {
   icon: ReactNode;
   label: string;
   value?: ReactNode | undefined;
-  onClick?: (() => void) | undefined;
+  onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
   href?: string | undefined;
+  /** App route; locale is inherited and navigation stays in the same tab. */
+  internalHref?: string | undefined;
   showChevron?: boolean | undefined;
   divider?: boolean | undefined;
   trailing?: ReactNode | undefined;
@@ -19,6 +22,7 @@ export interface SettingsRowProps {
   switchChecked?: boolean | undefined;
   /** Skip the circular icon well (category badges already have their own shape). */
   bareIcon?: boolean | undefined;
+  wrapLabel?: boolean | undefined;
 }
 
 export function SettingsRow({
@@ -27,12 +31,14 @@ export function SettingsRow({
   value,
   onClick,
   href,
+  internalHref,
   showChevron = true,
   divider = true,
   trailing,
   className,
   switchChecked,
   bareIcon = false,
+  wrapLabel = false,
 }: Readonly<SettingsRowProps>) {
   const mounted = useMounted();
   const rowClassName = cn(s.row, divider && s.rowDivider, className);
@@ -43,17 +49,36 @@ export function SettingsRow({
     <>
       <div className={s.rowLeft}>
         {bareIcon ? icon : <div className={s.rowIconWrap}>{icon}</div>}
-        <span className={s.rowLabel}>{label}</span>
+        <span
+          className={
+            wrapLabel ? 'min-w-0 [overflow-wrap:anywhere] text-base font-medium' : s.rowLabel
+          }
+        >
+          {label}
+        </span>
       </div>
       <div className="flex min-w-0 max-w-[55%] items-center gap-2">
         {value ? <span className={s.rowValue}>{value}</span> : null}
         {trailing ??
-          (showChevron && (onClick || href) ? (
+          (showChevron && (onClick || href || internalHref) ? (
             <ChevronRight className={s.rowChevron} aria-hidden />
           ) : null)}
       </div>
     </>
   );
+
+  if (internalHref) {
+    return (
+      <Link
+        href={internalHref}
+        prefetch={false}
+        className={rowClassName}
+        {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
+      >
+        {content}
+      </Link>
+    );
+  }
 
   if (href) {
     return (

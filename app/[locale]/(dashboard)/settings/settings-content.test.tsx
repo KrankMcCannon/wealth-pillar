@@ -25,6 +25,9 @@ const refresh = vi.fn();
 
 vi.mock('@/i18n/routing', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh }),
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 
 const openModal = vi.fn();
@@ -112,10 +115,27 @@ describe('SettingsContent', () => {
     fireEvent.click(screen.getByRole('button', { name: /manageGroupTitle/ }));
     expect(openModal).toHaveBeenCalledWith('settings:group');
 
-    fireEvent.click(screen.getByRole('button', { name: /manageTitle/ }));
-    expect(openModal).toHaveBeenCalledWith('settings:categories');
+    expect(screen.getByRole('link', { name: 'manageTitle' })).toHaveAttribute(
+      'href',
+      '/settings/categories'
+    );
+    expect(screen.getByRole('link', { name: 'invitationsTitle' })).toHaveAttribute(
+      'href',
+      '/settings/invitations'
+    );
 
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-settings');
+  });
+
+  it('does not expose group invitations to members', () => {
+    render(
+      <SettingsContent
+        currentUser={{ ...currentUser, role: 'member' } as never}
+        initialPreferences={null}
+      />
+    );
+    expect(screen.queryByRole('link', { name: 'invitationsTitle' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'manageTitle' })).toBeVisible();
   });
 
   it('does not present guessed values and allows retry while unrelated settings remain usable', () => {

@@ -1,50 +1,20 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import { CategoriesSection } from './CategoriesSection';
 
-const onManageCategories = vi.fn();
-
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
-
-vi.mock('@/hooks/use-required-user', () => ({
-  useRequiredCurrentUser: () => ({
-    id: 'u1',
-    group_id: 'g1',
-    role: 'admin',
-  }),
-}));
-
-vi.mock('@/stores/reference-data-store', () => ({
-  useCategories: () => [
-    {
-      id: 'c-custom',
-      key: 'custom-food',
-      label: 'Spesa custom',
-      icon: 'shopping-cart',
-      color: '#10B981',
-      group_id: 'g1',
-      created_at: '',
-      updated_at: '',
-    },
-  ],
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 
 describe('CategoriesSection', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('renders a single entry row and opens categories on click', () => {
-    render(<CategoriesSection onManageCategories={onManageCategories} />);
-
-    expect(screen.getByText('title')).toBeInTheDocument();
-    expect(screen.getByText('manageTitle')).toBeInTheDocument();
-    expect(screen.getByText('1')).toBeInTheDocument();
+  it('links to the directory in the same tab, without loading catalog rows', () => {
+    render(<CategoriesSection />);
+    const link = screen.getByRole('link', { name: 'manageTitle' });
+    expect(link).toHaveAttribute('href', '/settings/categories');
+    expect(link).not.toHaveAttribute('target');
     expect(screen.queryByText('customTitle')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /manageTitle/i }));
-    expect(onManageCategories).toHaveBeenCalledTimes(1);
   });
 });

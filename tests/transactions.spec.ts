@@ -166,7 +166,13 @@ test('keeps recurring URL filters and supports pause, undo and reload', async ({
   await expect(page.getByText('E2E Recurring', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Attivi 1', exact: true })).toBeChecked();
-  await page.getByRole('tab', { name: 'Registrati', exact: true }).click();
+  const recordedTab = page.getByRole('tab', { name: 'Registrati', exact: true });
+  await expect(recordedTab).toBeEnabled();
+  await recordedTab.click();
+  await expect(page).toHaveURL(
+    (url) => !url.searchParams.has('tab') && url.searchParams.get('recurringSearch') === 'E2E'
+  );
+  await expect(recordedTab).toHaveAttribute('aria-selected', 'true');
   const recorded = page.getByRole('tabpanel', { name: 'Registrati', exact: true });
   await recorded.getByRole('searchbox').fill('E2E Seed');
   await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('E2E Seed');

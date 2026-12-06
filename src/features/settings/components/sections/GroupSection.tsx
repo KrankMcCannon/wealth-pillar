@@ -8,16 +8,10 @@ import { SettingsRow } from './settings-row';
 interface GroupSectionProps {
   isAdmin: boolean;
   groupName?: string;
-  onInviteMember: () => void;
   onManageGroup?: () => void;
 }
 
-export function GroupSection({
-  isAdmin,
-  groupName,
-  onInviteMember,
-  onManageGroup,
-}: Readonly<GroupSectionProps>) {
+export function GroupSection({ isAdmin, groupName, onManageGroup }: Readonly<GroupSectionProps>) {
   const t = useTranslations('SettingsSections.Group');
 
   return (
@@ -34,8 +28,8 @@ export function GroupSection({
         {isAdmin ? (
           <SettingsRow
             icon={<UserPlus className={s.rowIcon} aria-hidden />}
-            label={t('inviteMemberTitle')}
-            onClick={onInviteMember}
+            label={t('invitationsTitle')}
+            internalHref="/settings/invitations"
             divider={false}
           />
         ) : null}

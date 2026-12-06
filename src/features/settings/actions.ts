@@ -123,7 +123,7 @@ export async function updateUserPreferencesAction(
 }
 
 /**
- * Sends a group invitation email
+ * Registers a group invitation. Does not send email.
  */
 export async function sendGroupInvitationAction(
   groupId: string,
@@ -182,7 +182,7 @@ export async function sendGroupInvitationAction(
     }
     return {
       data: null,
-      error: error instanceof Error ? error.message : 'Failed to send invitation',
+      error: error instanceof Error ? error.message : 'Failed to create invitation',
     };
   }
 }

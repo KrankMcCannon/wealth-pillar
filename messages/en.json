@@ -86,12 +86,14 @@
     "Group": {
       "title": "Family & Groups",
       "manageGroupTitle": "Group Management",
-      "inviteMemberTitle": "Invite to Group"
+      "inviteMemberTitle": "Invite to Group",
+      "invitationsTitle": "Group invitations"
     },
     "Categories": {
       "title": "Categories",
       "manageTitle": "Manage categories",
       "modalTitle": "Categories",
+      "addShort": "Add",
       "customTitle": "Your categories",
       "systemTitle": "Default categories",
       "addLabel": "Add category",
@@ -130,6 +132,20 @@
       "signingOutLabel": "Signing out..."
     }
   },
+  "InvitationsDirectory": {
+    "title": "Group invitations",
+    "create": "Create invitation",
+    "noEmail": "Invitations are recorded here. No email is sent.",
+    "pending": "Pending",
+    "unavailable": "Invitations are temporarily unavailable.",
+    "retry": "Try again",
+    "expires": "Expires {date}",
+    "empty": "No pending invitations.",
+    "pageEmpty": "No more pending invitations.",
+    "pagination": "Invitation pages",
+    "first": "Newest invitations",
+    "older": "Older invitations"
+  },
   "SettingsModals": {
     "PreferenceSelect": {
       "toast": {
@@ -163,8 +179,6 @@
       "title": "Invite member",
       "emailLabel": "Email",
       "emailPlaceholder": "name@example.com",
-      "noteLabel": "Note:",
-      "noteText": "The new member will receive an email with an invitation link valid for 7 days. They can accept the invitation by creating an account or signing in with an existing account.",
       "cancelButton": "Cancel",
       "sendingButton": "Creating invitation…",
       "sendButton": "Create invitation",

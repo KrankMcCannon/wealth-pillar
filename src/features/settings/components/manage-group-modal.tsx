@@ -5,7 +5,6 @@ import { withDeadline } from '@/lib/utils/with-deadline';
 import { useMemo } from 'react';
 import { z } from 'zod';
 import { useTranslations } from 'next-intl';
-import { UserPlus } from 'lucide-react';
 import { EntityFormModal } from '@/components/form';
 import { ModalTextField } from '@/components/form/modal-fields';
 import { ModalFooterActions } from '@/components/ui/modal-footer-actions';
@@ -14,15 +13,13 @@ import { toast } from '@/hooks/use-toast';
 import { updateGroupAction } from '@/features/settings';
 import { useSettingsModalsContextOptional } from '@/features/settings/context/settings-modals-context';
 import { useRequiredGroupUsers } from '@/hooks';
-import { useModalState } from '@/lib/navigation/url-state';
-import { formModalStyles as s } from '@/components/form/form-modal-styles';
 import { stitchSettings as sSettings } from '@/styles/home-design-foundation';
 import { cn, sortUsersByRole } from '@/lib/utils';
 import { initialsFromName } from '@/lib/utils/string-formatter';
 
 const createManageGroupSchema = (t: ReturnType<typeof useTranslations>) =>
   z.object({
-    name: z.string().min(1, t('validation.nameRequired')).max(100, t('validation.nameMax')).trim(),
+    name: z.string().trim().min(1, t('validation.nameRequired')).max(100, t('validation.nameMax')),
   });
 
 type ManageGroupFormData = z.infer<ReturnType<typeof createManageGroupSchema>>;
@@ -49,7 +46,6 @@ export function ManageGroupModal({
   const manageGroupSchema = useMemo(() => createManageGroupSchema(t), [t]);
   const settingsContext = useSettingsModalsContextOptional();
   const groupUsers = useRequiredGroupUsers();
-  const { openModal } = useModalState();
 
   const defaultValues = useMemo(
     (): ManageGroupFormData => ({
@@ -57,10 +53,6 @@ export function ManageGroupModal({
     }),
     [groupName]
   );
-
-  const handleInvite = () => {
-    openModal('settings:invite');
-  };
 
   return (
     <EntityFormModal<ManageGroupFormData>
@@ -70,29 +62,19 @@ export function ManageGroupModal({
       schema={manageGroupSchema}
       defaultValues={defaultValues}
       resetValues={defaultValues}
+      protectUnsavedChanges={isAdmin}
       repositionInputs={false}
       bodyClassName={sSettings.modalFormBody}
       {...(isAdmin
         ? {
-            footer: (form) => (
+            footer: (form, _isSubmitting, { requestClose }) => (
               <ModalFooterActions
                 variant="dual"
                 cancelLabel={t('cancelButton')}
                 submitLabel={t('saveButton')}
-                onCancel={onClose}
+                onCancel={requestClose}
                 submitType="submit"
                 isSubmitting={form.formState.isSubmitting}
-                secondaryAction={
-                  <button
-                    type="button"
-                    className={s.footer.secondaryAction}
-                    onClick={handleInvite}
-                    disabled={form.formState.isSubmitting}
-                  >
-                    <UserPlus className="size-4 shrink-0" aria-hidden />
-                    {t('inviteButton')}
-                  </button>
-                }
               />
             ),
           }
