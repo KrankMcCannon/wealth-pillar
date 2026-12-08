@@ -1,9 +1,12 @@
-import { isCurrency } from '@/lib/currency/types';
 import { fetchExchangeRates } from '@/lib/currency/frankfurter';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import { twelveData } from '@/lib/twelve-data';
 import { MarketHttpError, type MarketRequestPolicy } from '@/lib/market-provider-request';
-import { marketProviderFailure, type MarketRefreshFailure } from './scheduled-refresh-policy';
+import {
+  marketProviderFailure,
+  marketProviderFor,
+  type MarketRefreshFailure,
+} from './scheduled-refresh-policy';
 import type { TimeSeriesEntry, MarketDataBatchResult } from '@/lib/types/market-data.types';
 import {
   validSeriesValues,
@@ -87,12 +90,13 @@ export async function refreshMarketSymbol(
     interval?: string;
     outputsize?: number;
     dryRun?: boolean;
+    optionalCatalog?: boolean;
     signal?: AbortSignal;
     beforeTwelveDataRequest?: MarketRequestPolicy['beforeRequest'];
   } = {}
 ): Promise<
   | { outcome: 'refreshed' | 'skipped'; data: TimeSeriesEntry[] }
-  | { outcome: 'failed'; data: TimeSeriesEntry[]; reason: MarketRefreshFailure }
+  | { outcome: 'failed'; data: TimeSeriesEntry[]; reason: MarketRefreshFailure; catalogGap?: true }
 > {
   const failed = (reason: MarketRefreshFailure) => ({
     outcome: 'failed' as const,
@@ -116,8 +120,8 @@ export async function refreshMarketSymbol(
       : await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS);
     if (!token && !options.dryRun) return await skipped();
 
-    const [base, quote] = symbol.split('/');
-    const isFx = isCurrency(base) && isCurrency(quote);
+    const [base = '', quote = ''] = symbol.split('/');
+    const isFx = marketProviderFor(symbol) === 'frankfurter';
     // Keep scheduled requests below the persisted 30-second lease, including pacing.
     const budget = reason === 'scheduled' ? (isFx ? 17_000 : 28_000) : 4_500;
     const signal = AbortSignal.any([
@@ -150,6 +154,7 @@ export async function refreshMarketSymbol(
         const stockPolicy = options.beforeTwelveDataRequest
           ? { ...policy, beforeRequest: options.beforeTwelveDataRequest }
           : policy;
+        let seriesNotFound = false;
         try {
           values = validSeriesValues(
             await twelveData.getTimeSeries(
@@ -161,9 +166,29 @@ export async function refreshMarketSymbol(
           );
         } catch (error) {
           if (!(error instanceof MarketHttpError) || error.status !== 404) throw error;
+          seriesNotFound = true;
         }
         if (!values.length) {
-          const quote = await twelveData.getQuote(symbol, stockPolicy);
+          let quote;
+          try {
+            quote = await twelveData.getQuote(symbol, stockPolicy);
+          } catch (error) {
+            if (!(
+              reason === 'scheduled' &&
+              options.optionalCatalog &&
+              seriesNotFound &&
+              error instanceof MarketHttpError &&
+              error.status === 404
+            ))
+              throw error;
+            // Do not infer delisting, update freshness, or discard the prior history.
+            const cached = await MarketDataRepository.findBySymbol(symbol).catch(() => undefined);
+            if (cached === undefined) return failed('cache-error');
+            if (validSeriesValues(cached?.data).length) {
+              return { ...failed('not-found'), catalogGap: true };
+            }
+            throw error;
+          }
           if (quote?.close)
             values = validSeriesValues([{ datetime: quote.datetime, close: quote.close }]);
         }

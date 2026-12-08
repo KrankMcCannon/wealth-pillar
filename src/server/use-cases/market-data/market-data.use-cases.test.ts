@@ -185,3 +185,28 @@ it('only skips a scheduled lease when the cache is both usable and recently veri
   });
   expect(twelveData.getTimeSeries).not.toHaveBeenCalled();
 });
+
+it.each([
+  { series: 404, cached: true, optionalCatalog: true, gap: true },
+  { series: null, cached: true, optionalCatalog: true, gap: false },
+  { series: 404, cached: false, optionalCatalog: true, gap: false },
+  { series: 404, cached: true, optionalCatalog: false, gap: false },
+])(
+  'requires both 404s, real existing history and optional scope: %j',
+  async ({ series, cached, optionalCatalog, gap }) => {
+    if (series === 404)
+      vi.mocked(twelveData.getTimeSeries).mockRejectedValue(new MarketHttpError(series));
+    else vi.mocked(twelveData.getTimeSeries).mockResolvedValue([]);
+    vi.mocked(twelveData.getQuote).mockRejectedValue(new MarketHttpError(404));
+    vi.mocked(MarketDataRepository.findBySymbol).mockResolvedValue({
+      symbol: 'AAA',
+      data: cached
+        ? [{ datetime: '2026-10-30', close: '12' }]
+        : [{ datetime: 'invalid', close: '0' }],
+    });
+    const result = await refreshMarketSymbol('AAA', 'scheduled', { optionalCatalog });
+    expect(result).toMatchObject({ outcome: 'failed', reason: 'not-found' });
+    expect('catalogGap' in result).toBe(gap);
+    expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
+  }
+);
