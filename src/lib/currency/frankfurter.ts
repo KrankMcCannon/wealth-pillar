@@ -1,4 +1,8 @@
-import { fetchMarketJson, type MarketRequestPolicy } from '@/lib/market-provider-request';
+import {
+  fetchMarketJson,
+  MarketHttpError,
+  type MarketRequestPolicy,
+} from '@/lib/market-provider-request';
 import type { ExchangeRate } from './types';
 const API = 'https://api.frankfurter.dev/v2';
 
@@ -21,11 +25,20 @@ export async function fetchExchangeRates(
   let raw: unknown;
   try {
     raw = await fetchMarketJson(`${API}/rates?${query}`, 3600, { timeoutMs: 5000, ...options });
-  } catch {
-    throw new Error('EXCHANGE_RATE_UNAVAILABLE');
+  } catch (error) {
+    const cause =
+      error instanceof MarketHttpError
+        ? new MarketHttpError(error.status)
+        : error instanceof DOMException && error.name === 'TimeoutError'
+          ? new DOMException('Market provider timeout', 'TimeoutError')
+          : undefined;
+    throw new Error('EXCHANGE_RATE_UNAVAILABLE', { cause });
+  }
+  if (!Array.isArray(raw)) {
+    throw new Error('EXCHANGE_RATE_UNAVAILABLE', { cause: new MarketHttpError(422) });
   }
   const today = new Date().toISOString().slice(0, 10);
-  const rows = (Array.isArray(raw) ? raw : []).filter((row): row is ExchangeRate => {
+  const rows = raw.filter((row): row is ExchangeRate => {
     if (!row || typeof row !== 'object') return false;
     const r = row as ExchangeRate;
     return (

@@ -1,3 +1,5 @@
+import { appendFile, open } from 'node:fs/promises';
+import { isAbsolute } from 'node:path';
 import { db } from '../src/server/db/drizzle';
 import { investments, availableShares, marketDataCache } from '../src/server/db/schema';
 import { refreshMarketSymbol } from '../src/server/use-cases/market-data/market-data.use-cases';
@@ -7,6 +9,7 @@ import { historicalOnlyCatalogSymbols } from '../src/server/use-cases/market-dat
 import {
   planMarketCatalogExclusions,
   runScheduledMarketRefresh,
+  type MarketRefreshDiagnostic,
 } from '../src/server/use-cases/market-data/scheduled-refresh-policy';
 import { portfolioMarketSymbols } from '../src/server/use-cases/investments/currency-conversion';
 
@@ -22,6 +25,7 @@ const parseArgs = () => {
     interval: DEFAULT_INTERVAL,
     outputsize: DEFAULT_OUTPUTSIZE,
     dryRun: false,
+    privateReport: '',
   };
 
   args.forEach((arg) => {
@@ -39,8 +43,13 @@ const parseArgs = () => {
       options.interval = arg.split('=')[1] || options.interval;
     } else if (arg.startsWith('--outputsize=')) {
       options.outputsize = Number(arg.split('=')[1]) || options.outputsize;
+    } else if (arg.startsWith('--private-report=')) {
+      options.privateReport = arg.slice('--private-report='.length);
+      if (!isAbsolute(options.privateReport)) throw new Error('Invalid diagnostic path');
     } else if (arg === '--dry-run') {
       options.dryRun = true;
+    } else {
+      throw new Error('Invalid market refresh argument');
     }
   });
 
@@ -66,6 +75,10 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const main = async () => {
   const options = parseArgs();
+  if (options.privateReport && (!options.dryRun || process.env.CI || process.env.GITHUB_ACTIONS)) {
+    throw new Error('Private diagnostics require a local dry run');
+  }
+  const diagnostics: MarketRefreshDiagnostic[] = [];
   const symbols =
     options.symbols.length > 0
       ? Array.from(new Set(options.symbols.map((s) => s.toUpperCase())))
@@ -116,11 +129,19 @@ const main = async () => {
     symbols,
     required,
     signal,
+    ...(options.privateReport
+      ? {
+          onDiagnostic: (event: MarketRefreshDiagnostic) => {
+            diagnostics.push(event);
+          },
+        }
+      : {}),
     async refresh(symbol) {
       const result = await refreshMarketSymbol(symbol, 'scheduled', {
         interval: options.interval,
         outputsize: options.outputsize,
         dryRun: options.dryRun,
+        optionalCatalog: !required.has(symbol),
         signal,
         beforeTwelveDataRequest,
       });
@@ -129,10 +150,47 @@ const main = async () => {
       return result;
     },
   });
+  const status =
+    stats.failed || stats.deferred ? 'failed' : stats.catalogGaps ? 'degraded' : 'complete';
   process.stdout.write(
-    `Market refresh summary: ${JSON.stringify({ dryRun: options.dryRun, ...stats })}\n`
+    `Market refresh summary: ${JSON.stringify({ dryRun: options.dryRun, status, ...stats })}\n`
   );
-  if (stats.failed || stats.deferred) process.exitCode = 1;
+  if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_STEP_SUMMARY) {
+    const details = Object.entries(stats.diagnosticsByReason).map(
+      ([key, count]) => `- ${key}: ${count}`
+    );
+    await appendFile(
+      process.env.GITHUB_STEP_SUMMARY,
+      [
+        `## Market refresh: ${status}`,
+        '',
+        `Refreshed: ${stats.refreshed} · Fresh cache: ${stats.cached} · Failed: ${stats.failed} · Deferred: ${stats.deferred} · Optional catalog gaps: ${stats.catalogGaps}`,
+        '',
+        ...details,
+        '',
+      ].join('\n')
+    );
+  }
+  if (stats.catalogGaps) {
+    const warning = `${stats.catalogGaps} optional catalog entries were unavailable from both endpoints; existing histories retained.`;
+    process.stdout.write(
+      `${process.env.GITHUB_ACTIONS === 'true' ? '::warning::' : ''}${warning}\n`
+    );
+  }
+  if (options.privateReport) {
+    const report = await open(options.privateReport, 'wx', 0o600);
+    try {
+      await report.writeFile(
+        JSON.stringify({ createdAt: new Date().toISOString(), diagnostics }, null, 2)
+      );
+    } finally {
+      await report.close();
+    }
+    process.stdout.write(
+      'Private dry-run report created. Do not copy it to a public issue or CI.\n'
+    );
+  }
+  if (status === 'failed') process.exitCode = 1;
 };
 
 main()

@@ -36,7 +36,7 @@ describe('market refresh sweep', () => {
       signal: new AbortController().signal,
     });
     expect(refresh.mock.calls.map(([symbol]) => symbol)).toEqual(['AAA', 'EUR/USD']);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       refreshed: 1,
       cached: 0,
       failed: 1,
@@ -95,4 +95,52 @@ describe('market refresh sweep', () => {
   ])('classifies status %s without provider detail', (code, expected) => {
     expect(marketProviderFailure(new MarketHttpError(code))).toBe(expected);
   });
+});
+
+it('warns only for proven optional catalog gaps, never for a required symbol', async () => {
+  const events = vi.fn();
+  const result = await runScheduledMarketRefresh({
+    required: new Set(['PRIVATE', 'EUR/USD']),
+    symbols: ['PRIVATE', 'EUR/USD', 'OPTIONAL', 'OTHER'],
+    refresh: async (symbol) =>
+      symbol === 'EUR/USD'
+        ? { outcome: 'failed', reason: 'provider-timeout' }
+        : symbol === 'OTHER'
+          ? { outcome: 'failed', reason: 'provider-unavailable' }
+          : { outcome: 'failed', reason: 'not-found', catalogGap: true },
+    signal: new AbortController().signal,
+    onDiagnostic: events,
+  });
+  expect(result).toMatchObject({
+    failed: 3,
+    catalogGaps: 1,
+    diagnosticsByReason: {
+      'failed:required:twelve-data:not-found': 1,
+      'failed:required:frankfurter:provider-timeout': 1,
+      'catalog-gap:optional:twelve-data:not-found': 1,
+      'failed:optional:twelve-data:provider-unavailable': 1,
+    },
+  });
+  expect(result.failedByReason['optional:not-found']).toBeUndefined();
+  expect(JSON.stringify(result)).not.toMatch(/PRIVATE|EUR\/USD|OPTIONAL|OTHER/);
+  expect(events).toHaveBeenCalledWith(
+    expect.objectContaining({ symbol: 'PRIVATE', priority: 'required' })
+  );
+});
+
+it('preserves a sanitized Frankfurter HTTP cause and distinguishes timeout', () => {
+  expect(
+    marketProviderFailure(
+      new Error('EXCHANGE_RATE_UNAVAILABLE', { cause: new MarketHttpError(503) })
+    )
+  ).toBe('provider-unavailable');
+  expect(
+    marketProviderFailure(
+      new Error('EXCHANGE_RATE_UNAVAILABLE', { cause: new MarketHttpError(429) })
+    )
+  ).toBe('provider-quota');
+  expect(marketProviderFailure(new DOMException('private upstream request', 'TimeoutError'))).toBe(
+    'provider-timeout'
+  );
+  expect(marketProviderFailure(new Error('private upstream request'))).toBe('provider-unavailable');
 });
