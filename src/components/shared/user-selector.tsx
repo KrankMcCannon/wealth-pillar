@@ -141,9 +141,10 @@ const UserSelector = memo(
             const member = membersList[next];
             if (!member) return;
             handleMemberClick(member.id);
-            event.currentTarget
-              .querySelectorAll<HTMLButtonElement>('[role="radio"]')
-              [next]?.focus();
+            const button =
+              event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next];
+            button?.focus({ preventScroll: true });
+            button?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
           }}
         >
           {membersList.map((member) => {

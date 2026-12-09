@@ -36,11 +36,13 @@ import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { RecurringRepository } from '@/server/repositories/recurring.repository';
 import { PortfolioSnapshotRepository } from '@/server/repositories/portfolio-snapshot.repository';
 import { updateAccountUseCase } from '@/server/use-cases/accounts/account.use-cases';
-import { deleteBudgetAction } from '@/features/budgets/actions/budget-actions';
+import { createBudgetAction, deleteBudgetAction } from '@/features/budgets/actions/budget-actions';
 import {
   closePeriodAction,
   getActivePeriodAction,
 } from '@/features/budgets/actions/budget-period-actions';
+import { getBudgetsPageData } from '@/server/use-cases/pages/budgets-page.use-case';
+import { getBudgetDetailPageData } from '@/server/use-cases/pages/budget-detail-page.use-case';
 import { BudgetsRepository } from '@/server/repositories/budgets.repository';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { GroupsRepository } from '@/server/repositories/groups.repository';
@@ -208,6 +210,16 @@ it('closes without reopening a cycle and deletes the last live budget without al
     is_active: false,
     budgets_snapshot: [expect.objectContaining({ id: liveBudget.id })],
   });
+  const inactive = await getBudgetsPageData(group, actor);
+  expect(inactive.budgetsByUser[ownerId]).toMatchObject({
+    activePeriod: undefined,
+    budgets: [],
+    periodStart: null,
+    periodEnd: null,
+  });
+  expect(inactive.chartViewModelsByUser).not.toHaveProperty(ownerId);
+  expect((await BudgetsRepository.getByUser(ownerId)).map(({ id }) => id)).toEqual([liveBudget.id]);
+  await expect(getBudgetDetailPageData(group, liveBudget.id, actor)).rejects.toThrow();
   const ledger = await client`select * from transactions where id=${transaction.data!.id}`;
   expect(ledger).toHaveLength(1);
   const operationId = randomUUID();
@@ -223,6 +235,22 @@ it('closes without reopening a cycle and deletes the last live budget without al
   ).toEqual([{ budget_id: liveBudget.id, category_key: 'synthetic_food' }]);
   expect(await client`select * from budget_periods where user_id=${ownerId}`).toEqual(saved);
   expect(await client`select * from transactions where id=${transaction.data!.id}`).toEqual(ledger);
+
+  const prepared = await createBudgetAction(
+    {
+      description: 'Prepared for the next cycle',
+      amount: 80,
+      type: 'monthly',
+      categories: ['synthetic_food'],
+      user_id: ownerId,
+    },
+    'it',
+    randomUUID()
+  );
+  expect(prepared.error).toBeNull();
+  expect(await BudgetsRepository.getByUser(ownerId)).toHaveLength(1);
+  expect((await getBudgetsPageData(group, actor)).budgetsByUser[ownerId]?.budgets).toEqual([]);
+  expect(await client`select * from budget_periods where user_id=${ownerId}`).toEqual(saved);
 });
 
 it('keeps historical budget category assignments indexed and rejects snapshot overlaps', async () => {

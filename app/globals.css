@@ -492,6 +492,12 @@ div[data-turnstile],
   outline-offset: 2px;
 }
 
+/* Keep the single shared outline inside the chip: the scope rail clips its
+   outside edges as users scroll horizontally. Selection uses fill and weight. */
+.person-scope-chip:focus-visible {
+  outline-offset: -2px;
+}
+
 :where([data-slot='drawer-content']) :where(input, textarea, [role='combobox']):focus-visible {
   outline-offset: -2px;
 }

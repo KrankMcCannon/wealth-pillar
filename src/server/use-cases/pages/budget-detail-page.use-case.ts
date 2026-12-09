@@ -22,7 +22,7 @@ import {
   readActiveEnvelopeComparison,
   type BudgetCycleComparison,
 } from '../budget-periods/frozen-budget-snapshot';
-import { parsePeriodDates } from '../shared/period.logic';
+import { isOpenBudgetCycle, parsePeriodDates } from '../shared/period.logic';
 import type { BudgetDetailPageData } from './budget-detail-page.types';
 
 export type { BudgetDetailPageData } from './budget-detail-page.types';
@@ -48,17 +48,20 @@ export async function getBudgetDetailPageData(
       notFound();
 
     const budget = { ...saved, amount: Number(saved.amount) };
-    const [activePeriod, accounts] = await Promise.all([
-      BudgetPeriodsRepository.findActiveByUser(budget.user_id, executor),
-      AccountsRepository.findByGroup(groupId, executor),
-    ]);
+    const activePeriod = await BudgetPeriodsRepository.findActiveByUser(budget.user_id, executor);
+    if (
+      !isOpenBudgetCycle(activePeriod) ||
+      (activePeriod.group_id && activePeriod.group_id !== groupId)
+    )
+      notFound();
+    const accounts = await AccountsRepository.findByGroup(groupId, executor);
     const [periodStart, periodEnd] = parsePeriodDates(activePeriod);
     const cursorScope = [
       'budget',
       groupId,
       scope.viewerId,
       saved.id,
-      activePeriod?.id ?? '',
+      activePeriod.id,
       periodStart.toISODate()!,
       periodEnd.toISODate()!,
       selection.category ?? '',

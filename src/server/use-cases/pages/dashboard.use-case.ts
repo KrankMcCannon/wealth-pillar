@@ -13,6 +13,7 @@ import { cacheLife, cacheTag } from 'next/cache';
 import { computeDashboardBalanceViewModel } from '../accounts/account.logic';
 import { getActiveBudgetPeriodsForUsersUseCase } from '../budget-periods/get-active-budget-periods-for-users.use-case';
 import { buildBudgetsByUserPure } from '../budgets/budget.logic';
+import { isOpenBudgetCycle } from '../shared/period.logic';
 import { getBudgetsByGroupUseCase } from '../budgets/get-budgets.use-case';
 import { getBudgetPeriodTransactionsUseCase } from '../budgets/get-budget-period-transactions.use-case';
 import { getSeriesByGroupUseCase } from '../recurring/recurring.use-cases';
@@ -110,7 +111,9 @@ async function getCachedHomeBudgets(groupId: string, visibleUsers: User[]) {
     getActiveBudgetPeriodsForUsersUseCase(userIds),
   ]);
   const activeUsers = visibleUsers.filter(
-    ({ id }) => periods[id] && budgets.some((budget) => budget.user_id === id && budget.amount > 0)
+    ({ id }) =>
+      isOpenBudgetCycle(periods[id]) &&
+      budgets.some((budget) => budget.user_id === id && budget.amount > 0)
   );
   const budgetPeriods: Record<string, BudgetPeriod | null> = Object.fromEntries(
     activeUsers.map(({ id }) => [id, periods[id] ?? null])

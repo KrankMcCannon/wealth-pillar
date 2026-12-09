@@ -11,7 +11,7 @@ import type {
 import type { DateInput } from '@/lib/utils/date-utils';
 import { roundMoney } from '@/lib/utils/money';
 import { filterTransactionsByPeriod, filterByCategories } from '../transactions/transaction.logic';
-import { parsePeriodDates } from '../shared/period.logic';
+import { isOpenBudgetCycle, parsePeriodDates } from '../shared/period.logic';
 import { getCategoryColor, getCategoryLabel } from '../categories/category.logic';
 import { allocatedFromBudgets, periodBudgetAmount } from '../budget-periods/period-budgets.logic';
 import {
@@ -278,6 +278,19 @@ export function calculateUserBudgetSummaryPure(
   now?: Date,
   accounts: Account[] = []
 ): UserBudgetSummary {
+  if (!isOpenBudgetCycle(activePeriod)) {
+    return {
+      user,
+      budgets: [],
+      activePeriod: undefined,
+      periodStart: null,
+      periodEnd: null,
+      totalBudget: 0,
+      totalSpent: 0,
+      totalRemaining: 0,
+      overallPercentage: 0,
+    };
+  }
   const [periodStart, periodEnd] = parsePeriodDates(activePeriod, now);
   const rollup = calculatePeriodBudgetRollup(
     budgets,

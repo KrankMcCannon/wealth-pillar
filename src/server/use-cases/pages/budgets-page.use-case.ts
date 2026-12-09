@@ -15,7 +15,7 @@ import {
 } from '../budgets/budget-chart.logic';
 import { buildBudgetsByUserPure } from '../budgets/budget.logic';
 import { getBudgetsByGroupUseCase } from '../budgets/get-budgets.use-case';
-import { parsePeriodDates, resolveChartPeriodEnd } from '../shared/period.logic';
+import { isOpenBudgetCycle, parsePeriodDates, resolveChartPeriodEnd } from '../shared/period.logic';
 import { getBudgetPeriodTransactionsUseCase } from '../budgets/get-budget-period-transactions.use-case';
 
 export interface BudgetsPageData {
@@ -73,9 +73,11 @@ async function getCachedBudgetsPageData(groupId: string): Promise<BudgetsPageDat
 
   const chartViewModelsByUser: Record<string, BudgetChartViewModel> = {};
   for (const user of groupUsers) {
+    const period = budgetPeriods[user.id];
+    if (!isOpenBudgetCycle(period)) continue;
     const userBudgets = budgets.filter((b) => b.user_id === user.id);
-    const [periodStart] = parsePeriodDates(budgetPeriods[user.id], now);
-    const chartPeriodEnd = resolveChartPeriodEnd(budgetPeriods[user.id], now);
+    const [periodStart] = parsePeriodDates(period, now);
+    const chartPeriodEnd = resolveChartPeriodEnd(period, now);
     const chart = buildBudgetChartViewModel(
       budgetTransactions,
       userBudgets,

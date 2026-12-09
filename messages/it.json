@@ -1901,6 +1901,7 @@
       "emptyState": {
         "title": "Nessun budget",
         "description": "Non ci sono budget attivi. Puoi continuare a registrare movimenti.",
+        "inactiveCycle": "Puoi creare un budget ora. Sarà attivo solo quando avvierai un nuovo ciclo.",
         "createButton": "Crea budget"
       }
     },

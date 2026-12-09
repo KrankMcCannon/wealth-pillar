@@ -94,8 +94,8 @@ export const stitchHome = {
 /** Group member scope — one anatomy for Home and ledger/accounts. */
 export const stitchPeopleChip = {
   row: 'flex touch-pan-x items-stretch gap-1.5 overflow-x-auto overscroll-x-contain scroll-pl-1 pb-0.5 scrollbar-hide [-webkit-overflow-scrolling:touch]',
-  item: 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-offset-0 motion-reduce:transition-none',
-  itemActive: 'border-transparent bg-accent text-foreground ring-1 ring-inset ring-primary/35',
+  item: 'person-scope-chip inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors motion-reduce:transition-none',
+  itemActive: 'border-transparent bg-accent font-semibold text-foreground',
   itemInactive: 'border-border/35 bg-muted/80 text-muted-foreground',
   avatar:
     'flex size-6 shrink-0 items-center justify-center rounded-full border border-border/35 bg-muted text-[10px] font-bold tabular-nums',

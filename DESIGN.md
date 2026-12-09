@@ -60,6 +60,8 @@ Reuse shadcn/Radix. Restyle via tokens.
 
 **Button.** Primary: pine fill, linen label, min-height 44px (52px for form submit). Secondary: wash + border. Destructive: expense wash + expense text, never a low-contrast cancel. Sentence case, verb + object. Focus: 2–3px ring, offset, `:focus-visible` only.
 
+**Person scope chips.** An active person uses accent fill, stronger text and `aria-checked`, not a decorative ring. Keyboard focus uses the shared 2px outline inset into the button so it stays visible inside the horizontally scrolling row, including at the first and last item.
+
 **Input.** Two anatomies, same tokens. **Sheets:** grouped row — label left, value right, min-height 44px, hairline between rows (iOS settings). **Pages** (onboarding, sandbox, filters already open): label above, full-width control. Placeholder is an example at muted-foreground (no `/40`–`/60` opacity). Error text + `aria-invalid` + `aria-describedby`. Body ≥16px. Show a visible keyboard focus outline on fields and picker triggers. Search: `type="search"`, labelled, `autocomplete="off"`. File: native labelled control.
 
 **Amount.** Hero in create/edit sheets: display serif, currency glyph, quiet **visible** caption (not `sr-only`). `inputMode="decimal"`, `type="text"`, `autocomplete="off"`. Inline amount uses the grouped-row anatomy.
