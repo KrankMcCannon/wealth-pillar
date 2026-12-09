@@ -1,18 +1,15 @@
 'use client';
 
-import { financialDateKey } from '@/lib/utils/financial-date';
-
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { z } from 'zod';
 import { useLocale, useTranslations } from 'next-intl';
 import type { UseFormReturn } from 'react-hook-form';
 import { EntityFormModal, formModalStyles, useEntityFormSubmit } from '@/components/form';
 import { ModalDateField } from '@/components/form/modal-fields';
 import { ModalFooterActions } from '@/components/ui/modal-footer-actions';
-import { closePeriodAction, getActivePeriodAction } from '@/features/budgets';
+import { closePeriodAction } from '@/features/budgets';
 import { useRouter } from '@/i18n/routing';
 import { todayDateString } from '@/lib/utils/date-utils';
-import type { BudgetPeriod } from '@/lib/types';
 
 export type CloseBudgetPeriodFormData = {
   end_date: string;
@@ -22,29 +19,23 @@ interface CloseBudgetPeriodModalProps {
   isOpen: boolean;
   onClose: () => void;
   userId: string;
+  periodId: string;
+  periodStartDate: string;
   onSuccess?: () => void;
 }
 
 function CloseBudgetPeriodFields({
   form,
-  periodStartDate,
-  salaryHint,
+  hint,
   endDateLabel,
-  noActivePeriodAlert,
 }: Readonly<{
   form: UseFormReturn<CloseBudgetPeriodFormData>;
-  periodStartDate: string | null;
-  salaryHint: string;
+  hint: string;
   endDateLabel: string;
-  noActivePeriodAlert: string;
 }>) {
-  if (!periodStartDate) {
-    return <p className="text-sm text-modal-fg-muted">{noActivePeriodAlert}</p>;
-  }
-
   return (
     <>
-      <p className="text-sm leading-relaxed text-modal-fg-muted">{salaryHint}</p>
+      <p className="text-sm leading-relaxed text-modal-fg-muted">{hint}</p>
       <div className={formModalStyles.paddedBodyBleed}>
         <ModalDateField control={form.control} name="end_date" label={endDateLabel} required />
       </div>
@@ -56,15 +47,14 @@ function CloseBudgetPeriodModal({
   isOpen,
   onClose,
   userId,
+  periodId,
+  periodStartDate,
   onSuccess,
 }: Readonly<CloseBudgetPeriodModalProps>) {
   const t = useTranslations('Budgets.PeriodManager');
   const locale = useLocale();
   const router = useRouter();
   const today = todayDateString();
-
-  const [activePeriod, setActivePeriod] = useState<BudgetPeriod | null>(null);
-  const [isLoadingPeriod, setIsLoadingPeriod] = useState(true);
 
   const handleClose = useCallback(() => {
     onClose();
@@ -75,30 +65,6 @@ function CloseBudgetPeriodModal({
     router.refresh();
   }, [onSuccess, router]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    getActivePeriodAction(userId, locale)
-      .then((result) => {
-        if (cancelled) return;
-        setActivePeriod(result.data ?? null);
-        setIsLoadingPeriod(false);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setActivePeriod(null);
-        setIsLoadingPeriod(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, locale]);
-
-  const periodStartDate = activePeriod?.start_date
-    ? financialDateKey(activePeriod.start_date)
-    : null;
-
   const schema = useMemo(
     () =>
       z.object({
@@ -107,8 +73,9 @@ function CloseBudgetPeriodModal({
           .min(1, t('errors.selectDate'))
           .refine(
             (value) => {
-              if (!periodStartDate) return false;
-              return value >= periodStartDate && value <= today;
+              return (
+                /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= periodStartDate && value <= today
+              );
             },
             { message: t('errors.selectDate') }
           ),
@@ -127,25 +94,21 @@ function CloseBudgetPeriodModal({
 
   const getSuccessToast = useCallback(
     () => ({
-      title: t('buttons.closePeriod'),
-      description: t('description'),
+      title: t('closeCycleTitle'),
+      description: t('closeCycleSuccess'),
     }),
     [t]
   );
 
-  const handleSubmit = useEntityFormSubmit<CloseBudgetPeriodFormData, string, BudgetPeriod>({
+  const handleSubmit = useEntityFormSubmit<CloseBudgetPeriodFormData, string, { id: string }>({
     refreshAfterUncertain: () => router.refresh(),
-    submissionKey: 'close-period',
+    submissionKey: `close-period:${userId}:${periodId}`,
     operationKinds: { create: 'closePeriodAction', update: 'closePeriodAction' },
     isEditMode: false,
     onClose: handleClose,
     buildPayload,
-    createAction: (endDate, operationId) => {
-      if (!activePeriod?.id) {
-        return Promise.resolve({ data: null, error: t('noActivePeriodAlert') });
-      }
-      return closePeriodAction(userId, activePeriod.id, endDate, locale, operationId);
-    },
+    createAction: (endDate, operationId) =>
+      closePeriodAction(userId, periodId, endDate, locale, operationId),
     updateAction: async () => ({ data: null, error: t('errors.operationFailed') }),
     getSuccessToast,
     errorToast: { title: t('errors.operationFailed') },
@@ -153,28 +116,16 @@ function CloseBudgetPeriodModal({
     unknownErrorMessage: t('errors.unknown'),
   });
 
-  const wrappedSubmit = useCallback(
-    async (values: CloseBudgetPeriodFormData, form: UseFormReturn<CloseBudgetPeriodFormData>) => {
-      if (!activePeriod?.id) {
-        form.setError('root', { message: t('noActivePeriodAlert') });
-        return;
-      }
-      await handleSubmit(values, form);
-    },
-    [activePeriod?.id, handleSubmit, t]
-  );
-
   return (
     <EntityFormModal<CloseBudgetPeriodFormData>
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('buttons.closePeriod')}
+      title={t('closeCycleTitle')}
       schema={schema}
       defaultValues={defaultValues}
       resetValues={defaultValues}
-      isLoading={isLoadingPeriod}
       bodyClassName={formModalStyles.paddedBody}
-      onSubmit={wrappedSubmit}
+      onSubmit={handleSubmit}
       footer={(_, isSubmitting) => (
         <ModalFooterActions
           variant="dual"
@@ -183,17 +134,14 @@ function CloseBudgetPeriodModal({
           onCancel={handleClose}
           submitType="submit"
           isSubmitting={isSubmitting}
-          submitDisabled={!activePeriod?.id}
         />
       )}
     >
       {(form) => (
         <CloseBudgetPeriodFields
           form={form}
-          periodStartDate={periodStartDate}
-          salaryHint={t('closePeriodSalaryHint')}
+          hint={t('closeCycleHint')}
           endDateLabel={t('fields.endDate.label')}
-          noActivePeriodAlert={t('noActivePeriodAlert')}
         />
       )}
     </EntityFormModal>

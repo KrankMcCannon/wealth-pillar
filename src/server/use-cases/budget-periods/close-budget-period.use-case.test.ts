@@ -53,6 +53,16 @@ describe('closing a budget period', () => {
     expect(getBudgetsByUserUseCase).not.toHaveBeenCalled();
   });
 
+  it.each(['2024-04-30', '2024-05-01T04:00:00Z', '2024-02-31', '2099-12-31'])(
+    'rejects the ineligible end date %s without writing',
+    async (endDate) => {
+      await expect(closeBudgetPeriodUseCase('u1', 'p1', endDate)).rejects.toMatchObject({
+        code: 'invalidEndDate',
+      });
+      expect(BudgetPeriodsRepository.update).not.toHaveBeenCalled();
+    }
+  );
+
   it('snapshots an open period within the mutation transaction', async () => {
     const budget = {
       id: 'b1',

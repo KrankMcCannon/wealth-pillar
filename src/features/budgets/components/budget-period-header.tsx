@@ -16,6 +16,7 @@ interface BudgetPeriodHeaderProps {
   readonly periodEnd: string | null;
   readonly disabled?: boolean;
   readonly onStartSalaryPeriod: () => void;
+  readonly onClosePeriod: () => void;
   readonly onEditClosingDate: () => void;
 }
 
@@ -24,6 +25,7 @@ export function BudgetPeriodHeader({
   periodEnd,
   disabled = false,
   onStartSalaryPeriod,
+  onClosePeriod,
   onEditClosingDate,
 }: BudgetPeriodHeaderProps) {
   const t = useTranslations('Budgets.Page');
@@ -67,6 +69,11 @@ export function BudgetPeriodHeader({
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end">
+            {periodStart && !periodEnd ? (
+              <DropdownMenuItem className="min-h-11" onSelect={onClosePeriod}>
+                {t('closePeriod')}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem className="min-h-11" onSelect={onEditClosingDate}>
               {t('editClosingDate')}
             </DropdownMenuItem>

@@ -40,8 +40,12 @@ export async function seedE2EDatabase(clerkId: string, email: string) {
     const userId = randomUUID();
     const accountId = randomUUID();
     const budgetId = randomUUID();
-    await db`insert into groups (id, name, user_ids) values (${groupId}, 'E2E Household', ${[userId]})`;
+    // Keeps destructive budget scenarios independent of the authenticated user's history.
+    const budgetOwnerId = randomUUID();
+    await db`insert into groups (id, name, user_ids) values (${groupId}, 'E2E Household', ${[userId, budgetOwnerId]})`;
     await db`insert into users (id, clerk_id, name, email, group_id, role, budget_start_date) values (${userId}, ${clerkId}, 'E2E User', ${email}, ${groupId}, 'admin', 1)`;
+    await db`insert into users (id,clerk_id,name,email,group_id,role,budget_start_date)
+      values (${budgetOwnerId},${`fixture-${budgetOwnerId}`},'E2E Budget Owner',${`${budgetOwnerId}@example.test`},${groupId},'member',1)`;
     await db`insert into accounts (id,name,type,user_ids,group_id,balance,liquidity) values (${accountId},'E2E Account','payroll',${[userId]},${groupId},10000,'spendable')`;
     await db`insert into accounts (id,name,type,user_ids,group_id,balance,liquidity)
       values (${randomUUID()},'E2E Viaggio','payroll',${[userId]},${groupId},0,'reserve')`;

@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
+import { fixtureDatabase } from './e2e-database';
+import { readFixture } from './e2e-environment';
 
 test('shows cycle context, exposes its action and links to scoped history', async ({ page }) => {
   await page.goto('/it/budgets');
@@ -121,42 +124,57 @@ test('creates a shared-category envelope with a long name and exposes the over-l
   await expect(card).toHaveAccessibleName(/Superato di/);
 });
 test('keeps cycle management available after deleting every envelope', async ({ page }) => {
+  const db = fixtureDatabase();
+  const { groupId } = readFixture();
+  const budgetId = randomUUID();
+  const periodId = randomUUID();
+  let ownerId: string | undefined;
   try {
-    await page.goto('/it/budgets');
-    for (let i = 0; i < 3; i++) {
-      const cards = page.getByRole('link', { name: /Apri dettagli budget:/ });
-      if ((await cards.count()) === 0) break;
-      await cards.first().click();
-      await page.getByRole('button', { name: 'Modifica budget', exact: true }).click();
-      await page.getByRole('button', { name: 'Eliminare il budget?', exact: true }).click();
-      const confirmation = page
-        .getByRole('dialog')
-        .filter({ has: page.getByRole('heading', { name: 'Eliminare il budget?', exact: true }) });
-      await confirmation.getByRole('button', { name: 'Elimina', exact: true }).click();
-      await expect(confirmation).toBeHidden();
-      await page.goto('/it/budgets');
-    }
+    const [owner] =
+      await db`select id from users where group_id=${groupId} and name='E2E Budget Owner'`;
+    ownerId = owner?.id;
+    if (!ownerId) throw new Error('Missing isolated budget owner');
+    await db`insert into budgets(id,description,amount,type,categories,user_id,group_id)
+      values(${budgetId},'E2E Delete Budget',10,'monthly','["e2e_food"]'::jsonb,${ownerId},${groupId})`;
+    await db`insert into budget_periods(id,user_id,group_id,start_date,is_active)
+      values(${periodId},${ownerId},${groupId},(now() at time zone 'Europe/Rome')::date - 1,true)`;
+
+    // Use the entry point even if the user did not first visit the budgets list.
+    await page.goto(`/it/budgets/${budgetId}`);
+    const remove = page.getByRole('button', { name: 'Elimina budget', exact: true });
+    await remove.click();
+    const confirmation = page.getByRole('dialog', { name: 'Eliminare il budget?' });
+    await expect(confirmation).toContainText('I movimenti e i cicli già chiusi non cambieranno.');
+    await confirmation.getByRole('button', { name: 'Annulla', exact: true }).click();
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await confirmation.getByRole('button', { name: 'Elimina', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/it/budgets\\?user=${ownerId}$`));
     await expect(page.getByRole('link', { name: /Apri dettagli budget:/ })).toHaveCount(0);
+    await expect(page.getByText('Nessun budget', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Azioni del periodo' }).click();
+    await page.getByRole('menuitem', { name: 'Chiudi ciclo' }).click();
+    const close = page.getByRole('dialog', { name: 'Chiudi ciclo' });
+    await expect(close).toContainText('Nessun nuovo ciclo verrà avviato.');
+    await close.getByRole('button', { name: 'Chiudi ciclo', exact: true }).click();
+    await expect(close).toBeHidden();
+    await page.reload();
+    await expect(page.getByText('Nessun ciclo attivo', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nuovo ciclo', exact: true })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('link', { name: 'Storico', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Storico', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Cicli chiusi di E2E Budget Owner' })
+    ).toBeVisible();
+    expect(
+      await db`select id, is_active, budgets_snapshot from budget_periods where user_id=${ownerId}`
+    ).toEqual([{ id: periodId, is_active: false, budgets_snapshot: [] }]);
   } finally {
-    // Restore the shared baseline through the UI so its cache tags are expired too.
-    await page.goto('/it/budgets?modal=budget');
-    const form = page.getByRole('dialog');
-    await form.getByRole('textbox', { name: 'Importo', exact: true }).fill('500');
-    await form.getByRole('textbox', { name: 'Descrizione', exact: true }).fill('E2E Food Budget');
-    await form.getByRole('combobox', { name: /^Categorie/ }).click();
-    const picker = page
-      .getByRole('dialog')
-      .filter({ has: page.getByRole('heading', { name: 'Categorie', exact: true }) });
-    await picker.getByText('E2E Food', { exact: true }).click();
-    await picker.getByRole('button', { name: 'Chiudi finestra', exact: true }).click();
-    await form.getByRole('button', { name: 'Crea budget', exact: true }).click();
-    await expect(form).toBeHidden();
+    await db`delete from budget_periods where id=${periodId}`;
+    await db`delete from budgets where id=${budgetId}`;
+    await db.end();
   }
 });
-
 test('compares a renamed envelope using the saved cycle and opens read-only history', async ({
   page,
 }) => {
