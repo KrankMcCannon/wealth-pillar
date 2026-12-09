@@ -173,7 +173,7 @@ test('measures first and subsequent transaction drawer use and durable save', as
               Boolean(response.request().headers()['next-action']),
             { timeout: 20_000 }
           ),
-          tap(dialog.getByRole('button', { name: 'Crea transazione', exact: true })),
+          tap(dialog.getByRole('button', { name: 'Crea movimento', exact: true })),
         ]);
         const saved = await visibleAfterTap(page, '[role="dialog"]', true);
         const saveNetwork = await network(action, saved.clickEpoch);

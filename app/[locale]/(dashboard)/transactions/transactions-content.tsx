@@ -10,7 +10,6 @@ import { stitchHome } from '@/styles/home-design-foundation';
 import { useTransactionsContent, type UseTransactionsContentProps } from '@/features/transactions';
 import { TransactionsLedger } from '@/features/transactions/components/transactions-ledger';
 import type { TransactionsListData } from '@/server/use-cases/pages/transactions-page.use-case';
-import { isAdmin } from '@/lib/utils/permissions';
 import { importLedgerHref } from '@/features/transactions/utils/import-ledger-return';
 import { hasLedgerFiltersToReset } from '@/features/transactions/components/filters/ledger-origin';
 
@@ -72,13 +71,6 @@ export default function TransactionsContent({
   } = useTransactionsContent(props);
 
   const hasResettableFilters = hasLedgerFiltersToReset(filters, accountOrigin);
-  const selectedMemberName = groupUsers
-    .find((member) => member.id === selectedUserId)
-    ?.name?.trim();
-  const perspectiveLabel =
-    groupUsers.length > 1 && isAdmin(currentUser)
-      ? selectedMemberName || t('Ledger.allPeople')
-      : undefined;
 
   return (
     <>
@@ -128,7 +120,6 @@ export default function TransactionsContent({
                 : t('empty.noTransactionsYet'),
           selectedUserId,
           accountOrigin,
-          perspectiveLabel,
           ...(selectedBudget?.description !== undefined
             ? { budgetName: selectedBudget.description }
             : {}),

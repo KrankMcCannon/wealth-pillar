@@ -1,15 +1,15 @@
 'use client';
 
-import { MoreVertical } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui';
+} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
 import { formatDateShort } from '@/lib/utils/date-utils';
-import { stitchBudgets } from '@/styles/home-design-foundation';
 
 interface BudgetPeriodHeaderProps {
   readonly periodStart: string | null;
@@ -47,39 +47,28 @@ export function BudgetPeriodHeader({
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <p className="min-w-0 break-words text-sm text-muted-foreground">{periodLabel}</p>
 
-      <div className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-ring"
-          disabled={disabled}
-          onClick={onStartSalaryPeriod}
-        >
-          {t('startSalaryPeriod')}
-        </button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className={stitchBudgets.overflowTrigger}
-              aria-label={t('periodActionsAria')}
-              disabled={disabled}
-            >
-              <MoreVertical className="h-5 w-5" aria-hidden />
-            </button>
-          </DropdownMenuTrigger>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild disabled={disabled}>
+          <Button type="button" variant="outline" className="min-w-11">
+            {t('manageCycle')}
+            <ChevronDown className="size-4" aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end">
-            {periodStart && !periodEnd ? (
-              <DropdownMenuItem className="min-h-11" onSelect={onClosePeriod}>
-                {t('closePeriod')}
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuItem className="min-h-11" onSelect={onEditClosingDate}>
-              {t('editClosingDate')}
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem className="min-h-11" onSelect={onStartSalaryPeriod}>
+            {t('startSalaryPeriod')}
+          </DropdownMenuItem>
+          {periodStart && !periodEnd ? (
+            <DropdownMenuItem className="min-h-11" onSelect={onClosePeriod}>
+              {t('closePeriod')}
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+          ) : null}
+          <DropdownMenuItem className="min-h-11" onSelect={onEditClosingDate}>
+            {t('editClosingDate')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

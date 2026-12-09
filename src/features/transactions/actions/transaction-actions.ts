@@ -94,7 +94,7 @@ export async function updateTransactionAction(
       };
       const existingTransaction = await getTransactionByIdUseCase(id, repoScope);
       if (!existingTransaction) {
-        return { data: null, error: 'Transazione non trovata' };
+        return { data: null, error: 'Movimento non trovato' };
       }
       policy.assertGroup(existingTransaction.group_id);
       if (existingTransaction.member_transfer_recipient_id)
@@ -104,7 +104,7 @@ export async function updateTransactionAction(
       if (!existingTransaction.user_id) {
         return {
           data: null,
-          error: 'La transazione non ha un utente assegnato',
+          error: 'Il movimento non ha un utente assegnato',
         };
       }
 
@@ -115,7 +115,7 @@ export async function updateTransactionAction(
 
       if (input.user_id && input.user_id !== existingTransaction.user_id) {
         if (isMember(currentUser)) {
-          return { data: null, error: 'Non puoi assegnare la transazione a un altro utente' };
+          return { data: null, error: 'Non puoi assegnare il movimento a un altro utente' };
         }
         if (!scope.canViewUser(input.user_id)) {
           return { data: null, error: 'Permesso negato' };
@@ -164,11 +164,11 @@ export async function getTransactionByIdAction(id: string): Promise<ServiceResul
     const policy = new FinancialResourcePolicy(currentUser);
     const transaction = await getTransactionByIdUseCase(id, policy.resourceScope);
     if (!transaction) {
-      return { data: null, error: 'Transazione non trovata' };
+      return { data: null, error: 'Movimento non trovato' };
     }
     policy.assertGroup(transaction.group_id);
     if (transaction.member_transfer_recipient_id && !AccessScope.for(currentUser).isAdmin)
-      return { data: null, error: 'Transazione non trovata' };
+      return { data: null, error: 'Movimento non trovato' };
 
     if (
       !AccessScope.for(currentUser).isAdmin &&
@@ -247,7 +247,7 @@ export async function deleteTransactionAction(
       };
       const existingTransaction = await getTransactionByIdUseCase(id, repoScope);
       if (!existingTransaction) {
-        return { data: null, error: 'Transazione non trovata' };
+        return { data: null, error: 'Movimento non trovato' };
       }
       policy.assertGroup(existingTransaction.group_id);
       if (existingTransaction.member_transfer_recipient_id)
@@ -257,7 +257,7 @@ export async function deleteTransactionAction(
       if (!existingTransaction.user_id) {
         return {
           data: null,
-          error: 'La transazione non ha un utente assegnato',
+          error: 'Il movimento non ha un utente assegnato',
         };
       }
 

@@ -9,7 +9,7 @@ test('shows the seeded ledger and loads another page', async ({ page }) => {
   const rows = page.locator('[data-testid^="transaction-row-"]');
   await expect(rows.first()).toBeVisible();
   const before = await rows.count();
-  await page.getByRole('button', { name: /altre|more/i }).click();
+  await page.getByRole('button', { name: /carica altri|more/i }).click();
   await expect.poll(() => rows.count()).toBeGreaterThan(before);
 });
 
@@ -38,7 +38,7 @@ test('requires valid input in the transaction form', async ({ page }) => {
   await page.locator('[data-testid="transactions-fab-add"]:visible').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radiogroup', { name: 'Tipo' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Crea transazione', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Crea movimento', exact: true }).click();
   await expect(dialog.getByText('La descrizione deve contenere almeno 2 caratteri')).toBeVisible();
 });
 
@@ -73,7 +73,7 @@ test('creates a transaction and keeps it after a reload', async ({ page }) => {
   await expect(result).toBeFocused();
   await result.press('Enter');
   await expect(category).toContainText('E2E Food');
-  await dialog.getByRole('button', { name: 'Crea transazione', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Crea movimento', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(
     page.locator('[data-testid^="transaction-row-"]:visible').filter({ hasText: description })
@@ -104,7 +104,7 @@ test('updates its own transaction, cancels deletion and then deletes it persiste
   const updated = `${transaction.description} Updated`;
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Descrizione', { exact: true }).fill(updated);
-  await dialog.getByRole('button', { name: 'Salva transazione', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Salva movimento', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(row).toContainText(updated);
   await expect(
@@ -116,12 +116,12 @@ test('updates its own transaction, cancels deletion and then deletes it persiste
   await page.getByTestId('transaction-form-delete').click();
   const confirmation = page
     .getByRole('dialog')
-    .filter({ has: page.getByRole('heading', { name: 'Elimina transazione', exact: true }) });
+    .filter({ has: page.getByRole('heading', { name: 'Elimina movimento', exact: true }) });
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole('button', { name: 'Annulla', exact: true }).click();
   await expect(confirmation).toBeHidden();
   await page.getByTestId('transaction-form-delete').click();
-  await confirmation.getByRole('button', { name: 'Elimina transazione', exact: true }).click();
+  await confirmation.getByRole('button', { name: 'Elimina movimento', exact: true }).click();
   await expect(confirmation).toBeHidden();
   await page.reload();
   await expect(row).toHaveCount(0);
@@ -287,6 +287,8 @@ test('switches ledger panels over the network and preserves each view history on
 }) => {
   await page.setViewportSize({ width: 820, height: 900 });
   await page.goto('/it/transactions?q=E2E&recurringSearch=Recurring&recurringStatus=active');
+  await expect(page.getByRole('radio', { name: 'Seleziona Tutti', exact: true })).toBeChecked();
+  await expect(page.getByRole('region', { name: 'Vista dei movimenti' })).toHaveCount(0);
   const recorded = page.getByRole('tab', { name: 'Registrati', exact: true });
   const recurring = page.getByRole('tab', { name: 'Ricorrenti', exact: true });
   await expect(page.getByRole('searchbox')).toHaveValue('E2E');
@@ -387,7 +389,7 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
   await dialog.locator('input[placeholder="0,00"]').fill('10');
   await dialog.getByRole('combobox', { name: 'Categoria', exact: true }).click();
   await dialog.getByRole('option', { name: 'E2E Food', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Crea transazione', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Crea movimento', exact: true }).click();
   await expect(dialog).toBeHidden();
   // Closing the drawer updates React immediately, but nuqs flushes the URL
   // separately. Do not start a document navigation during that URL update.
@@ -397,7 +399,7 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
       !url.searchParams.has('modal') &&
       !url.searchParams.has('editId')
   );
-  await expect(page.getByText('Transazione creata', { exact: true })).toBeVisible();
+  await expect(page.getByText('Movimento creato', { exact: true })).toBeVisible();
   // Create through the application; raw fixture INSERTs don't invalidate Home's tagged cache.
   try {
     for (const [locale, width, zoom] of [
@@ -450,7 +452,7 @@ test('keeps signed amounts indivisible on narrow ledger and Home rows', async ({
     await page.getByTestId('transaction-form-delete').click();
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: 'Elimina transazione', exact: true })
+      .getByRole('button', { name: 'Elimina movimento', exact: true })
       .click();
     await expect(created).toHaveCount(0);
   }
@@ -527,7 +529,7 @@ test('imports a CSV on its own page and returns to the same ledger filters', asy
   await expect(submit).toBeEnabled();
   await submit.click();
   await expect(importer.getByRole('heading', { name: 'Ricevuta di importazione' })).toBeFocused();
-  await expect(importer.getByText('1 transazione importata', { exact: true })).toBeVisible();
+  await expect(importer.getByText('1 movimento importato', { exact: true })).toBeVisible();
   await importer.getByRole('link', { name: 'Vedi i movimenti' }).click();
   await expect(page).toHaveURL(
     (url) =>

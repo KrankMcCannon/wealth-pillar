@@ -8,7 +8,17 @@ test('shows cycle context, exposes its action and links to scoped history', asyn
   await expect(
     page.getByRole('heading', { name: 'Budget di E2E User', exact: true })
   ).toBeAttached();
-  await page.getByRole('button', { name: 'Nuovo ciclo', exact: true }).click();
+  const manageCycle = page.getByRole('button', { name: 'Gestisci ciclo', exact: true });
+  const menu = page.getByRole('menu');
+  const newCycle = menu.getByRole('menuitem', { name: 'Nuovo ciclo', exact: true });
+  await manageCycle.press('ArrowDown');
+  await expect(newCycle).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: 'Chiudi ciclo' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Modifica ultima chiusura' })).toBeVisible();
+  await newCycle.press('Escape');
+  await expect(manageCycle).toBeFocused();
+  await manageCycle.press('Enter');
+  await newCycle.press('Enter');
   await expect(page.getByRole('dialog')).toContainText('E2E User');
   await expect(page.getByRole('dialog')).toContainText('Nuovo inizio');
   await expect(page.getByRole('dialog')).toContainText('Non avviene alcun rinnovo automatico.');
@@ -23,7 +33,7 @@ test('explains partial transaction days and shows the included categories', asyn
   await page.goto('/it/budgets');
   await page.getByRole('link', { name: /Apri dettagli budget: E2E Food Budget/ }).click();
   await expect(page.getByRole('heading', { name: 'E2E Food Budget', exact: true })).toBeVisible();
-  const preview = page.getByText(/8 di \d+ transazioni/);
+  const preview = page.getByText(/8 di \d+ movimenti/);
   await expect(preview).toBeVisible();
   const total = Number((await preview.innerText()).match(/8 di (\d+)/)?.[1]);
   expect(total).toBeGreaterThanOrEqual(120);
@@ -31,7 +41,7 @@ test('explains partial transaction days and shows the included categories', asyn
   await page.getByText('Categorie incluse (1)', { exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Cerca categorie incluse' })).toHaveCount(0);
   await expect(page.getByText('E2E Food', { exact: true }).first()).toBeVisible();
-  await page.getByRole('link', { name: `Vedi tutte (${total})`, exact: true }).click();
+  await page.getByRole('link', { name: `Vedi tutti (${total})`, exact: true }).click();
   await expect(page).toHaveURL(/categories=e2e_food/);
 });
 test('makes the trend available with keyboard values and a data table', async ({ page }) => {
@@ -153,21 +163,44 @@ test('keeps cycle management available after deleting every envelope', async ({ 
     await expect(page.getByRole('link', { name: /Apri dettagli budget:/ })).toHaveCount(0);
     await expect(page.getByText('Nessun budget', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Azioni del periodo' }).click();
-    await page.getByRole('menuitem', { name: 'Chiudi ciclo' }).click();
+    const cycleActions = page.getByRole('button', { name: 'Gestisci ciclo', exact: true });
+    const closeAction = page.getByRole('menuitem', { name: 'Chiudi ciclo' });
+    await cycleActions.press('ArrowDown');
+    const newCycle = page.getByRole('menuitem', { name: 'Nuovo ciclo', exact: true });
+    await expect(newCycle).toBeFocused();
+    await newCycle.press('Escape');
+    await expect(cycleActions).toBeFocused();
+    await cycleActions.click();
+    await closeAction.click();
     const close = page.getByRole('dialog', { name: 'Chiudi ciclo' });
     await expect(close).toContainText('Nessun nuovo ciclo verrà avviato.');
     await close.getByRole('button', { name: 'Chiudi ciclo', exact: true }).click();
     await expect(close).toBeHidden();
-    await page.reload();
     const activeBudgets = page.locator('#main-budgets:visible').filter({
       has: page.getByRole('heading', { name: 'Budget di E2E Budget Owner', exact: true }),
     });
-    await expect(activeBudgets.getByText('Nessun ciclo attivo', { exact: true })).toBeVisible();
+    const noActiveCycle = activeBudgets.getByText('Nessun ciclo attivo', { exact: true });
+    await expect(noActiveCycle).toBeVisible();
+    await page.reload();
+    // The persistent client header is populated once this route has hydrated.
     await expect(
-      activeBudgets.getByRole('button', { name: 'Nuovo ciclo', exact: true })
+      page.getByRole('banner').getByRole('heading', { name: 'Budget', exact: true })
     ).toBeVisible();
-    await activeBudgets.getByRole('link', { name: 'Storico', exact: true }).click();
+    await expect(noActiveCycle).toBeVisible();
+    const manageCycle = activeBudgets.getByRole('button', { name: 'Gestisci ciclo', exact: true });
+    const cycleMenu = page.getByRole('menu');
+    await manageCycle.click();
+    await expect(cycleMenu.getByRole('menuitem', { name: 'Nuovo ciclo' })).toBeVisible();
+    await expect(cycleMenu.getByRole('menuitem', { name: 'Chiudi ciclo' })).toHaveCount(0);
+    await expect(
+      cycleMenu.getByRole('menuitem', { name: 'Modifica ultima chiusura' })
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(cycleMenu).toBeHidden();
+    await expect(manageCycle).toBeFocused();
+    const history = activeBudgets.getByRole('link', { name: 'Storico', exact: true });
+    await expect(history).toHaveAttribute('href', `/it/budgets/history?user=${ownerId}`);
+    await history.click();
     await expect(page).toHaveURL(
       (url) => url.pathname === '/it/budgets/history' && url.searchParams.get('user') === ownerId
     );
