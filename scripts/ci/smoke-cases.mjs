@@ -30,6 +30,7 @@ export const smokeCases = [
     'budgets.spec.ts',
     'compares a renamed envelope using the saved cycle and opens read-only history',
   ],
+  ['budgets.spec.ts', 'keeps cycle management available after deleting every envelope'],
   [
     'investments.spec.ts',
     'opens dedicated investment analysis and returns to the same perspective',
