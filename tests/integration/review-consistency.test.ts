@@ -95,6 +95,9 @@ beforeAll(async () => {
     sql`CREATE TABLE market_data_cache (symbol text PRIMARY KEY, data jsonb NOT NULL DEFAULT '[]', last_updated timestamptz NOT NULL DEFAULT now(), last_checked_at timestamptz, refresh_lease_until timestamptz, refresh_lease_id uuid)`
   );
   await db.execute(
+    sql.raw(readFileSync('src/server/db/baseline/0007_market_catalog_retry.sql', 'utf8'))
+  );
+  await db.execute(
     sql`CREATE TABLE investments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, name text, symbol text, amount numeric, shares_acquired numeric, currency text, currency_rate numeric, tax_paid numeric, net_earn numeric, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())`
   );
   await db.execute(

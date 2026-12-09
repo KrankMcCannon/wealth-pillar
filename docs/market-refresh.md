@@ -10,9 +10,16 @@ The logs and summary never include symbols, provider messages or request URLs.
 - **Degraded:** only an optional Twelve Data entry with an explicit 404 in both
   time-series and quote lookups and usable existing history is non-blocking.
   GitHub shows a warning. A gap does not prove a delisting and does not update
-  cache freshness or modify the series. No current asset, currency pair, or
+  cache freshness or modify the series. Only the optional sweep records the attempt
+  and retries these gaps on a separate cooldown (24 hours, then progressively up to
+  seven days). Less recently attempted/verified catalog symbols go first. No current asset, currency pair, or
   explicitly requested symbol can be downgraded this way.
 - **Complete:** all requested work was refreshed or already verified and fresh.
+
+Release order: apply migration 0007 with the approved
+`pnpm db:release --production --apply` before publishing a release that depends
+on it. The deployment and market job probe the new columns before proceeding.
+The existing quote values and public access controls are unchanged.
 
 For a new incident requiring exact instruments, an operator can use the local
 read-only diagnostic with approved environment configuration:
@@ -23,7 +30,9 @@ pnpm exec tsx scripts/update-market-data-cache.ts --dry-run --private-report=/ab
 
 This still uses live provider quota; don't repeat while quota is exhausted.
 It does not claim refresh leases, persist observations, or rebuild snapshots.
-The file is created once with owner-only permissions; keep it outside the
+The destination is reserved exclusively with owner-only permissions before any
+requests. A failed or interrupted run may leave an incomplete private file; use
+a new path on retry. Keep reports outside the
 repository and never upload it to GitHub or share it publicly. This option is
 blocked in CI and without `--dry-run`. It can diagnose a new attempt, not recover
 symbols that were absent from historical public logs.

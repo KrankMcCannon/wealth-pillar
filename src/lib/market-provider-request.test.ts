@@ -98,3 +98,51 @@ it('never sends a request after its signal is aborted while waiting for a slot',
   await vi.advanceTimersByTimeAsync(8_000);
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it('preserves a 429 when the overall budget expires waiting for the retry slot', async () => {
+  const request = vi.fn(() => Promise.resolve(new Response('', { status: 429 })));
+  vi.stubGlobal('fetch', request);
+  const beforeRequest = createMarketRequestThrottle(60_000);
+  await expect(
+    fetchMarketJson('https://example.test', 0, {
+      beforeRequest,
+      retries: 2,
+      retryDelayMs: 0,
+      budgetMs: 30,
+    })
+  ).rejects.toMatchObject({ status: 429 });
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('preserves explicit cancellation rather than replacing it with an earlier 429', async () => {
+  const request = vi.fn(() => Promise.resolve(new Response('', { status: 429 })));
+  vi.stubGlobal('fetch', request);
+  const controller = new AbortController();
+  const beforeRequest = vi.fn(async () => {
+    if (beforeRequest.mock.calls.length === 2) controller.abort();
+  });
+  await expect(
+    fetchMarketJson('https://example.test', 0, {
+      beforeRequest,
+      retries: 2,
+      retryDelayMs: 0,
+      signal: controller.signal,
+    })
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('honors a successful retry after a transient 429 within budget', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('', { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ quote: 12 }));
+  vi.stubGlobal('fetch', request);
+  await expect(
+    fetchMarketJson('https://example.test', 0, {
+      retries: 1,
+      retryDelayMs: 0,
+    })
+  ).resolves.toEqual({ quote: 12 });
+  expect(request).toHaveBeenCalledTimes(2);
+});

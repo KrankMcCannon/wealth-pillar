@@ -8,6 +8,7 @@ vi.mock('@/server/repositories/market-data.repository', () => ({
     findBySymbol: vi.fn(),
     findBySymbols: vi.fn(),
     tryClaimRefresh: vi.fn(),
+    backoffCatalogGap: vi.fn(),
     completeRefresh: vi.fn(),
   },
 }));
@@ -18,6 +19,7 @@ const providerValues = [
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(MarketDataRepository.tryClaimRefresh).mockResolvedValue('token');
+  vi.mocked(MarketDataRepository.backoffCatalogGap).mockResolvedValue(true);
   vi.mocked(MarketDataRepository.completeRefresh).mockImplementation(
     async (symbol, _token, data) => ({ symbol, data })
   );
@@ -207,6 +209,28 @@ it.each([
     const result = await refreshMarketSymbol('AAA', 'scheduled', { optionalCatalog });
     expect(result).toMatchObject({ outcome: 'failed', reason: 'not-found' });
     expect('catalogGap' in result).toBe(gap);
+    expect(MarketDataRepository.backoffCatalogGap).toHaveBeenCalledTimes(gap ? 1 : 0);
     expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
+  }
+);
+
+it.each([
+  { dryRun: true, reason: 'not-found', gap: true },
+  { dryRun: false, reason: 'cache-unverified', gap: false },
+])(
+  'does not persist private diagnostics or hide a lost lease: %j',
+  async ({ dryRun, reason, gap }) => {
+    vi.mocked(twelveData.getTimeSeries).mockRejectedValue(new MarketHttpError(404));
+    vi.mocked(twelveData.getQuote).mockRejectedValue(new MarketHttpError(404));
+    vi.mocked(MarketDataRepository.findBySymbol).mockResolvedValue({
+      symbol: 'AAA',
+      data: [{ datetime: '2026-10-30', close: '12' }],
+    });
+    vi.mocked(MarketDataRepository.backoffCatalogGap).mockResolvedValue(false);
+    const result = await refreshMarketSymbol('AAA', 'scheduled', { dryRun, optionalCatalog: true });
+    expect(result).toMatchObject({ outcome: 'failed', reason });
+    expect('catalogGap' in result).toBe(gap);
+    expect(MarketDataRepository.tryClaimRefresh).toHaveBeenCalledTimes(dryRun ? 0 : 1);
+    expect(MarketDataRepository.backoffCatalogGap).toHaveBeenCalledTimes(dryRun ? 0 : 1);
   }
 );

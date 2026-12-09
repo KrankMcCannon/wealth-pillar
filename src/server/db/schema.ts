@@ -702,6 +702,9 @@ export const marketDataCache = pgTable(
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     last_checked_at: timestamp('last_checked_at', { withTimezone: true }),
+    catalog_last_attempt_at: timestamp('catalog_last_attempt_at', { withTimezone: true }),
+    catalog_retry_at: timestamp('catalog_retry_at', { withTimezone: true }),
+    catalog_gap_count: integer('catalog_gap_count').default(0).notNull(),
     refresh_lease_until: timestamp('refresh_lease_until', { withTimezone: true }),
     refresh_lease_id: uuid('refresh_lease_id'),
   },
@@ -710,6 +713,11 @@ export const marketDataCache = pgTable(
       'btree',
       table.last_updated.asc().nullsLast().op('timestamptz_ops')
     ),
+    index('idx_market_data_catalog_rotation').on(
+      sql`(greatest(${table.catalog_last_attempt_at}, ${table.last_checked_at})) asc nulls first`,
+      table.symbol
+    ),
+    check('market_data_catalog_gap_count_range', sql`${table.catalog_gap_count} between 0 and 5`),
   ]
 ).enableRLS();
 

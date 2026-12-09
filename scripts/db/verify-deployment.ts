@@ -16,7 +16,8 @@ async function main() {
     await client.begin(async (tx) => {
       await tx`set transaction read only`;
       await tx`set local statement_timeout = '5s'`;
-      await tx`select last_checked_at, refresh_lease_until, refresh_lease_id from public.market_data_cache limit 0`;
+      await tx`select last_checked_at, refresh_lease_until, refresh_lease_id,
+        catalog_last_attempt_at, catalog_retry_at, catalog_gap_count from public.market_data_cache limit 0`;
       if (!market) {
         await tx`select member_transfer_recipient_id from public.transactions limit 0`;
         await tx`select user_id, group_id, account_id from public.member_transfer_settings limit 0`;

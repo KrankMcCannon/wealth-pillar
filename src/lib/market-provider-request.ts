@@ -64,9 +64,14 @@ export async function fetchMarketJson(
   const budget = AbortSignal.timeout(policy.budgetMs ?? (retries + 1) * timeout + 2000);
   const started = Date.now();
   const overall = policy.signal ? AbortSignal.any([policy.signal, budget]) : budget;
+  let previousQuota: MarketHttpError | undefined;
+  const terminalError = (error: unknown) =>
+    previousQuota && error instanceof DOMException && error.name === 'TimeoutError'
+      ? previousQuota
+      : error;
   for (let attempt = 0; ; attempt++) {
-    overall.throwIfAborted();
     try {
+      overall.throwIfAborted();
       await policy.beforeRequest?.(overall);
       overall.throwIfAborted();
       const response = await fetch(url, {
@@ -89,15 +94,24 @@ export async function fetchMarketJson(
       }
       return decode(body);
     } catch (error) {
-      if (attempt >= retries || overall.aborted || !transient(error)) throw error;
+      if (error instanceof MarketHttpError) {
+        previousQuota = error.status === 429 ? error : undefined;
+      }
+      if (attempt >= retries || overall.aborted || !transient(error)) throw terminalError(error);
       const base = (policy.retryDelayMs ?? 250) * 2 ** attempt;
       const wait = Math.max(
         Math.round(base * (0.75 + Math.random() * 0.5)),
         error instanceof MarketHttpError ? error.retryAfterMs : 0
       );
       if (Date.now() - started + wait >= (policy.budgetMs ?? (retries + 1) * timeout + 2000))
-        throw error;
-      if (wait) await waitForMarketRequest(wait, overall);
+        throw terminalError(error);
+      if (wait) {
+        try {
+          await waitForMarketRequest(wait, overall);
+        } catch (reason) {
+          throw terminalError(reason);
+        }
+      }
     }
   }
 }

@@ -1,9 +1,10 @@
-import { appendFile, open } from 'node:fs/promises';
+import { appendFile, type FileHandle } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { db } from '../src/server/db/drizzle';
-import { investments, availableShares, marketDataCache } from '../src/server/db/schema';
+import { investments, availableShares } from '../src/server/db/schema';
 import { refreshMarketSymbol } from '../src/server/use-cases/market-data/market-data.use-cases';
-import { and, notInArray, sql } from 'drizzle-orm';
+import { MarketDataRepository } from '../src/server/repositories/market-data.repository';
+import { withPrivateMarketReport } from '../src/server/use-cases/market-data/private-report';
 import { createMarketRequestThrottle } from '../src/lib/market-provider-request';
 import { historicalOnlyCatalogSymbols } from '../src/server/use-cases/market-data/listing-lifecycle';
 import {
@@ -73,11 +74,7 @@ const fetchSymbols = async (from: string, limit: number) => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const main = async () => {
-  const options = parseArgs();
-  if (options.privateReport && (!options.dryRun || process.env.CI || process.env.GITHUB_ACTIONS)) {
-    throw new Error('Private diagnostics require a local dry run');
-  }
+const refreshMarketCache = async (options: ReturnType<typeof parseArgs>, report?: FileHandle) => {
   const diagnostics: MarketRefreshDiagnostic[] = [];
   const symbols =
     options.symbols.length > 0
@@ -92,23 +89,11 @@ const main = async () => {
   // Benchmarks and other catalog symbols may be viewed without being held.
   // Refresh a bounded oldest-first batch after the held assets and FX pairs.
   if (!options.symbols.length && options.from === 'investments') {
-    const cached = await db
-      .select({ symbol: marketDataCache.symbol })
-      .from(marketDataCache)
-      .where(
-        and(
-          sql`case when jsonb_typeof(${marketDataCache.data}) = 'array'
-          then jsonb_array_length(${marketDataCache.data}) > 0 else false end`,
-          notInArray(
-            marketDataCache.symbol,
-            planMarketCatalogExclusions(required, historicalOnlyCatalogSymbols)
-          ),
-          sql`${marketDataCache.refresh_lease_until} is null or ${marketDataCache.refresh_lease_until} <= clock_timestamp()`
-        )
-      )
-      .orderBy(sql`${marketDataCache.last_checked_at} asc nulls first, ${marketDataCache.symbol}`)
-      .limit(20);
-    symbols.push(...cached.map((row) => row.symbol));
+    symbols.push(
+      ...(await MarketDataRepository.listOptionalCatalogBatch(
+        planMarketCatalogExclusions(required, historicalOnlyCatalogSymbols)
+      ))
+    );
     process.stdout.write(
       `Historical-only catalog policy configured for ${historicalOnlyCatalogSymbols.length} listing(s).\n`
     );
@@ -129,7 +114,7 @@ const main = async () => {
     symbols,
     required,
     signal,
-    ...(options.privateReport
+    ...(report
       ? {
           onDiagnostic: (event: MarketRefreshDiagnostic) => {
             diagnostics.push(event);
@@ -177,21 +162,25 @@ const main = async () => {
       `${process.env.GITHUB_ACTIONS === 'true' ? '::warning::' : ''}${warning}\n`
     );
   }
-  if (options.privateReport) {
-    const report = await open(options.privateReport, 'wx', 0o600);
-    try {
-      await report.writeFile(
-        JSON.stringify({ createdAt: new Date().toISOString(), diagnostics }, null, 2)
-      );
-    } finally {
-      await report.close();
-    }
-    process.stdout.write(
-      'Private dry-run report created. Do not copy it to a public issue or CI.\n'
+  if (report) {
+    await report.writeFile(
+      JSON.stringify({ createdAt: new Date().toISOString(), diagnostics }, null, 2)
     );
   }
   if (status === 'failed') process.exitCode = 1;
 };
+
+async function main() {
+  const options = parseArgs();
+  if (!options.privateReport) return refreshMarketCache(options);
+  if (!options.dryRun || process.env.CI || process.env.GITHUB_ACTIONS)
+    throw new Error('Private diagnostics require a local dry run');
+
+  await withPrivateMarketReport(options.privateReport, (report) =>
+    refreshMarketCache(options, report)
+  );
+  process.stdout.write('Private dry-run report created. Do not copy it to a public issue or CI.\n');
+}
 
 main()
   .catch(() => {
