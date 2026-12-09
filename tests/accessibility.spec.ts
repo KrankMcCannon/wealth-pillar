@@ -29,6 +29,26 @@ test('opens Accounts from the keyboard and restores focus after editing', async 
   await page.keyboard.press('Enter');
   await expect(page.locator('#content-start')).toBeFocused();
 
+  const scope = page.getByRole('radiogroup', { name: 'Prospettiva', exact: true });
+  const firstPerson = scope.getByRole('radio').first();
+  const lastPerson = scope.getByRole('radio').last();
+  await expect(scope.getByRole('radio')).toHaveCount(3);
+  await expect(firstPerson).toHaveAttribute('aria-checked', 'true');
+  await expect(firstPerson).toHaveCSS('box-shadow', 'none');
+  // Force horizontal overflow independently of member names and test viewport.
+  await scope.evaluate((node) => ((node as HTMLElement).style.maxWidth = '11rem'));
+  await expect.poll(() => scope.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  await firstPerson.press('End');
+  await expect(lastPerson).toBeFocused();
+  await expect(lastPerson).toHaveAttribute('aria-checked', 'true');
+  await expect(lastPerson).toHaveCSS('outline-style', 'solid');
+  await expect(lastPerson).toHaveCSS('outline-offset', '-2px');
+  await expect(lastPerson).toHaveCSS('box-shadow', 'none');
+  await expect.poll(() => scope.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  await lastPerson.press('Home');
+  await expect(firstPerson).toBeFocused();
+  await expect(firstPerson).toHaveAttribute('aria-checked', 'true');
+
   const nav = page.getByRole('navigation', { name: 'Navigazione principale' });
   await expect(nav.getByRole('link')).toHaveText([
     'Home',

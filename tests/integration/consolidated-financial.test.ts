@@ -36,7 +36,7 @@ import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { RecurringRepository } from '@/server/repositories/recurring.repository';
 import { PortfolioSnapshotRepository } from '@/server/repositories/portfolio-snapshot.repository';
 import { updateAccountUseCase } from '@/server/use-cases/accounts/account.use-cases';
-import { deleteBudgetAction } from '@/features/budgets/actions/budget-actions';
+import { createBudgetAction, deleteBudgetAction } from '@/features/budgets/actions/budget-actions';
 import {
   closePeriodAction,
   getActivePeriodAction,
@@ -235,6 +235,22 @@ it('closes without reopening a cycle and deletes the last live budget without al
   ).toEqual([{ budget_id: liveBudget.id, category_key: 'synthetic_food' }]);
   expect(await client`select * from budget_periods where user_id=${ownerId}`).toEqual(saved);
   expect(await client`select * from transactions where id=${transaction.data!.id}`).toEqual(ledger);
+
+  const prepared = await createBudgetAction(
+    {
+      description: 'Prepared for the next cycle',
+      amount: 80,
+      type: 'monthly',
+      categories: ['synthetic_food'],
+      user_id: ownerId,
+    },
+    'it',
+    randomUUID()
+  );
+  expect(prepared.error).toBeNull();
+  expect(await BudgetsRepository.getByUser(ownerId)).toHaveLength(1);
+  expect((await getBudgetsPageData(group, actor)).budgetsByUser[ownerId]?.budgets).toEqual([]);
+  expect(await client`select * from budget_periods where user_id=${ownerId}`).toEqual(saved);
 });
 
 it('keeps historical budget category assignments indexed and rejects snapshot overlaps', async () => {

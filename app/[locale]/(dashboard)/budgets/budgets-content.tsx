@@ -276,17 +276,15 @@ export default function BudgetsContent({
                     : 'emptyState.inactiveCycle'
                 )}
               </p>
-              {userBudgetSummary.activePeriod ? (
-                <div className={stitchRecurring.emptyActions}>
-                  <button
-                    type="button"
-                    onClick={handleCreateBudget}
-                    className={stitchSurface.primaryCta}
-                  >
-                    {t('emptyState.createButton')}
-                  </button>
-                </div>
-              ) : null}
+              <div className={stitchRecurring.emptyActions}>
+                <button
+                  type="button"
+                  onClick={handleCreateBudget}
+                  className={stitchSurface.primaryCta}
+                >
+                  {t('emptyState.createButton')}
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

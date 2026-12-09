@@ -197,9 +197,16 @@ test('keeps cycle management available after deleting every envelope', async ({ 
     ).toBeVisible();
     await expect(noActiveCycle).toBeVisible();
     await expect(budgetCards).toHaveCount(0);
-    await expect(
-      activeBudgets.getByRole('button', { name: 'Crea budget', exact: true })
-    ).toHaveCount(0);
+    await expect(activeBudgets.getByText('Budget rimanente', { exact: true })).toHaveCount(0);
+    await expect(activeBudgets.getByText('Spesa cumulata', { exact: true })).toHaveCount(0);
+    const createBudget = activeBudgets.getByRole('button', { name: 'Crea budget', exact: true });
+    await createBudget.click();
+    const createForm = page.getByRole('dialog');
+    await expect(createForm.getByRole('textbox', { name: 'Importo', exact: true })).toBeVisible();
+    await createForm.getByRole('button', { name: 'Annulla', exact: true }).click();
+    await expect(createForm).toBeHidden();
+    await expect(page).toHaveURL((url) => !url.searchParams.has('modal'));
+    await expect(noActiveCycle).toBeVisible();
     const manageCycle = activeBudgets.getByRole('button', { name: 'Gestisci ciclo', exact: true });
     const cycleMenu = page.getByRole('menu');
     await manageCycle.click();
