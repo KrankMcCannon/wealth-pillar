@@ -129,8 +129,8 @@ export async function closePeriodAction(
   endDate: string,
   locale?: string,
   operationId?: string
-): Promise<ServiceResult<BudgetPeriod>> {
-  return runDurableAction(
+): Promise<ServiceResult<{ id: string }>> {
+  const result = await runDurableAction<{ id: string }>(
     'closePeriodAction',
     [userId, periodId, endDate, locale],
     operationId,
@@ -149,7 +149,7 @@ export async function closePeriodAction(
         const result = await closeBudgetPeriodUseCase(userId, periodId, endDate);
 
         if (result) {
-          return { data: result, error: null };
+          return { data: { id: result.id }, error: null };
         }
 
         return { data: null, error: t('errors.closeFailed') };
@@ -160,6 +160,7 @@ export async function closePeriodAction(
           const messages: Record<string, string> = {
             periodNotFound: t('errors.periodNotFound'),
             periodNotOpen: t('errors.periodNotOpen'),
+            invalidEndDate: t('errors.invalidCloseDate'),
           };
           if (messages[error.code]) return { data: null, error: messages[error.code]! };
         }
@@ -173,6 +174,8 @@ export async function closePeriodAction(
       }
     }
   );
+  // Receipts from older clients may include frozen data; expose only the acknowledgement.
+  return result.data ? { ...result, data: { id: result.data.id } } : result;
 }
 
 /**

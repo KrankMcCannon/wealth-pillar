@@ -115,13 +115,15 @@ export async function refreshMarketSymbol(
       : failed('cache-unverified');
   };
   try {
-    const token = options.dryRun
-      ? null
-      : await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS);
-    if (!token && !options.dryRun) return await skipped();
-
     const [base = '', quote = ''] = symbol.split('/');
     const isFx = marketProviderFor(symbol) === 'frankfurter';
+    const optionalCatalog = reason === 'scheduled' && options.optionalCatalog === true;
+    const token = options.dryRun
+      ? null
+      : optionalCatalog
+        ? await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS, true)
+        : await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS);
+    if (!token && !options.dryRun) return await skipped();
     // Keep scheduled requests below the persisted 30-second lease, including pacing.
     const budget = reason === 'scheduled' ? (isFx ? 17_000 : 28_000) : 4_500;
     const signal = AbortSignal.any([
@@ -174,8 +176,7 @@ export async function refreshMarketSymbol(
             quote = await twelveData.getQuote(symbol, stockPolicy);
           } catch (error) {
             if (!(
-              reason === 'scheduled' &&
-              options.optionalCatalog &&
+              optionalCatalog &&
               seriesNotFound &&
               error instanceof MarketHttpError &&
               error.status === 404
@@ -185,6 +186,14 @@ export async function refreshMarketSymbol(
             const cached = await MarketDataRepository.findBySymbol(symbol).catch(() => undefined);
             if (cached === undefined) return failed('cache-error');
             if (validSeriesValues(cached?.data).length) {
+              if (token) {
+                try {
+                  if (!(await MarketDataRepository.backoffCatalogGap(symbol, token)))
+                    return failed('cache-unverified');
+                } catch {
+                  return failed('cache-error');
+                }
+              }
               return { ...failed('not-found'), catalogGap: true };
             }
             throw error;

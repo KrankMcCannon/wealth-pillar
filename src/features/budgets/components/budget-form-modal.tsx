@@ -8,17 +8,12 @@ import { useCallback, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from '@/hooks/use-toast';
-import {
-  createBudgetAction,
-  deleteBudgetAction,
-  getBudgetByIdAction,
-  updateBudgetAction,
-} from '@/features/budgets';
+import { createBudgetAction, getBudgetByIdAction, updateBudgetAction } from '@/features/budgets';
 import {
   deleteClosedPeriodBudgetAction,
   upsertClosedPeriodBudgetAction,
 } from '@/features/budgets/actions/budget-period-actions';
-import { useRouter, usePathname } from '@/i18n/routing';
+import { useRouter } from '@/i18n/routing';
 import {
   EntityFormModal,
   EntityFormFooter,
@@ -33,6 +28,7 @@ import { getTempId } from '@/lib/utils/temp-id';
 import type { Budget } from '@/lib/types';
 import { BudgetFormFields, type BudgetFormData } from './budget-form-fields';
 import { createBudgetFormSchema } from './budget-form-schema';
+import { useDeleteLiveBudget } from '../hooks/use-delete-live-budget';
 import { buildBudgetPayload, mapBudgetToFormData } from '@/features/budgets/utils/budget-form-data';
 
 interface BudgetFormModalProps {
@@ -86,10 +82,8 @@ function BudgetFormModal({
   const financialCommand = useFinancialCommand();
 
   const t = useTranslations('Budgets.FormModal');
-  const tStatus = useTranslations('FormStatus');
   const locale = useLocale();
   const router = useRouter();
-  const pathname = usePathname();
   const { groupUsers, groupId, shouldDisableUserField, defaultFormUserId, userFieldHelperText } =
     useEntityFormPermissions();
   const categories = useCategories();
@@ -257,6 +251,7 @@ function BudgetFormModal({
         }),
   });
 
+  const deleteLiveBudget = useDeleteLiveBudget(editId ?? null, resetValues?.user_id);
   const handleDelete = useCallback(async () => {
     if (!editId) return;
     if (isPeriodMode && periodId && periodUserId) {
@@ -283,55 +278,17 @@ function BudgetFormModal({
       router.refresh();
       return;
     }
-    const budget = storeBudgets.find((item) => item.id === editId);
-    if (!budget) return;
-
-    let rejected = false;
-    try {
-      const result = await financialCommand(
-        'deleteBudgetAction',
-        [editId, locale, pathname.startsWith('/budgets/')],
-        (operationId, args) => deleteBudgetAction(...args, operationId)
-      );
-      if (result.error) {
-        rejected = true;
-        toast({
-          title: t('toast.errorTitle'),
-          description: result.errorCode === 'OUTCOME_UNKNOWN' ? tStatus('pending') : result.error,
-          variant: 'destructive',
-        });
-        return result.errorCode === 'OUTCOME_UNKNOWN'
-          ? { status: 'uncertain' as const }
-          : { status: 'rejected' as const };
-      }
-      removeBudget(editId);
-      toast({
-        title: t('toast.deletedTitle'),
-        description: t('toast.deletedDescription'),
-        variant: 'success',
-      });
-    } catch {
-      if (!rejected)
-        toast({
-          title: t('toast.errorTitle'),
-          description: tStatus('pending'),
-          variant: 'destructive',
-        });
-      return { status: 'uncertain' as const };
-    }
+    return deleteLiveBudget.remove();
   }, [
+    deleteLiveBudget,
     editId,
     financialCommand,
     isPeriodMode,
     locale,
-    pathname,
     periodId,
     periodUserId,
-    removeBudget,
     router,
-    storeBudgets,
     t,
-    tStatus,
   ]);
 
   const verifyDelete = useCallback(async () => {
@@ -351,27 +308,15 @@ function BudgetFormModal({
       return { status: 'confirmed' as const };
     }
 
-    const result = await financialCommand.verify<
-      Awaited<ReturnType<typeof deleteBudgetAction>>['data']
-    >('deleteBudgetAction', [editId, locale, pathname.startsWith('/budgets/')]);
-    if (result.status !== 'committed') return { status: 'uncertain' as const };
-    if (result.result.error) return { status: 'rejected' as const };
-    removeBudget(editId);
-    toast({
-      title: t('toast.deletedTitle'),
-      description: t('toast.deletedDescription'),
-      variant: 'success',
-    });
-    return { status: 'confirmed' as const };
+    return deleteLiveBudget.verify();
   }, [
+    deleteLiveBudget,
     editId,
+    financialCommand,
     isPeriodMode,
+    locale,
     periodId,
     periodUserId,
-    financialCommand,
-    locale,
-    pathname,
-    removeBudget,
     router,
     t,
   ]);
@@ -392,7 +337,7 @@ function BudgetFormModal({
             deletion: {
               enabled: isReady && !loadFailed,
               title: t('deleteDialogTitle'),
-              message: t('deleteConfirm'),
+              message: t(isPeriodMode ? 'deleteConfirm' : 'deleteLiveConfirm'),
               confirmText: t('buttons.deleteBudget'),
               cancelText: t('buttons.cancel'),
               onDelete: handleDelete,

@@ -1,11 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { resolveDb, type DbExecutor } from './db-executor';
 import { marketDataCache } from '@/server/db/schema';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { validSeriesValues } from '@/lib/types/market-data.types';
 import type { MarketDataCacheRow, TimeSeriesEntry } from '@/lib/types/market-data.types';
 
-function project(row: typeof marketDataCache.$inferSelect): MarketDataCacheRow {
+const quoteColumns = {
+  symbol: marketDataCache.symbol,
+  data: marketDataCache.data,
+  last_updated: marketDataCache.last_updated,
+  last_checked_at: marketDataCache.last_checked_at,
+};
+
+function project(
+  row: Pick<typeof marketDataCache.$inferSelect, keyof typeof quoteColumns>
+): MarketDataCacheRow {
   return {
     symbol: row.symbol,
     data: validSeriesValues(row.data),
@@ -34,6 +43,8 @@ function writeFields(incoming: ReturnType<typeof sql>) {
   return {
     data: sql`case when ${changed} then ${mergedSeries(incoming)} else ${marketDataCache.data} end`,
     last_checked_at: sql`clock_timestamp()`,
+    catalog_gap_count: 0,
+    catalog_retry_at: null,
     last_updated: sql`case when ${changed} then clock_timestamp() else ${marketDataCache.last_updated} end`,
   };
 }
@@ -50,28 +61,94 @@ export class MarketDataRepository {
     if (symbols.length === 0) return [];
     const normalized = Array.from(new Set(symbols.map((s) => s.toUpperCase())));
     const records = await resolveDb(executor)
-      .select()
+      .select(quoteColumns)
       .from(marketDataCache)
       .where(inArray(marketDataCache.symbol, normalized));
     return records.map(project);
   }
 
+  static async listOptionalCatalogBatch(exclusions: string[], limit = 20): Promise<string[]> {
+    const rows = await resolveDb()
+      .select({ symbol: marketDataCache.symbol })
+      .from(marketDataCache)
+      .where(
+        and(
+          sql`case when jsonb_typeof(${marketDataCache.data}) = 'array'
+          then jsonb_array_length(${marketDataCache.data}) > 0 else false end`,
+          exclusions.length ? notInArray(marketDataCache.symbol, exclusions) : undefined,
+          sql`(${marketDataCache.refresh_lease_until} is null or ${marketDataCache.refresh_lease_until} <= statement_timestamp())`,
+          sql`(${marketDataCache.catalog_retry_at} is null or ${marketDataCache.catalog_retry_at} <= statement_timestamp())`
+        )
+      )
+      .orderBy(
+        sql`greatest(${marketDataCache.catalog_last_attempt_at}, ${marketDataCache.last_checked_at}) asc nulls first`,
+        marketDataCache.symbol
+      )
+      .limit(limit);
+    return rows.map(({ symbol }) => symbol);
+  }
+
   /** Short database lease; the provider call does not hold a connection or lock. */
-  static async tryClaimRefresh(symbol: string, minimumAgeMs: number): Promise<string | null> {
+  static async tryClaimRefresh(
+    symbol: string,
+    minimumAgeMs: number,
+    optionalCatalog = false
+  ): Promise<string | null> {
     const token = randomUUID();
     const until = sql`clock_timestamp() + interval '30 seconds'`;
+    const claimable = sql`(${marketDataCache.refresh_lease_until} is null or ${marketDataCache.refresh_lease_until} <= clock_timestamp())
+      and (${marketDataCache.last_checked_at} is null or
+        ${marketDataCache.last_checked_at} <= clock_timestamp() - (${minimumAgeMs} * interval '1 millisecond'))`;
+    if (optionalCatalog) {
+      // Only rotate rows actually claimed, never planned or provider-wide deferred rows.
+      const [claimed] = await resolveDb()
+        .update(marketDataCache)
+        .set({
+          refresh_lease_id: token,
+          refresh_lease_until: until,
+          catalog_last_attempt_at: sql`clock_timestamp()`,
+        })
+        .where(
+          and(
+            eq(marketDataCache.symbol, symbol.toUpperCase()),
+            claimable,
+            sql`(${marketDataCache.catalog_retry_at} is null or ${marketDataCache.catalog_retry_at} <= clock_timestamp())`
+          )
+        )
+        .returning({ symbol: marketDataCache.symbol });
+      return claimed ? token : null;
+    }
     const [claimed] = await resolveDb()
       .insert(marketDataCache)
       .values({ symbol: symbol.toUpperCase(), refresh_lease_id: token, refresh_lease_until: until })
       .onConflictDoUpdate({
         target: marketDataCache.symbol,
         set: { refresh_lease_id: token, refresh_lease_until: until },
-        setWhere: sql`(${marketDataCache.refresh_lease_until} is null or ${marketDataCache.refresh_lease_until} <= clock_timestamp())
-          and (${marketDataCache.last_checked_at} is null or
-            ${marketDataCache.last_checked_at} <= clock_timestamp() - (${minimumAgeMs} * interval '1 millisecond'))`,
+        setWhere: claimable,
       })
       .returning({ symbol: marketDataCache.symbol });
     return claimed ? token : null;
+  }
+
+  static async backoffCatalogGap(symbol: string, token: string): Promise<boolean> {
+    const [row] = await resolveDb()
+      .update(marketDataCache)
+      .set({
+        // Start at 24 hours, double on each consecutive gap, and cap at seven days.
+        catalog_retry_at: sql`clock_timestamp() + least(7, power(2, ${marketDataCache.catalog_gap_count})) * interval '24 hours'`,
+        catalog_gap_count: sql`least(5, ${marketDataCache.catalog_gap_count} + 1)`,
+        refresh_lease_id: null,
+        refresh_lease_until: null,
+      })
+      .where(
+        and(
+          eq(marketDataCache.symbol, symbol.toUpperCase()),
+          eq(marketDataCache.refresh_lease_id, token),
+          sql`${marketDataCache.refresh_lease_until} > clock_timestamp()`
+        )
+      )
+      .returning({ symbol: marketDataCache.symbol });
+    return Boolean(row);
   }
 
   static async completeRefresh(symbol: string, token: string, data: TimeSeriesEntry[]) {
@@ -91,7 +168,7 @@ export class MarketDataRepository {
           sql`${marketDataCache.refresh_lease_until} > clock_timestamp()`
         )
       )
-      .returning();
+      .returning(quoteColumns);
     return row ? project(row) : null;
   }
 

@@ -1841,12 +1841,14 @@
         "saved": "Saved"
       },
       "noActivePeriodAlert": "No active period. Start a new period to track budget spending.",
-      "closePeriodSalaryHint": "The new period starts the day after closing.",
+      "closeCycleTitle": "Close cycle",
+      "closeCycleHint": "The cycle and its saved data remain in history. No new cycle will start.",
+      "closeCycleSuccess": "The cycle is in your history. You can start another whenever you like.",
       "editClosingDateHint": "The active period’s start date updates accordingly.",
       "editDatesHint": "Neighboring periods stay consecutive. Totals of the changed periods are recalculated.",
       "noClosedPeriodAlert": "No closed period available to edit.",
       "buttons": {
-        "closePeriod": "Close now",
+        "closePeriod": "Close cycle",
         "editClosingDate": "Edit previous period",
         "autoRenewal": "The next period will start automatically on {date}.",
         "saveClosingDate": "Save closing date",
@@ -1870,7 +1872,7 @@
         "srHeading": "Budget summary",
         "envelopeHelp": "An expense can count towards several budgets. Spending history counts it once."
       },
-      "closePeriod": "Close period",
+      "closePeriod": "Close cycle",
       "editClosingDate": "Adjust last closing date",
       "startSalaryPeriod": "New cycle",
       "salaryPeriodSuccess": "New budget cycle started.",
@@ -1900,7 +1902,7 @@
       },
       "emptyState": {
         "title": "No budgets yet",
-        "description": "Create your first budget to get started",
+        "description": "There are no active budgets. You can still record transactions.",
         "createButton": "Create budget"
       }
     },
@@ -1923,6 +1925,7 @@
     },
     "Detail": {
       "editBudget": "Edit budget",
+      "deleteBudget": "Delete budget",
       "summaryAria": "Budget summary",
       "badgeOnTrack": "On track",
       "badgeFixed": "Fixed",
@@ -2020,6 +2023,7 @@
         "deleteBudget": "Delete"
       },
       "deleteDialogTitle": "Delete budget?",
+      "deleteLiveConfirm": "The budget will be removed from the current list. Transactions and previously closed cycles will not change.",
       "deleteConfirm": "Delete this budget? This cannot be undone.",
       "toast": {
         "errorTitle": "Error",
@@ -2117,6 +2121,7 @@
         "invalidDate": "Invalid date",
         "periodNotFound": "Period not found",
         "periodNotOpen": "Only an active, open period can be closed.",
+        "invalidCloseDate": "Choose a date between the start of the cycle and today.",
         "periodMustBeClosed": "Only closed periods can be edited",
         "noActivePeriod": "No active period found",
         "notLatestPeriod": "Only the most recently closed period can be edited",

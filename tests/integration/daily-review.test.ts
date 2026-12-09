@@ -46,6 +46,9 @@ beforeAll(async () => {
     "CREATE TABLE market_data_cache (symbol text PRIMARY KEY, data jsonb NOT NULL DEFAULT '[]', last_updated timestamptz NOT NULL DEFAULT now(), last_checked_at timestamptz, refresh_lease_until timestamptz, refresh_lease_id uuid)",
   ])
     await db.execute(sql.raw(statement));
+  await db.execute(
+    sql.raw(readFileSync('src/server/db/baseline/0007_market_catalog_retry.sql', 'utf8'))
+  );
   const migration = readFileSync(
     'src/server/db/drizzle/0008_category_reference_guards.sql',
     'utf8'
@@ -285,4 +288,83 @@ it('allows just one cold refresh and rejects expired or superseded writers', asy
   expect(result?.data).toEqual([{ datetime: '2026-10-30', close: '10' }]);
   expect(result?.last_checked_at).not.toBeNull();
   expect(await MarketDataRepository.tryClaimRefresh('LEASE', 60000)).toBeNull();
+});
+
+it('rotates 100 optional symbols despite 20 recurring gaps without verifying nonexistent quotes', async () => {
+  await db.execute(sql`
+    insert into market_data_cache (symbol, data, last_updated)
+    select 'C' || lpad(n::text, 3, '0'), '[{"datetime":"2026-10-30","close":"10"}]', '2026-10-30Z'
+    from generate_series(0, 99) n
+  `);
+  const touched = new Set<string>();
+  for (let cycle = 0; cycle < 5; cycle++) {
+    // At the next run gaps may be eligible again, but still must not monopolize it.
+    await db.execute(sql`update market_data_cache set catalog_retry_at = now() - interval '1 minute'
+      where catalog_retry_at is not null`);
+    const batch = await MarketDataRepository.listOptionalCatalogBatch([]);
+    expect(batch).toHaveLength(20);
+    for (const symbol of batch) {
+      expect(touched.has(symbol)).toBe(false);
+      touched.add(symbol);
+      const token = (await MarketDataRepository.tryClaimRefresh(symbol, 0, true))!;
+      expect(token).toBeTruthy();
+      if (symbol < 'C020') {
+        expect(await MarketDataRepository.backoffCatalogGap(symbol, token)).toBe(true);
+        expect(await MarketDataRepository.backoffCatalogGap(symbol, token)).toBe(false);
+        expect((await MarketDataRepository.findBySymbol(symbol))?.last_checked_at).toBeNull();
+      } else {
+        expect(
+          await MarketDataRepository.completeRefresh(symbol, token, [
+            { datetime: '2026-10-30', close: '10' },
+          ])
+        ).not.toBeNull();
+      }
+    }
+  }
+  expect(touched.size).toBe(100);
+  expect(await MarketDataRepository.findBySymbol('C000')).toEqual({
+    symbol: 'C000',
+    data: [{ datetime: '2026-10-30', close: '10' }],
+    last_checked_at: null,
+    last_updated: '2026-10-30T00:00:00.000Z',
+  });
+  const [count] = await db.execute(
+    sql`select count(*)::int as n from market_data_cache where last_checked_at is not null`
+  );
+  expect(count?.n).toBe(80);
+});
+
+it('caps optional 404 delay, fences stale tokens and never cools down required refreshes', async () => {
+  await MarketDataRepository.upsert('COOLDOWN', [{ datetime: '2026-10-30', close: '10' }]);
+  for (const days of [1, 2, 4, 7, 7, 7]) {
+    const token = (await MarketDataRepository.tryClaimRefresh('COOLDOWN', 0, true))!;
+    expect(token).toBeTruthy();
+    expect(await MarketDataRepository.backoffCatalogGap('COOLDOWN', token)).toBe(true);
+    expect(await MarketDataRepository.listOptionalCatalogBatch([])).toEqual([]);
+    expect(await MarketDataRepository.tryClaimRefresh('COOLDOWN', 0, true)).toBeNull();
+    const [row] = await db.execute(
+      sql`select round(extract(epoch from (catalog_retry_at - now()))/86400)::int as delay from market_data_cache where symbol='COOLDOWN'`
+    );
+    expect(row?.delay).toBe(days);
+    if (days === 7) {
+      const required = await MarketDataRepository.tryClaimRefresh('COOLDOWN', 0);
+      expect(required).toBeTruthy();
+      expect(await MarketDataRepository.backoffCatalogGap('COOLDOWN', token)).toBe(false);
+      await db.execute(
+        sql`update market_data_cache set refresh_lease_until=now() - interval '1 second' where symbol='COOLDOWN'`
+      );
+    }
+    await db.execute(
+      sql`update market_data_cache set catalog_retry_at=now() - interval '1 second' where symbol='COOLDOWN'`
+    );
+  }
+  expect(await MarketDataRepository.listOptionalCatalogBatch(['COOLDOWN'])).toEqual([]);
+  const token = (await MarketDataRepository.tryClaimRefresh('COOLDOWN', 0, true))!;
+  await MarketDataRepository.completeRefresh('COOLDOWN', token, [
+    { datetime: '2026-10-31', close: '11' },
+  ]);
+  const [after] = await db.execute(
+    sql`select catalog_gap_count, catalog_retry_at from market_data_cache where symbol='COOLDOWN'`
+  );
+  expect(after).toEqual({ catalog_gap_count: 0, catalog_retry_at: null });
 });

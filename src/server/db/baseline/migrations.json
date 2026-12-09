@@ -26,5 +26,9 @@
   {
     "name": "0006_member_transfers",
     "catalog": "0006_catalog.json"
+  },
+  {
+    "name": "0007_market_catalog_retry",
+    "catalog": "0007_catalog.json"
   }
 ]

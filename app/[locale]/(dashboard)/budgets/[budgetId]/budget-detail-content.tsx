@@ -1,7 +1,7 @@
 'use client';
 import { useCurrency } from '@/providers/currency-provider';
 
-import { use } from 'react';
+import { use, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { HomeDashboardMain } from '@/components/layout/home-dashboard-layout';
 import { useSearchParams } from 'next/navigation';
@@ -16,6 +16,7 @@ import { BudgetProgressBar } from '@/features/budgets/components/budget-progress
 import { Link } from '@/i18n/routing';
 import { BudgetContributionRows } from '@/features/budgets/components/budget-contribution-rows';
 import { useModalState } from '@/lib/navigation/url-state';
+import { LiveBudgetDeleteDialog } from '@/features/budgets/components/live-budget-delete-dialog';
 import { useEntityFormPermissions } from '@/components/form';
 import { formatDateShort } from '@/lib/utils/date-utils';
 
@@ -42,6 +43,8 @@ export default function BudgetDetailContent({ pageDataPromise }: BudgetDetailCon
   const contributions = useTranslations('Budgets.Detail.contributions');
   const locale = useLocale();
   const { openModal } = useModalState();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
 
   const status = getBudgetCategoryStatus(progress);
 
@@ -85,13 +88,23 @@ export default function BudgetDetailContent({ pageDataPromise }: BudgetDetailCon
                 {periodEnd ? formatDateShort(periodEnd, locale) + ' ' + periodEnd.slice(0, 4) : '—'}
               </p>
             </div>
-            <button
-              type="button"
-              className={stitchHome.viewAllLink}
-              onClick={() => openModal('budget', budget.id)}
-            >
-              {t('editBudget')}
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className={stitchHome.viewAllLink}
+                onClick={() => openModal('budget', budget.id)}
+              >
+                {t('editBudget')}
+              </button>
+              <button
+                type="button"
+                className={cn(stitchHome.viewAllLink, 'text-destructive')}
+                ref={deleteTrigger}
+                onClick={() => setConfirmDelete(true)}
+              >
+                {t('deleteBudget')}
+              </button>
+            </div>
           </div>
 
           <section className="flex flex-col gap-3 py-2" aria-label={t('summaryAria')}>
@@ -203,6 +216,16 @@ export default function BudgetDetailContent({ pageDataPromise }: BudgetDetailCon
             }
           />
         </div>
+        {confirmDelete ? (
+          <LiveBudgetDeleteDialog
+            budgetId={budget.id}
+            ownerId={budget.user_id}
+            onClose={() => {
+              setConfirmDelete(false);
+              requestAnimationFrame(() => deleteTrigger.current?.focus());
+            }}
+          />
+        ) : null}
       </HomeDashboardMain>
     </>
   );

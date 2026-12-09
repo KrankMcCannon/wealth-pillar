@@ -1841,12 +1841,14 @@
         "saved": "Risparmiato"
       },
       "noActivePeriodAlert": "Nessun periodo attivo. Inizia un nuovo periodo per tracciare le spese del budget.",
-      "closePeriodSalaryHint": "Il nuovo periodo inizierà il giorno dopo la chiusura.",
+      "closeCycleTitle": "Chiudi ciclo",
+      "closeCycleHint": "Il ciclo resterà nello storico con i dati salvati. Nessun nuovo ciclo verrà avviato.",
+      "closeCycleSuccess": "Il ciclo è nello storico. Puoi iniziarne un altro quando vuoi.",
       "editClosingDateHint": "La data iniziale del periodo attivo si aggiorna di conseguenza.",
       "editDatesHint": "I periodi vicini restano consecutivi. I totali dei periodi modificati vengono ricalcolati.",
       "noClosedPeriodAlert": "Nessun periodo chiuso disponibile da modificare.",
       "buttons": {
-        "closePeriod": "Chiudi ora",
+        "closePeriod": "Chiudi ciclo",
         "editClosingDate": "Modifica periodo precedente",
         "autoRenewal": "Il prossimo periodo inizierà automaticamente il {date}.",
         "saveClosingDate": "Salva data di chiusura",
@@ -1870,7 +1872,7 @@
         "srHeading": "Riepilogo budget",
         "envelopeHelp": "Una spesa può incidere su più budget. Nell’andamento delle spese viene contata una sola volta."
       },
-      "closePeriod": "Chiudi periodo",
+      "closePeriod": "Chiudi ciclo",
       "editClosingDate": "Modifica ultima chiusura",
       "startSalaryPeriod": "Nuovo ciclo",
       "periodActionsAria": "Azioni del periodo",
@@ -1900,7 +1902,7 @@
       },
       "emptyState": {
         "title": "Nessun budget",
-        "description": "Crea il tuo primo budget per iniziare",
+        "description": "Non ci sono budget attivi. Puoi continuare a registrare movimenti.",
         "createButton": "Crea budget"
       }
     },
@@ -1923,6 +1925,7 @@
     },
     "Detail": {
       "editBudget": "Modifica budget",
+      "deleteBudget": "Elimina budget",
       "summaryAria": "Riepilogo budget",
       "badgeOnTrack": "In linea",
       "badgeFixed": "Fisso",
@@ -2020,6 +2023,7 @@
         "deleteBudget": "Elimina"
       },
       "deleteDialogTitle": "Eliminare il budget?",
+      "deleteLiveConfirm": "Il budget verrà rimosso dall’elenco attuale. I movimenti e i cicli già chiusi non cambieranno.",
       "deleteConfirm": "Eliminare questo budget? L'operazione non può essere annullata.",
       "toast": {
         "errorTitle": "Errore",
@@ -2117,6 +2121,7 @@
         "invalidDate": "Data non valida",
         "periodNotFound": "Periodo non trovato",
         "periodNotOpen": "Solo un periodo attivo e aperto può essere chiuso.",
+        "invalidCloseDate": "Scegli una data compresa tra l’inizio del ciclo e oggi.",
         "periodMustBeClosed": "Solo i periodi chiusi possono essere modificati",
         "noActivePeriod": "Nessun periodo attivo trovato",
         "notLatestPeriod": "Solo l'ultimo periodo chiuso può essere modificato",

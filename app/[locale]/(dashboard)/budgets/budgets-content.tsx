@@ -19,6 +19,7 @@ import {
   BudgetCategoryCard,
   BudgetPeriodHeader,
   StartSalaryPeriodModal,
+  CloseBudgetPeriodModal,
   EditClosingDateModal,
 } from '@/features/budgets/components';
 import { useBudgetsContent, type UseBudgetsContentProps } from '@/features/budgets';
@@ -77,6 +78,11 @@ export default function BudgetsContent({
     isModalOpen,
   } = useBudgetsContent(props);
   const [isStartSalaryPeriodOpen, setIsStartSalaryPeriodOpen] = useState(false);
+  const [cycleToClose, setCycleToClose] = useState<{
+    userId: string;
+    periodId: string;
+    start: string;
+  } | null>(null);
   const [isEditClosingDateModalOpen, setIsEditClosingDateModalOpen] = useState(false);
   const [periodStatusMessage, setPeriodStatusMessage] = useState('');
 
@@ -120,6 +126,15 @@ export default function BudgetsContent({
                     : null
                 }
                 onStartSalaryPeriod={() => setIsStartSalaryPeriodOpen(true)}
+                onClosePeriod={() => {
+                  const activePeriod = userBudgetSummary.activePeriod;
+                  if (activePeriod)
+                    setCycleToClose({
+                      userId: budgetContextUserId,
+                      periodId: activePeriod.id,
+                      start: financialDateKey(activePeriod.start_date),
+                    });
+                }}
                 onEditClosingDate={() => setIsEditClosingDateModalOpen(true)}
               />
 
@@ -191,6 +206,18 @@ export default function BudgetsContent({
                 }
               />
 
+              {cycleToClose && cycleToClose.userId === budgetContextUserId ? (
+                <CloseBudgetPeriodModal
+                  key={cycleToClose.periodId}
+                  isOpen
+                  onClose={() => setCycleToClose(null)}
+                  onSuccess={() => setPeriodStatusMessage(t('periodCloseSuccess'))}
+                  userId={cycleToClose.userId}
+                  periodId={cycleToClose.periodId}
+                  periodStartDate={cycleToClose.start}
+                />
+              ) : null}
+
               <EditClosingDateModal
                 key={isEditClosingDateModalOpen ? `${budgetContextUserId}-edit` : 'edit-closed'}
                 isOpen={isEditClosingDateModalOpen}
@@ -242,6 +269,7 @@ export default function BudgetsContent({
               <p id="budgets-section-empty-title" className={stitchRecurring.emptyTitle}>
                 {t('emptyState.title')}
               </p>
+              <p className="text-sm text-muted-foreground">{t('emptyState.description')}</p>
               <div className={stitchRecurring.emptyActions}>
                 <button
                   type="button"
@@ -263,6 +291,7 @@ export default function BudgetsContent({
         hidden={
           isModalOpen ||
           isStartSalaryPeriodOpen ||
+          cycleToClose !== null ||
           isEditClosingDateModalOpen ||
           userBudgetSummary?.budgets.length === 0
         }

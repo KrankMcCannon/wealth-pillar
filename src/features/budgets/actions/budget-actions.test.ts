@@ -9,13 +9,7 @@ import { getCurrentUser } from '@/lib/auth/cached-auth';
 import { createBudgetUseCase } from '@/server/use-cases/budgets/create-budget.use-case';
 import { deleteBudgetUseCase } from '@/server/use-cases/budgets/delete-budget.use-case';
 import { getBudgetByIdUseCase } from '@/server/use-cases/budgets/get-budgets.use-case';
-import { redirect } from 'next/navigation';
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
-vi.mock('next/navigation', () => ({
-  redirect: vi.fn(() => {
-    throw new Error('redirect');
-  }),
-}));
 vi.mock('@/lib/auth/cached-auth', () => ({ getCurrentUser: vi.fn() }));
 vi.mock('@/server/use-cases/budgets/create-budget.use-case', () => ({
   createBudgetUseCase: vi.fn(),
@@ -86,9 +80,33 @@ it('propagates a failed budget write', async () => {
     ).error
   ).toBe('offline');
 });
-it('redirects a deleted detail only after its successful authorized mutation', async () => {
+it('deletes only within a member’s own scope and returns a minimal receipt', async () => {
   vi.mocked(deleteBudgetUseCase).mockResolvedValue({ id: 'b' });
-  await expect(deleteBudgetAction('b', 'en', true)).rejects.toThrow('redirect');
-  expect(redirect).toHaveBeenCalledWith('/en/budgets?user=u');
+  await expect(deleteBudgetAction('b', 'en')).resolves.toEqual({
+    data: { id: 'b' },
+    error: null,
+  });
   expect(deleteBudgetUseCase).toHaveBeenCalledWith('b', { groupId: 'g', userId: 'u' });
+});
+
+it('limits an administrator’s deletion to the authenticated group', async () => {
+  vi.mocked(getCurrentUser).mockResolvedValue({ ...user, role: 'admin' });
+  vi.mocked(deleteBudgetUseCase).mockResolvedValue({ id: 'b' });
+  await expect(deleteBudgetAction('b')).resolves.toMatchObject({ data: { id: 'b' } });
+  expect(deleteBudgetUseCase).toHaveBeenCalledWith('b', { groupId: 'g' });
+});
+
+it('does not delete without a session and sanitizes persistence errors', async () => {
+  vi.mocked(getCurrentUser).mockResolvedValue(null);
+  await expect(deleteBudgetAction('b')).resolves.toMatchObject({
+    data: null,
+    error: expect.any(String),
+  });
+  expect(deleteBudgetUseCase).not.toHaveBeenCalled();
+  vi.mocked(getCurrentUser).mockResolvedValue(user);
+  vi.mocked(deleteBudgetUseCase).mockRejectedValueOnce(new Error('Internal database detail'));
+  await expect(deleteBudgetAction('b')).resolves.toEqual({
+    data: null,
+    error: 'errors.deleteFailed',
+  });
 });

@@ -36,6 +36,11 @@ import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { RecurringRepository } from '@/server/repositories/recurring.repository';
 import { PortfolioSnapshotRepository } from '@/server/repositories/portfolio-snapshot.repository';
 import { updateAccountUseCase } from '@/server/use-cases/accounts/account.use-cases';
+import { deleteBudgetAction } from '@/features/budgets/actions/budget-actions';
+import {
+  closePeriodAction,
+  getActivePeriodAction,
+} from '@/features/budgets/actions/budget-period-actions';
 import { BudgetsRepository } from '@/server/repositories/budgets.repository';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { GroupsRepository } from '@/server/repositories/groups.repository';
@@ -62,6 +67,7 @@ vi.mock('@/lib/auth/cached-auth', () => ({ getCurrentUser: vi.fn(async () => ses
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
 vi.mock('next/cache', () => ({
   revalidateTag: cache.invalidate,
+  updateTag: cache.invalidate,
   unstable_cache: (fn: unknown) => fn,
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
@@ -155,6 +161,68 @@ it('allows one budget per category and owner while permitting the same category 
     db
   );
   expect(firstBudget.user_id).not.toBe(secondBudget.user_id);
+});
+
+it('closes without reopening a cycle and deletes the last live budget without altering the ledger or saved cycle', async () => {
+  const ownerId = randomUUID();
+  await client`insert into users(id,group_id,role,name,email,clerk_id)
+    values(${ownerId},${group},'member','Owner','owner@example.test',${ownerId})`;
+  await client`update accounts set user_ids=array_append(user_ids,${ownerId}::uuid) where id=${account}`;
+  const liveBudget = await BudgetsRepository.create(
+    {
+      description: 'Only food budget',
+      amount: '100.00',
+      categories: ['synthetic_food'],
+      user_id: ownerId,
+      group_id: group,
+    },
+    db
+  );
+  const cycleId = randomUUID();
+  await client`insert into budget_periods(id,user_id,group_id,start_date,is_active)
+    values(${cycleId},${ownerId},${group},'2026-10-01',true)`;
+  session.actor = { ...actor, id: ownerId, role: 'member' };
+  const transaction = await createTransactionAction(
+    { ...input(), user_id: ownerId, date: '2026-10-02' },
+    randomUUID()
+  );
+  expect(transaction.error).toBeNull();
+
+  session.actor = { ...actor, role: 'member' };
+  expect((await closePeriodAction(ownerId, cycleId, '2026-10-31')).data).toBeNull();
+  expect((await deleteBudgetAction(liveBudget.id)).data).toBeNull();
+
+  session.actor = { ...actor, id: otherId, group_id: foreignGroup };
+  expect((await closePeriodAction(ownerId, cycleId, '2026-10-31')).data).toBeNull();
+  expect((await deleteBudgetAction(liveBudget.id)).data).toBeNull();
+  expect(await BudgetsRepository.getById(liveBudget.id)).not.toBeNull();
+
+  session.actor = actor;
+  const closed = await closePeriodAction(ownerId, cycleId, '2026-10-31', 'it', randomUUID());
+  expect(closed).toEqual({ data: { id: cycleId }, error: null });
+  expect((await getActivePeriodAction(ownerId, 'it')).data).toBeNull();
+  const saved = await client`select * from budget_periods where user_id=${ownerId}`;
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({
+    id: cycleId,
+    is_active: false,
+    budgets_snapshot: [expect.objectContaining({ id: liveBudget.id })],
+  });
+  const ledger = await client`select * from transactions where id=${transaction.data!.id}`;
+  expect(ledger).toHaveLength(1);
+  const operationId = randomUUID();
+  const deleted = await deleteBudgetAction(liveBudget.id, 'it', operationId);
+  expect(deleted).toEqual({ data: { id: liveBudget.id }, error: null });
+  expect(await deleteBudgetAction(liveBudget.id, 'en', operationId)).toEqual(deleted);
+  expect(await BudgetsRepository.getByUser(ownerId)).toEqual([]);
+  expect(await client`select * from budget_categories where budget_id=${liveBudget.id}`).toEqual(
+    []
+  );
+  expect(
+    await client`select budget_id, category_key from budget_period_categories where period_id=${cycleId}`
+  ).toEqual([{ budget_id: liveBudget.id, category_key: 'synthetic_food' }]);
+  expect(await client`select * from budget_periods where user_id=${ownerId}`).toEqual(saved);
+  expect(await client`select * from transactions where id=${transaction.data!.id}`).toEqual(ledger);
 });
 
 it('keeps historical budget category assignments indexed and rejects snapshot overlaps', async () => {

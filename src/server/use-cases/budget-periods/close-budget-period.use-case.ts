@@ -1,5 +1,4 @@
 import type { BudgetPeriod } from '@/lib/types';
-import { toDateTime } from '@/lib/utils/date-utils';
 import { BudgetPeriodsRepository } from '@/server/repositories/budget-periods.repository';
 import { revalidateTag } from 'next/cache';
 import { CACHE_TAGS } from '@/lib/cache/config';
@@ -28,8 +27,18 @@ export const closeBudgetPeriodUseCase = async (
   periodId: string,
   endDate: string | Date
 ): Promise<BudgetPeriod | null> => {
-  const endDt = toDateTime(endDate);
-  if (!endDt) throw new Error('Invalid end date format');
+  let endDateStr: string;
+  try {
+    endDateStr = financialDateKey(endDate);
+    if (typeof endDate === 'string' && endDateStr !== endDate) {
+      throw new Error('Expected accounting date');
+    }
+  } catch {
+    throw new CloseBudgetPeriodError('invalidEndDate');
+  }
+  if (endDateStr > financialDateKey(new Date())) {
+    throw new CloseBudgetPeriodError('invalidEndDate');
+  }
 
   const closedPeriod = await withBudgetPeriodTransaction(userId, async (tx) => {
     const period = await BudgetPeriodsRepository.findById(periodId, tx);
@@ -40,12 +49,9 @@ export const closeBudgetPeriodUseCase = async (
       throw new CloseBudgetPeriodError('periodNotOpen');
     }
 
-    const startDt = toDateTime(period.start_date);
-    if (!startDt || endDt < startDt) {
-      throw new Error('End date must be on or after start date');
+    if (endDateStr < financialDateKey(period.start_date)) {
+      throw new CloseBudgetPeriodError('invalidEndDate');
     }
-
-    const endDateStr = endDt.toISODate() as string;
     await assertBudgetCycleBoundaries(
       userId,
       [{ start: financialDateKey(period.start_date), end: endDateStr }],

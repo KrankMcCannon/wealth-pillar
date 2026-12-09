@@ -2,7 +2,6 @@
 
 import { runDurableAction } from '@/lib/server-action/run-durable-action';
 
-import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { runAuthorizedMutation } from '@/lib/server-action/run-authorized-mutation';
 
@@ -210,41 +209,17 @@ export async function getBudgetByIdAction(
 export async function deleteBudgetAction(
   id: string,
   locale?: string,
-  returnToList = false,
   operationId?: string
 ): Promise<ServiceResult<{ id: string }>> {
   const t = await getBudgetsActionTranslator(locale);
-  let ownerId: string | undefined;
-  const result = await runDurableAction('deleteBudgetAction', [id], operationId, () =>
+  return runDurableAction('deleteBudgetAction', [id], operationId, () =>
     runAuthorizedMutation({
       unauthenticatedError: t('errors.unauthenticated'),
-      authorize: async (currentUser) => {
-        const policy = new FinancialResourcePolicy(currentUser);
-        const existingBudget = await getBudgetByIdUseCase(id, policy.resourceScope);
-        policy.assertGroup(existingBudget.group_id);
-        if (!existingBudget?.user_id) {
-          return { data: null, error: t('errors.userMissing') };
-        }
-        if (!AccessScope.for(currentUser).canViewOwned(existingBudget)) {
-          return { data: null, error: t('errors.noPermissionDelete') };
-        }
-        ownerId = existingBudget.user_id;
-        return null;
-      },
       mutate: async (currentUser) => {
         const policy = new FinancialResourcePolicy(currentUser);
-        const result = await deleteBudgetUseCase(id, policy.resourceScope);
-        if (!result) {
-          throw new Error(t('errors.deleteFailed'));
-        }
-        return { id };
+        return deleteBudgetUseCase(id, policy.resourceScope);
       },
-      formatError: (error) => (error instanceof Error ? error.message : t('errors.deleteFailed')),
+      formatError: () => t('errors.deleteFailed'),
     })
   );
-  if (result.data && returnToList)
-    redirect(
-      `/${locale === 'en' ? 'en' : 'it'}/budgets${ownerId ? `?user=${encodeURIComponent(ownerId)}` : ''}`
-    );
-  return result;
 }
