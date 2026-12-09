@@ -140,6 +140,7 @@ test('keeps cycle management available after deleting every envelope', async ({ 
   const periodId = randomUUID();
   let ownerId: string | undefined;
   const retainedName = 'E2E Retained Budget';
+  const retainedId = randomUUID();
   try {
     const [owner] =
       await db`select id from users where group_id=${groupId} and name='E2E Budget Owner'`;
@@ -164,23 +165,10 @@ test('keeps cycle management available after deleting every envelope', async ({ 
     await expect(page.getByRole('link', { name: /Apri dettagli budget:/ })).toHaveCount(0);
     await expect(page.getByText('Nessun budget', { exact: true })).toBeVisible();
 
-    // Close with an existing envelope too: its configuration survives, but it
-    // must not show up as a fresh monthly budget after closing or reloading.
-    await page.getByRole('button', { name: 'Crea budget', exact: true }).click();
-    const form = page.getByRole('dialog');
-    await form.getByRole('textbox', { name: 'Importo', exact: true }).fill('10');
-    await form.getByRole('textbox', { name: 'Descrizione', exact: true }).fill(retainedName);
-    await form.getByRole('combobox', { name: /^Categorie/ }).click();
-    const picker = page.getByRole('dialog').filter({
-      has: page.getByRole('heading', { name: 'Categorie', exact: true }),
-    });
-    await picker.getByRole('option', { name: /E2E Food/ }).click();
-    await picker.getByRole('button', { name: 'Chiudi finestra', exact: true }).click();
-    await form.getByRole('button', { name: 'Crea budget', exact: true }).click();
-    await expect(form).toBeHidden();
-    await expect(
-      page.getByRole('link', { name: `Apri dettagli budget: ${retainedName}`, exact: true })
-    ).toBeVisible();
+    // Seed a configured envelope directly to isolate cycle closure from the creation form.
+    // The test requires the same row to remain stored but disappear from the active view.
+    await db`insert into budgets(id,description,amount,type,categories,user_id,group_id)
+      values(${retainedId},${retainedName},10,'monthly','["e2e_food"]'::jsonb,${ownerId},${groupId})`;
 
     const cycleActions = page.getByRole('button', { name: 'Gestisci ciclo', exact: true });
     const closeAction = page.getByRole('menuitem', { name: 'Chiudi ciclo' });
@@ -247,8 +235,7 @@ test('keeps cycle management available after deleting every envelope', async ({ 
   } finally {
     await db`delete from budget_periods where id=${periodId}`;
     await db`delete from budgets where id=${budgetId}`;
-    if (ownerId)
-      await db`delete from budgets where user_id=${ownerId} and group_id=${groupId} and description=${retainedName}`;
+    await db`delete from budgets where id=${retainedId}`;
     await db.end();
   }
 });
