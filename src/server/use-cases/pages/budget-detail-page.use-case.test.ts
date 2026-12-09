@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { Budget, Account, User } from '@/lib/types';
+import type { Budget, BudgetPeriod, Account, User } from '@/lib/types';
 import type { LedgerEntry } from '@/server/ledger/aggregate';
 import { financialDateKey } from '@/lib/utils/financial-date';
 
@@ -91,7 +91,14 @@ beforeEach(() => {
   vi.stubEnv('CLERK_SECRET_KEY', 'test-budget-cursor-key');
   vi.clearAllMocks();
   vi.mocked(BudgetsRepository.getById).mockResolvedValue(budget);
-  vi.mocked(BudgetPeriodsRepository.findActiveByUser).mockResolvedValue(null);
+  vi.mocked(BudgetPeriodsRepository.findActiveByUser).mockResolvedValue({
+    id: 'active',
+    user_id: 'owner',
+    group_id: 'group',
+    start_date: now,
+    end_date: null,
+    is_active: true,
+  } as BudgetPeriod);
   vi.mocked(AccountsRepository.findByGroup).mockResolvedValue([ownAccount, reserve, privatePeer]);
   vi.mocked(TransactionsRepository.aggregateByGroup).mockResolvedValue([]);
   vi.mocked(TransactionsRepository.getByGroup).mockResolvedValue({
@@ -102,6 +109,13 @@ beforeEach(() => {
 });
 
 describe('budget detail financial parity and access', () => {
+  it('does not expose current budget details or read the ledger without a live cycle', async () => {
+    vi.mocked(BudgetPeriodsRepository.findActiveByUser).mockResolvedValue(null);
+    await expect(getBudgetDetailPageData('group', budget.id, owner)).rejects.toThrow('NOT_FOUND');
+    expect(TransactionsRepository.aggregateByGroup).not.toHaveBeenCalled();
+    expect(AccountsRepository.findByGroup).not.toHaveBeenCalled();
+  });
+
   it('counts exact signed legs including credits, incoming split and reserve without leaking raw rows', async () => {
     const rows = [
       row(),

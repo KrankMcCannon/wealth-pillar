@@ -41,6 +41,8 @@ import {
   closePeriodAction,
   getActivePeriodAction,
 } from '@/features/budgets/actions/budget-period-actions';
+import { getBudgetsPageData } from '@/server/use-cases/pages/budgets-page.use-case';
+import { getBudgetDetailPageData } from '@/server/use-cases/pages/budget-detail-page.use-case';
 import { BudgetsRepository } from '@/server/repositories/budgets.repository';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { GroupsRepository } from '@/server/repositories/groups.repository';
@@ -208,6 +210,16 @@ it('closes without reopening a cycle and deletes the last live budget without al
     is_active: false,
     budgets_snapshot: [expect.objectContaining({ id: liveBudget.id })],
   });
+  const inactive = await getBudgetsPageData(group, actor);
+  expect(inactive.budgetsByUser[ownerId]).toMatchObject({
+    activePeriod: undefined,
+    budgets: [],
+    periodStart: null,
+    periodEnd: null,
+  });
+  expect(inactive.chartViewModelsByUser).not.toHaveProperty(ownerId);
+  expect((await BudgetsRepository.getByUser(ownerId)).map(({ id }) => id)).toEqual([liveBudget.id]);
+  await expect(getBudgetDetailPageData(group, liveBudget.id, actor)).rejects.toThrow();
   const ledger = await client`select * from transactions where id=${transaction.data!.id}`;
   expect(ledger).toHaveLength(1);
   const operationId = randomUUID();

@@ -9,9 +9,14 @@ export interface EffectivePeriod {
   isSynthetic: boolean;
 }
 
+/** Current budgets have a persisted, open cycle; a calendar range is not a cycle. */
+export function isOpenBudgetCycle(period: BudgetPeriod | null | undefined): period is BudgetPeriod {
+  return Boolean(period?.is_active && period.end_date == null && period.start_date);
+}
+
 /**
  * Resolves the date range used for budget calculations.
- * When no active period exists, synthesizes the current calendar month (matches tx fetch window).
+ * Calendar-only consumers may fall back to the current month. Active budget paths require an open cycle first.
  */
 export function resolveEffectivePeriod(
   activePeriod: BudgetPeriod | null | undefined,

@@ -1901,6 +1901,7 @@
       "emptyState": {
         "title": "No budgets yet",
         "description": "There are no active budgets. You can still record transactions.",
+        "inactiveCycle": "You can record transactions without a cycle. To reactivate budgets, start a new cycle.",
         "createButton": "Create budget"
       }
     },

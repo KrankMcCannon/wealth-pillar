@@ -122,16 +122,33 @@ describe('resolveEffectivePeriod', () => {
 describe('buildBudgetsByUserPure', () => {
   const fixedNow = new Date('2024-06-15T12:00:00Z');
 
-  it('computes spent for user without active period using calendar month (fix #1)', () => {
+  it('keeps saved budget definitions inactive until an explicit cycle is opened', () => {
+    const definitions = [budget()];
     const transactions = [tx({ date: '2024-06-10', amount: 80 })];
-    const result = buildBudgetsByUserPure(
-      [user],
-      [budget()],
-      transactions,
-      { 'user-1': null },
-      fixedNow
-    );
-    expect(result['user-1']?.totalSpent).toBe(80);
+    const period: BudgetPeriod = {
+      id: 'p-1',
+      user_id: 'user-1',
+      start_date: '2024-06-01',
+      end_date: null,
+      is_active: true,
+      created_at: '2024-06-01',
+      updated_at: '2024-06-01',
+    };
+    const project = (cycle: BudgetPeriod | null) =>
+      buildBudgetsByUserPure([user], definitions, transactions, { 'user-1': cycle }, fixedNow)[
+        'user-1'
+      ];
+    for (const cycle of [null, { ...period, end_date: '2024-06-15', is_active: false }]) {
+      expect(project(cycle)).toMatchObject({
+        budgets: [],
+        periodStart: null,
+        periodEnd: null,
+        totalBudget: 0,
+        totalSpent: 0,
+      });
+    }
+    expect(project(period)).toMatchObject({ budgets: [{ spent: 80 }], totalSpent: 80 });
+    expect(definitions).toEqual([budget()]);
   });
 
   it('adds each envelope spent into totalSpent', () => {
@@ -170,34 +187,46 @@ describe('buildBudgetsByUserPure', () => {
       [user, other],
       [budget(), budget({ id: 'b-2', user_id: 'user-2' })],
       [tx({ amount: 80, account_id: 'shared-acc' })],
-      { 'user-1': null, 'user-2': null },
+      {
+        'user-1': {
+          id: 'p-1',
+          user_id: 'user-1',
+          start_date: '2024-06-01',
+          end_date: null,
+          is_active: true,
+          created_at: '2024-06-01',
+          updated_at: '2024-06-01',
+        },
+        'user-2': null,
+      },
       fixedNow
     );
     expect(result['user-1']?.totalSpent).toBe(80);
     expect(result['user-2']?.totalSpent).toBe(0);
   });
 
-  it('includes Rome date-only last day and excludes the next calendar day', () => {
-    const period: BudgetPeriod = {
-      id: 'p-1',
-      user_id: 'user-1',
+  it('still includes the final Rome accounting day in explicit historical calculations', () => {
+    const dates = resolveEffectivePeriod({
+      id: 'historical',
+      user_id: user.id,
       start_date: '2024-06-01',
       end_date: '2024-06-30',
       is_active: false,
       created_at: '2024-06-01',
-      updated_at: '2024-06-01',
-    };
-    const result = buildBudgetsByUserPure(
-      [user],
+      updated_at: '2024-06-30',
+    });
+    const rollup = calculatePeriodBudgetRollup(
       [budget()],
       [
         tx({ id: 'in', date: '2024-06-30', amount: 40 }),
         tx({ id: 'out', date: '2024-07-01', amount: 99 }),
       ],
-      { 'user-1': period },
-      new Date('2024-07-15T12:00:00+02:00')
+      dates.start,
+      dates.end,
+      [],
+      user.id
     );
-    expect(result['user-1']?.totalSpent).toBe(40);
+    expect(rollup.spent).toBe(40);
   });
 
   it('stops an open period at now so future-dated rows do not count', () => {

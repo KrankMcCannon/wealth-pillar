@@ -269,16 +269,24 @@ export default function BudgetsContent({
               <p id="budgets-section-empty-title" className={stitchRecurring.emptyTitle}>
                 {t('emptyState.title')}
               </p>
-              <p className="text-sm text-muted-foreground">{t('emptyState.description')}</p>
-              <div className={stitchRecurring.emptyActions}>
-                <button
-                  type="button"
-                  onClick={handleCreateBudget}
-                  className={stitchSurface.primaryCta}
-                >
-                  {t('emptyState.createButton')}
-                </button>
-              </div>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  userBudgetSummary.activePeriod
+                    ? 'emptyState.description'
+                    : 'emptyState.inactiveCycle'
+                )}
+              </p>
+              {userBudgetSummary.activePeriod ? (
+                <div className={stitchRecurring.emptyActions}>
+                  <button
+                    type="button"
+                    onClick={handleCreateBudget}
+                    className={stitchSurface.primaryCta}
+                  >
+                    {t('emptyState.createButton')}
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -293,7 +301,8 @@ export default function BudgetsContent({
           isStartSalaryPeriodOpen ||
           cycleToClose !== null ||
           isEditClosingDateModalOpen ||
-          userBudgetSummary?.budgets.length === 0
+          !userBudgetSummary?.activePeriod ||
+          userBudgetSummary.budgets.length === 0
         }
       />
     </>

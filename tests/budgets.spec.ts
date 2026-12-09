@@ -139,6 +139,7 @@ test('keeps cycle management available after deleting every envelope', async ({ 
   const budgetId = randomUUID();
   const periodId = randomUUID();
   let ownerId: string | undefined;
+  const retainedName = 'E2E Retained Budget';
   try {
     const [owner] =
       await db`select id from users where group_id=${groupId} and name='E2E Budget Owner'`;
@@ -163,6 +164,24 @@ test('keeps cycle management available after deleting every envelope', async ({ 
     await expect(page.getByRole('link', { name: /Apri dettagli budget:/ })).toHaveCount(0);
     await expect(page.getByText('Nessun budget', { exact: true })).toBeVisible();
 
+    // Close with an existing envelope too: its configuration survives, but it
+    // must not show up as a fresh monthly budget after closing or reloading.
+    await page.getByRole('button', { name: 'Crea budget', exact: true }).click();
+    const form = page.getByRole('dialog');
+    await form.getByRole('textbox', { name: 'Importo', exact: true }).fill('10');
+    await form.getByRole('textbox', { name: 'Descrizione', exact: true }).fill(retainedName);
+    await form.getByRole('combobox', { name: /^Categorie/ }).click();
+    const picker = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Categorie', exact: true }),
+    });
+    await picker.getByRole('option', { name: /E2E Food/ }).click();
+    await picker.getByRole('button', { name: 'Chiudi finestra', exact: true }).click();
+    await form.getByRole('button', { name: 'Crea budget', exact: true }).click();
+    await expect(form).toBeHidden();
+    await expect(
+      page.getByRole('link', { name: `Apri dettagli budget: ${retainedName}`, exact: true })
+    ).toBeVisible();
+
     const cycleActions = page.getByRole('button', { name: 'Gestisci ciclo', exact: true });
     const closeAction = page.getByRole('menuitem', { name: 'Chiudi ciclo' });
     await cycleActions.press('ArrowDown');
@@ -180,13 +199,19 @@ test('keeps cycle management available after deleting every envelope', async ({ 
       has: page.getByRole('heading', { name: 'Budget di E2E Budget Owner', exact: true }),
     });
     const noActiveCycle = activeBudgets.getByText('Nessun ciclo attivo', { exact: true });
+    const budgetCards = activeBudgets.getByRole('link', { name: /Apri dettagli budget:/ });
     await expect(noActiveCycle).toBeVisible();
+    await expect(budgetCards).toHaveCount(0);
     await page.reload();
     // The persistent client header is populated once this route has hydrated.
     await expect(
       page.getByRole('banner').getByRole('heading', { name: 'Budget', exact: true })
     ).toBeVisible();
     await expect(noActiveCycle).toBeVisible();
+    await expect(budgetCards).toHaveCount(0);
+    await expect(
+      activeBudgets.getByRole('button', { name: 'Crea budget', exact: true })
+    ).toHaveCount(0);
     const manageCycle = activeBudgets.getByRole('button', { name: 'Gestisci ciclo', exact: true });
     const cycleMenu = page.getByRole('menu');
     await manageCycle.click();
@@ -209,10 +234,21 @@ test('keeps cycle management available after deleting every envelope', async ({ 
     ).toBeVisible();
     expect(
       await db`select id, is_active, budgets_snapshot from budget_periods where user_id=${ownerId}`
-    ).toEqual([{ id: periodId, is_active: false, budgets_snapshot: [] }]);
+    ).toMatchObject([
+      {
+        id: periodId,
+        is_active: false,
+        budgets_snapshot: [{ description: retainedName }],
+      },
+    ]);
+    expect(
+      await db`select description from budgets where user_id=${ownerId} and group_id=${groupId}`
+    ).toEqual([{ description: retainedName }]);
   } finally {
     await db`delete from budget_periods where id=${periodId}`;
     await db`delete from budgets where id=${budgetId}`;
+    if (ownerId)
+      await db`delete from budgets where user_id=${ownerId} and group_id=${groupId} and description=${retainedName}`;
     await db.end();
   }
 });
