@@ -98,7 +98,7 @@
       "systemTitle": "Categorie predefinite",
       "addLabel": "Aggiungi categoria",
       "inUseBadge": "In uso",
-      "inUseHint": "Usata da transazioni, budget, ricorrenze o importazioni: puoi modificarla, non eliminarla",
+      "inUseHint": "Usata da movimenti, budget, ricorrenze o importazioni: puoi modificarla, non eliminarla",
       "emptyCustom": "Nessuna categoria personalizzata",
       "emptySystem": "Nessuna categoria predefinita",
       "emptyCatalog": "Il catalogo categorie è vuoto.",
@@ -259,7 +259,7 @@
       "items": {
         "userAccount": "Il tuo account utente",
         "bankAccounts": "Tutti i tuoi conti bancari",
-        "transactions": "Tutte le tue transazioni",
+        "transactions": "Tutti i tuoi movimenti",
         "budgets": "Tutti i tuoi budget"
       },
       "cancelButton": "Annulla",
@@ -290,7 +290,7 @@
         "features": {
           "familyGroup": "1 gruppo familiare",
           "maxMembers": "5 membri massimi",
-          "unlimitedTransactions": "Transazioni illimitate",
+          "unlimitedTransactions": "Movimenti illimitati",
           "basicMonthlyBudgets": "Budget mensili di base",
           "monthlyReports": "Report mensili"
         }
@@ -301,7 +301,7 @@
         "features": {
           "unlimitedFamilyGroups": "Gruppi familiari illimitati",
           "unlimitedMembers": "Membri illimitati",
-          "unlimitedTransactions": "Transazioni illimitate",
+          "unlimitedTransactions": "Movimenti illimitati",
           "advancedBudgets": "Budget avanzati con categorie personalizzate",
           "detailedReports": "Report dettagliati e analisi",
           "dataExport": "Export dati in CSV/PDF",
@@ -573,7 +573,7 @@
       "metricsTitle": "Totali del periodo",
       "remainingActive": "Rimanente attuale",
       "remainingRecalculated": "Rimanente ricalcolato",
-      "snapshotUpToDate": "I totali coincidono con le transazioni.",
+      "snapshotUpToDate": "I totali coincidono con i movimenti.",
       "snapshotOutOfDate": "I movimenti sono cambiati. Aggiorna i totali.",
       "savedColumn": "Salvato",
       "liveColumn": "Attuale",
@@ -589,10 +589,10 @@
       "deleteAndReopen": "Elimina e riapri il precedente",
       "deleteDisabled": "Puoi eliminare il periodo aperto solo se ne esiste uno precedente.",
       "deleteConfirmTitleOpen": "Eliminare questo periodo aperto?",
-      "deleteConfirmMessageOpen": "Questo periodo aperto viene rimosso. Il periodo precedente torna attivo. Le transazioni restano nel registro.",
+      "deleteConfirmMessageOpen": "Questo periodo aperto viene rimosso. Il periodo precedente torna attivo. I movimenti restano nel registro.",
       "toast": {
         "recalculateSuccessTitle": "Totali aggiornati",
-        "recalculateSuccessDescription": "Gli importi salvati coincidono ora con le transazioni di questo periodo.",
+        "recalculateSuccessDescription": "Gli importi salvati coincidono ora con i movimenti di questo periodo.",
         "recalculateErrorTitle": "Impossibile ricalcolare",
         "recalculateErrorDescription": "I totali salvati non sono stati modificati.",
         "deleteSuccessTitle": "Periodo rimosso",
@@ -812,10 +812,8 @@
     "Ledger": {
       "contextAria": "Vista dei movimenti",
       "accountContext": "Movimenti del conto: {name}",
-      "peopleContext": "Persona: {name}",
       "backToAccount": "Torna al conto",
       "showAllAccounts": "Mostra tutti i conti",
-      "allPeople": "Tutto il gruppo",
       "canSpend": "Puoi spendere",
       "asOf": "Al {date}",
       "importTransactions": "Importa movimenti",
@@ -857,27 +855,27 @@
       "needsReview": "Da verificare"
     },
     "empty": {
-      "title": "Nessuna transazione",
-      "forUser": "Nessuna transazione per l'utente selezionato",
-      "noTransactionsYet": "Non ci sono ancora transazioni. Inizia aggiungendone una.",
+      "title": "Nessun movimento",
+      "forUser": "Nessun movimento per la persona selezionata",
+      "noTransactionsYet": "Non ci sono ancora movimenti. Aggiungi il primo.",
       "forAccount": "Non ci sono ancora movimenti nel conto {name}.",
       "noFilterResults": "Nessun risultato con i filtri applicati."
     },
-    "recurrentLoadError": "Impossibile caricare le transazioni ricorrenti.",
+    "recurrentLoadError": "Impossibile caricare i movimenti ricorrenti.",
     "paginationError": "Impossibile caricare la pagina.",
     "paginationRetry": "Riprova",
-    "allLoaded": "Tutte le transazioni caricate ({count})",
-    "loadingMore": "Caricamento altre transazioni",
-    "loadMoreError": "Impossibile caricare altre transazioni.",
+    "allLoaded": "Tutti i movimenti caricati ({count})",
+    "loadingMore": "Caricamento altri movimenti",
+    "loadMoreError": "Impossibile caricare altri movimenti.",
     "retry": "Riprova",
     "errors": {
       "title": "Qualcosa è andato storto",
-      "deleteTransactionFailed": "Non siamo riusciti a eliminare questa transazione.",
+      "deleteTransactionFailed": "Non siamo riusciti a eliminare questo movimento.",
       "deleteRecurringFailed": "Non siamo riusciti a eliminare questa serie ricorrente.",
       "retryHint": "Riprova tra qualche secondo. Se il problema continua, aggiorna la pagina."
     },
     "undoDelete": {
-      "title": "Transazione eliminata",
+      "title": "Movimento eliminato",
       "description": "Puoi annullare questa azione per alcuni secondi.",
       "action": "Annulla",
       "pendingTitle": "Eliminazione in corso...",
@@ -898,9 +896,9 @@
       "confirm": "Elimina",
       "cancel": "Annulla",
       "deleteTransaction": {
-        "title": "Elimina transazione",
+        "title": "Elimina movimento",
         "message": "Stai per eliminare \"{description}\". Questa azione non può essere annullata.",
-        "confirm": "Elimina transazione",
+        "confirm": "Elimina movimento",
         "fallbackDescription": "senza descrizione"
       },
       "deleteRecurring": {
@@ -943,7 +941,7 @@
         "reserve": "Riserva"
       },
       "FilterChips": {
-        "toolbarAria": "Filtri transazioni",
+        "toolbarAria": "Filtri dei movimenti",
         "userToolbarAria": "Filtra per membro del gruppo",
         "filters": "Filtri",
         "filtersActiveAria": "{count, plural, one {# filtro attivo} other {# filtri attivi}}",
@@ -969,12 +967,12 @@
       },
       "drawer": {
         "titles": {
-          "type": "Tipo transazione",
+          "type": "Tipo di movimento",
           "date": "Periodo",
           "category": "Categoria",
           "account": "Conto"
         },
-        "description": "Seleziona un'opzione per filtrare le transazioni",
+        "description": "Seleziona un'opzione per filtrare i movimenti",
         "close": "Chiudi"
       },
       "budget": {
@@ -983,7 +981,7 @@
         "categoriesCount": "({count} {count, plural, one {categoria} other {categorie}})",
         "exit": "Esci"
       },
-      "searchPlaceholder": "Cerca transazioni...",
+      "searchPlaceholder": "Cerca movimenti...",
       "clearSearchAria": "Cancella ricerca",
       "clearFilterAria": "Rimuovi filtro {label}",
       "activeSummary": "Filtri applicati",
@@ -1001,12 +999,12 @@
     },
     "DayList": {
       "empty": {
-        "title": "Nessuna transazione",
-        "description": "Non ci sono transazioni da visualizzare"
+        "title": "Nessun movimento",
+        "description": "Non ci sono movimenti da visualizzare"
       },
       "totalLabel": "Totale:",
-      "count": "{count} {count, plural, one {transazione} other {transazioni}}",
-      "viewAll": "Vedi tutte"
+      "count": "{count} {count, plural, one {movimento} other {movimenti}}",
+      "viewAll": "Vedi tutti"
     },
     "GroupedCard": {
       "periodTotal": "Totale Periodo"
@@ -1015,9 +1013,9 @@
       "delete": "Elimina"
     },
     "LoadMore": {
-      "cta": "Carica altre",
+      "cta": "Carica altri",
       "loading": "Caricamento…",
-      "end": "Tutte le transazioni caricate",
+      "end": "Tutti i movimenti caricati",
       "error": "Non siamo riusciti a caricare altri movimenti. Quelli già caricati sono disponibili.",
       "retry": "Riprova a caricare"
     },
@@ -1040,17 +1038,17 @@
         "amount": "Importo",
         "actions": ""
       },
-      "dayCount": "{count} {count, plural, one {transazione} other {transazioni}}",
+      "dayCount": "{count} {count, plural, one {movimento} other {movimenti}}",
       "empty": {
-        "title": "Nessuna transazione",
-        "description": "Nessuna transazione corrisponde ai filtri attuali.",
-        "addCta": "Aggiungi transazione",
+        "title": "Nessun movimento",
+        "description": "Nessun movimento corrisponde ai filtri attuali.",
+        "addCta": "Aggiungi movimento",
         "clearFilters": "Azzera filtri"
       },
       "actions": {
-        "edit": "Modifica transazione",
-        "editAria": "Modifica transazione: {description}, {amount}",
-        "delete": "Elimina transazione"
+        "edit": "Modifica movimento",
+        "editAria": "Modifica movimento: {description}, {amount}",
+        "delete": "Elimina movimento"
       },
       "pagination": {
         "info": "<f>{from}</f>–<t>{to}</t> di <tot>{total}</tot>",
@@ -1061,7 +1059,7 @@
         "next": "Pagina successiva",
         "last": "Ultima pagina",
         "loading": "Caricamento...",
-        "emptyCount": "0 transazioni",
+        "emptyCount": "0 movimenti",
         "perPageLabel": "Per pagina",
         "perPageAriaLabel": "Righe per pagina",
         "goToPage": "Vai alla pagina {page}"
@@ -1085,8 +1083,8 @@
         "destinationAccountInvalid": "Il conto di destinazione non può essere lo stesso del conto di origine"
       },
       "title": {
-        "create": "Nuova transazione",
-        "edit": "Modifica transazione"
+        "create": "Nuovo movimento",
+        "edit": "Modifica movimento"
       },
       "typeOptions": {
         "income": "Entrata",
@@ -1131,26 +1129,26 @@
         }
       },
       "buttons": {
-        "create": "Crea transazione",
+        "create": "Crea movimento",
         "update": "Salva modifiche",
         "cancel": "Annulla",
-        "delete": "Elimina transazione",
-        "saveTransaction": "Salva transazione"
+        "delete": "Elimina movimento",
+        "saveTransaction": "Salva movimento"
       },
       "errors": {
-        "notFound": "Transazione non trovata. Ricarica la pagina e riprova.",
+        "notFound": "Movimento non trovato. Ricarica la pagina e riprova.",
         "unknown": "Non è stato possibile completare l’operazione. I dati del modulo sono conservati: riprova."
       },
       "toast": {
         "errorTitle": "Errore",
-        "createdTitle": "Transazione creata",
-        "createdDescription": "Transazione aggiunta correttamente.",
-        "updatedTitle": "Transazione aggiornata",
+        "createdTitle": "Movimento creato",
+        "createdDescription": "Movimento aggiunto correttamente.",
+        "updatedTitle": "Movimento aggiornato",
         "updatedDescription": "Modifiche salvate correttamente."
       }
     },
     "ImportModal": {
-      "title": "Importa transazioni",
+      "title": "Importa movimenti",
       "page": {
         "stepsLabel": "Passaggi dell’importazione",
         "backToLedger": "Torna ai movimenti",
@@ -1225,7 +1223,7 @@
         "rejected": "Importazione rifiutata. Controlla la selezione prima di riprovare."
       },
       "result": {
-        "inserted": "{count, plural, one {# transazione importata} other {# transazioni importate}}",
+        "inserted": "{count, plural, one {# movimento importato} other {# movimenti importati}}",
         "skipped": "{count} righe saltate (duplicati o conflitti)"
       },
       "status": {
@@ -1252,7 +1250,7 @@
   },
   "Recurring": {
     "Section": {
-      "title": "Transazioni Ricorrenti",
+      "title": "Movimenti ricorrenti",
       "viewAll": "Vedi tutto",
       "empty": {
         "title": "Nessuna serie ricorrente",
@@ -1307,7 +1305,7 @@
       },
       "body": {
         "pauseMain": "La serie verrà {action}. Le sue scadenze non saranno incluse negli impegni attivi finché non la riattiverai.",
-        "pauseSecondary": "Le transazioni già create rimarranno invariate.",
+        "pauseSecondary": "I movimenti già creati rimarranno invariati.",
         "resumeMain": "La serie verrà {action}. Le date previste torneranno tra gli impegni attivi secondo il calendario impostato."
       },
       "buttons": {
@@ -1438,7 +1436,7 @@
         "amounts": "Importi e conto",
         "schedule": "Date"
       },
-      "transfersUnavailable": "Per i trasferimenti usa una transazione con conto origine e destinazione. Le ricorrenze supportano entrate e uscite.",
+      "transfersUnavailable": "Per i trasferimenti usa un movimento con conto origine e destinazione. Le ricorrenze supportano entrate e uscite.",
       "weekdays": {
         "1": "Lunedì",
         "2": "Martedì",
@@ -1475,7 +1473,7 @@
     "ActionMenu": {
       "openMenuAria": "Apri menu azioni",
       "fabIntroAccounts": "Suggerimento: nella pagina Conti, «Nuovo conto» è in cima al menu per un accesso rapido. Apri la riga sotto per categoria, investimento e ricorrenti.",
-      "newTransaction": "Nuova transazione",
+      "newTransaction": "Nuovo movimento",
       "newBudget": "Nuovo budget",
       "newCategory": "Nuova categoria",
       "recurring": "Ricorrenti",
@@ -1489,7 +1487,7 @@
         "newTransaction": "Registra un movimento su un conto",
         "newBudget": "Imposta un tetto di spesa per categorie",
         "newAccount": "Aggiungi un conto o salvadanaio",
-        "newCategory": "Crea un’etichetta per classificare le transazioni",
+        "newCategory": "Crea un’etichetta per classificare i movimenti",
         "newInvestment": "Registra un acquisto titoli o fondi",
         "recurring": "Automatizza un pagamento che si ripete",
         "goToBudgets": "Vai alla dashboard dei budget per gestire le soglie di spesa",
@@ -1516,7 +1514,7 @@
     "upcomingViewAll": "Vedi ricorrenze",
     "upcomingEmpty": "Nessuna scadenza da registrare.",
     "recentActivityTitle": "Ultimi movimenti",
-    "recentActivitySubtitle": "{count, plural, one {# transazione} other {# transazioni}}",
+    "recentActivitySubtitle": "{count, plural, one {# movimento} other {# movimenti}}",
     "recentActivityViewAll": "Vedi movimenti",
     "recentActivityEmpty": "Nessun movimento recente.",
     "addMovementContext": "Per {name}",
@@ -1624,7 +1622,7 @@
       },
       "toast": {
         "recalculateSuccessTitle": "Saldo aggiornato",
-        "recalculateSuccessDescription": "Il totale ora coincide con le transazioni.",
+        "recalculateSuccessDescription": "Il totale ora coincide con i movimenti.",
         "recalculateErrorTitle": "Ricalcolo non riuscito",
         "recalculateErrorDescription": "Impossibile ricalcolare il conto"
       },
@@ -1863,7 +1861,7 @@
       "sectionContextTitle": "Membro",
       "sectionContextSubtitle": "Scegli per chi visualizzare i budget del gruppo",
       "sectionDetailsTitle": "Budget e periodo",
-      "sectionDetailsSubtitle": "Progressi, andamento e transazioni collegate",
+      "sectionDetailsSubtitle": "Progressi, andamento e movimenti collegati",
       "hero": {
         "totalAvailable": "Budget rimanente",
         "totalSpent": "spesi",
@@ -1875,7 +1873,7 @@
       "closePeriod": "Chiudi ciclo",
       "editClosingDate": "Modifica ultima chiusura",
       "startSalaryPeriod": "Nuovo ciclo",
-      "periodActionsAria": "Azioni del periodo",
+      "manageCycle": "Gestisci ciclo",
       "periodCloseSuccess": "Periodo chiuso.",
       "salaryPeriodSuccess": "Nuovo ciclo avviato.",
       "fabAddBudget": "Aggiungi budget",
@@ -1893,12 +1891,12 @@
         "progressAria": "{name}, {percent} percento del budget utilizzato"
       },
       "today": "Oggi",
-      "transactionCount": "{count} {count, plural, one {transazione} other {transazioni}}",
+      "transactionCount": "{count} {count, plural, one {movimento} other {movimenti}}",
       "transactions": {
-        "sectionTitle": "Transazioni Budget",
-        "emptyTitle": "Nessuna transazione",
-        "emptyDescription": "Nessuna transazione trovata per questo budget",
-        "viewAll": "Vedi tutte"
+        "sectionTitle": "Movimenti del budget",
+        "emptyTitle": "Nessun movimento",
+        "emptyDescription": "Nessun movimento trovato per questo budget",
+        "viewAll": "Vedi tutti"
       },
       "emptyState": {
         "title": "Nessun budget",
@@ -1939,10 +1937,10 @@
       "progressAria": "Budget rimanente, {percent} percento utilizzato",
       "categoriesTitle": "Categorie di spesa",
       "transactions": {
-        "sectionTitle": "Transazioni del budget",
-        "emptyTitle": "Nessuna transazione",
-        "emptyDescription": "Nessuna transazione trovata per questo budget nel periodo",
-        "viewAll": "Vedi tutte"
+        "sectionTitle": "Movimenti del budget",
+        "emptyTitle": "Nessun movimento",
+        "emptyDescription": "Nessun movimento trovato per questo budget nel periodo",
+        "viewAll": "Vedi tutti"
       },
       "contributions": {
         "heading": "Contributi al budget",
@@ -2166,8 +2164,8 @@
       "included": "Categorie incluse ({count})",
       "findCategory": "Cerca categorie incluse",
       "none": "Nessuna categoria trovata.",
-      "preview": "{shown} di {total} transazioni · totali giornalieri completi",
-      "viewAll": "Vedi tutte ({count})",
+      "preview": "{shown} di {total} movimenti · totali giornalieri completi",
+      "viewAll": "Vedi tutti ({count})",
       "assignedTo": "Già assegnata a: {names}",
       "annual": "Obiettivo annuo",
       "allocation": "{cycle} per periodo · {annual} all’anno",
@@ -2286,8 +2284,8 @@
         "updateFailed": "Impossibile aggiornare la categoria",
         "deleteFailed": "Impossibile eliminare la categoria",
         "systemImmutable": "Le categorie predefinite non possono essere modificate o eliminate",
-        "hasTransactions": "Questa categoria è usata da transazioni del gruppo e non può essere eliminata",
-        "hasDependencies": "La categoria è utilizzata da transazioni, budget, ricorrenze o importazioni. Rimuovi prima i collegamenti attivi; i riferimenti storici devono essere conservati."
+        "hasTransactions": "Questa categoria è usata da movimenti del gruppo e non può essere eliminata",
+        "hasDependencies": "La categoria è utilizzata da movimenti, budget, ricorrenze o importazioni. Rimuovi prima i collegamenti attivi; i riferimenti storici devono essere conservati."
       }
     }
   },
@@ -2352,7 +2350,7 @@
       },
       "accounts": {
         "defaultTitle": "Conto Predefinito",
-        "defaultInfo": "Seleziona quale conto vuoi usare come predefinito per le transazioni",
+        "defaultInfo": "Seleziona quale conto vuoi usare come predefinito per i movimenti",
         "cardTitle": "Conto {index}",
         "defaultAccountTitle": "Conto predefinito",
         "setDefaultTitle": "Imposta come predefinito",
@@ -2424,7 +2422,7 @@
     },
     "CategorySelect": {
       "title": "Scegli categoria",
-      "backToTransaction": "Torna alla transazione",
+      "backToTransaction": "Torna al movimento",
       "placeholder": "Seleziona categoria",
       "searchPlaceholder": "Cerca per nome",
       "clearSearch": "Cancella ricerca",

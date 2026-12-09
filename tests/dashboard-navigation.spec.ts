@@ -30,6 +30,9 @@ test.describe('Dashboard navigation', () => {
     expect(ledgerUrl.searchParams.get('user')).toBe(fixture.userId);
     const view = page.getByRole('region', { name: 'Vista dei movimenti' });
     await expect(view).toContainText('Movimenti del conto: E2E Account');
+    await expect(view.getByText(/^Persona:/)).toHaveCount(0);
+    const personChip = page.getByRole('radio', { name: 'Seleziona E2E User', exact: true });
+    await expect(personChip).toBeChecked();
     const originalAccount = ledgerUrl.searchParams.get('from');
     expect(originalAccount).toBe(`/accounts/${fixture.accountId}?user=${fixture.userId}`);
     const filtersTrigger = page.getByRole('button', { name: 'Filtri', exact: true });

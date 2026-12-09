@@ -188,39 +188,32 @@ export function TransactionsLedger(props: TransactionsLedgerProps) {
         className="mx-auto max-w-5xl gap-2.5 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-1.5"
         ariaBusy={props.isNavigatingFilters}
       >
-        {accountOrigin || props.perspectiveLabel ? (
+        {accountOrigin ? (
           <section
             aria-label={tLedger('contextAria')}
             className="min-w-0 rounded-lg bg-muted/60 px-3 py-2 text-sm"
           >
             <p className="wrap-break-word text-muted-foreground">
-              {accountOrigin ? tLedger('accountContext', { name: accountOrigin.name }) : null}
-              {props.perspectiveLabel ? (
-                <span className={accountOrigin ? 'block' : undefined}>
-                  {tLedger('peopleContext', { name: props.perspectiveLabel })}
-                </span>
-              ) : null}
+              {tLedger('accountContext', { name: accountOrigin.name })}
             </p>
-            {accountOrigin ? (
-              <div className="flex flex-wrap items-center gap-x-4">
-                <Link
-                  href={accountOrigin.href}
-                  prefetch={false}
-                  className={cn(stitchHome.viewAllLink, 'min-h-11 gap-1.5')}
-                >
-                  <CornerUpLeft className="size-4" aria-hidden />
-                  {tLedger('backToAccount')}
-                </Link>
-                <button
-                  type="button"
-                  className={cn(stitchHome.viewAllLink, 'min-h-11')}
-                  disabled={!mounted}
-                  onClick={() => props.setFilters({ ...props.filters, accountId: 'all' })}
-                >
-                  {tLedger('showAllAccounts')}
-                </button>
-              </div>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-x-4">
+              <Link
+                href={accountOrigin.href}
+                prefetch={false}
+                className={cn(stitchHome.viewAllLink, 'min-h-11 gap-1.5')}
+              >
+                <CornerUpLeft className="size-4" aria-hidden />
+                {tLedger('backToAccount')}
+              </Link>
+              <button
+                type="button"
+                className={cn(stitchHome.viewAllLink, 'min-h-11')}
+                disabled={!mounted}
+                onClick={() => props.setFilters({ ...props.filters, accountId: 'all' })}
+              >
+                {tLedger('showAllAccounts')}
+              </button>
+            </div>
           </section>
         ) : null}
 

@@ -26,7 +26,6 @@ export interface TransactionsLedgerProps {
   readonly emptyDescription: string;
   readonly selectedUserId: string | undefined;
   readonly accountOrigin?: LedgerAccountOrigin | undefined;
-  readonly perspectiveLabel?: string | undefined;
   readonly budgetName?: string | undefined;
   readonly onClearBudgetFilter?: (() => void) | undefined;
 }

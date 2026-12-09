@@ -16,9 +16,7 @@ test.describe('entity modals (mobile)', () => {
 
     await fab.click();
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
-    await expect(
-      page.getByRole('heading', { name: 'Nuova transazione', exact: true })
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nuovo movimento', exact: true })).toBeVisible();
     await expect(page.locator('input[placeholder="0,00"]').first()).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: /Tipo|Type/i })).toBeVisible();
     await expect(page.getByRole('radio', { name: /Uscita|Expense/i })).toBeChecked();

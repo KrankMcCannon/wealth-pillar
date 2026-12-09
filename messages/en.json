@@ -812,10 +812,8 @@
     "Ledger": {
       "contextAria": "Transaction view",
       "accountContext": "Transactions for account: {name}",
-      "peopleContext": "Showing: {name}",
       "backToAccount": "Back to account",
       "showAllAccounts": "Show all accounts",
-      "allPeople": "Whole group",
       "canSpend": "You can spend",
       "asOf": "As of {date}",
       "importTransactions": "Import transactions",
@@ -1876,7 +1874,7 @@
       "editClosingDate": "Adjust last closing date",
       "startSalaryPeriod": "New cycle",
       "salaryPeriodSuccess": "New budget cycle started.",
-      "periodActionsAria": "Period actions",
+      "manageCycle": "Manage cycle",
       "periodCloseSuccess": "Period closed. The next period has started.",
       "fabAddBudget": "Add budget",
       "categoryCard": {

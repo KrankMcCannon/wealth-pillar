@@ -311,7 +311,7 @@ describe('transaction-actions', () => {
 
       const result = await updateTransactionAction('tx-nonexistent', { description: 'Updated' });
 
-      expect(result).toEqual({ data: null, error: 'Transazione non trovata' });
+      expect(result).toEqual({ data: null, error: 'Movimento non trovato' });
     });
 
     it('should return error when transaction has no user_id', async () => {
@@ -324,7 +324,7 @@ describe('transaction-actions', () => {
 
       expect(result).toEqual({
         data: null,
-        error: 'La transazione non ha un utente assegnato',
+        error: 'Il movimento non ha un utente assegnato',
       });
     });
 
@@ -351,7 +351,7 @@ describe('transaction-actions', () => {
 
       expect(result).toEqual({
         data: null,
-        error: 'Non puoi assegnare la transazione a un altro utente',
+        error: 'Non puoi assegnare il movimento a un altro utente',
       });
     });
 
@@ -448,7 +448,7 @@ describe('transaction-actions', () => {
 
       const result = await deleteTransactionAction('tx-nonexistent');
 
-      expect(result).toEqual({ data: null, error: 'Transazione non trovata' });
+      expect(result).toEqual({ data: null, error: 'Movimento non trovato' });
     });
 
     it('should return error when transaction has no user_id', async () => {
@@ -461,7 +461,7 @@ describe('transaction-actions', () => {
 
       expect(result).toEqual({
         data: null,
-        error: 'La transazione non ha un utente assegnato',
+        error: 'Il movimento non ha un utente assegnato',
       });
     });
 
