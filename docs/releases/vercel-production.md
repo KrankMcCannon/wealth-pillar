@@ -3,6 +3,12 @@
 - Use the Vercel project connected to `KrankMcCannon/wealth-pillar`, branch
   `master`, with commit author `KrankMcCannon`. Release exact Git commits,
   never local uploads or synthetic builds.
+- For bot-authored dependency PRs, use **Create a merge commit** from the
+  authenticated owner rather than squash, which can retain the bot as Git
+  author. Verify the resulting author and Production status before proceeding
+  with the next dependency PR. Recover from a rejected author with an
+  owner-authored release on top of current `master`, not by retrying the
+  rejected SHA or relaxing the source check.
 - Use Node 24.x, the pnpm version pinned in `packageManager` and Functions
   region `fra1`. Expose the standard Vercel system variables. Keep Vercel
   Authentication on generated deployment URLs and Clerk on app routes.
