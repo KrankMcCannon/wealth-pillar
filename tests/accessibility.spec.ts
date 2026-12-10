@@ -41,6 +41,7 @@ test('opens Accounts from the keyboard and restores focus after editing', async 
   await firstPerson.press('End');
   await expect(lastPerson).toBeFocused();
   await expect(lastPerson).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => new URL(page.url()).searchParams.get('user')).not.toBeNull();
   await expect(lastPerson).toHaveCSS('outline-style', 'solid');
   await expect(lastPerson).toHaveCSS('outline-offset', '-2px');
   await expect(lastPerson).toHaveCSS('box-shadow', 'none');
@@ -48,6 +49,7 @@ test('opens Accounts from the keyboard and restores focus after editing', async 
   await lastPerson.press('Home');
   await expect(firstPerson).toBeFocused();
   await expect(firstPerson).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => new URL(page.url()).searchParams.get('user')).toBeNull();
 
   const nav = page.getByRole('navigation', { name: 'Navigazione principale' });
   await expect(nav.getByRole('link')).toHaveText([
@@ -59,7 +61,9 @@ test('opens Accounts from the keyboard and restores focus after editing', async 
   ]);
   const accounts = nav.getByRole('link', { name: 'Conti' });
   await accounts.focus();
-  await page.keyboard.press('Enter');
+  await expect(accounts).toBeFocused();
+  await accounts.press('Enter');
+  await expect(page).toHaveURL(/\/it\/accounts\/?$/);
   await expect(accounts).toHaveAttribute('aria-current', 'page');
   await expect(
     page.getByRole('region', { name: 'Conti quotidiani' }).getByTestId(`account-card-${accountId}`)
@@ -76,7 +80,9 @@ test('opens Accounts from the keyboard and restores focus after editing', async 
 
   const account = page.getByRole('link', { name: /Apri conto E2E Account/ });
   await account.focus();
-  await page.keyboard.press('Enter');
+  await expect(account).toBeFocused();
+  await account.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/it/accounts/${accountId}/?$`));
   await expect(accounts).toHaveAttribute('aria-current', 'location');
   const trigger = page.getByRole('button', { name: 'Modifica conto' });
   await trigger.focus();
