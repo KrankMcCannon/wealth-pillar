@@ -38,7 +38,9 @@ test('offers first movement and budget guidance without requiring another onboar
     'href',
     '/it/budgets'
   );
-  await welcome.getByRole('button', { name: 'Registra una spesa' }).click();
+  const recordExpense = welcome.getByRole('button', { name: 'Registra una spesa' });
+  await expect(recordExpense).toBeEnabled();
+  await recordExpense.click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).not.toBeVisible();

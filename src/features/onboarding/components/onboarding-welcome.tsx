@@ -1,12 +1,16 @@
 'use client';
 
 import { focusModalOpener } from '@/lib/navigation/focus-modal-opener';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { parseAsString, useQueryState } from 'nuqs';
 import { Link } from '@/i18n/routing';
 import { useModalState } from '@/lib/navigation/url-state';
 import { stitchHome, stitchSurface } from '@/styles/home-design-foundation';
+
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 
 export function OnboardingWelcome({ fallback }: { fallback?: ReactNode }) {
   const titleId = useId();
@@ -15,6 +19,7 @@ export function OnboardingWelcome({ fallback }: { fallback?: ReactNode }) {
   const { openModal } = useModalState();
   const fallbackRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
+  const canInteract = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
 
   useEffect(() => {
     if (welcome !== '1' && restoreFocus.current) {
@@ -40,6 +45,7 @@ export function OnboardingWelcome({ fallback }: { fallback?: ReactNode }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
+          disabled={!canInteract}
           className={stitchSurface.primaryCta}
           onClick={(event) => {
             focusModalOpener(event.currentTarget);
@@ -53,6 +59,7 @@ export function OnboardingWelcome({ fallback }: { fallback?: ReactNode }) {
         </Link>
         <button
           type="button"
+          disabled={!canInteract}
           className={stitchHome.viewAllLink}
           onClick={() => {
             restoreFocus.current = true;
