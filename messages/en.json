@@ -1877,6 +1877,9 @@
       "manageCycle": "Manage cycle",
       "periodCloseSuccess": "Period closed. The next period has started.",
       "fabAddBudget": "Add budget",
+      "savedDefinitions": "Saved budgets",
+      "savedDefinitionsHint": "These budgets will become active when you start a new cycle. You can edit or delete them now.",
+      "editSavedDefinition": "Edit budget {name}",
       "categoryCard": {
         "ariaOpenDetail": "Open budget details: {name}",
         "badgeOnTrack": "On track",

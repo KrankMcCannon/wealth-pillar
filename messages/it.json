@@ -1877,6 +1877,9 @@
       "periodCloseSuccess": "Periodo chiuso.",
       "salaryPeriodSuccess": "Nuovo ciclo avviato.",
       "fabAddBudget": "Aggiungi budget",
+      "savedDefinitions": "Budget salvati",
+      "savedDefinitionsHint": "Questi budget saranno attivi quando avvierai un nuovo ciclo. Puoi modificarli o eliminarli ora.",
+      "editSavedDefinition": "Modifica budget {name}",
       "categoryCard": {
         "ariaOpenDetail": "Apri dettagli budget: {name}",
         "badgeOnTrack": "In linea",
