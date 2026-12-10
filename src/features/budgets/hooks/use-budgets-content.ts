@@ -76,7 +76,7 @@ export function useBudgetsContent({
   const isAdmin = checkIsAdmin(currentUser);
 
   const userBudgets = useMemo(
-    () => budgets.filter((b) => b.user_id === budgetContextUserId && b.amount > 0),
+    () => budgets.filter((b) => b.user_id === budgetContextUserId),
     [budgets, budgetContextUserId]
   );
 

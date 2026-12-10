@@ -28,6 +28,7 @@ import type { BudgetsPageData } from '@/server/use-cases/pages/budgets-page.use-
 import { stitchBudgets, stitchRecurring, stitchSurface } from '@/styles/home-design-foundation';
 import { useReferenceDataStore } from '@/stores/reference-data-store';
 import { SectionDisclosure } from '@/components/shared/section-disclosure';
+import { BudgetDefinitionsSection } from '@/features/budgets/components/budget-definitions-section';
 
 type BudgetsPagePayload = BudgetsPageData & {
   budgetsByUser: Record<string, UserBudgetSummary>;
@@ -70,12 +71,14 @@ export default function BudgetsContent({
   const {
     budgetContextUserId,
     userBudgetSummary,
+    userBudgets,
     chartAggregateSpent,
     chartData,
     categories: hookCategories,
     handleCreateBudget,
     handleSelectUser,
     isModalOpen,
+    openModal,
   } = useBudgetsContent(props);
   const [isStartSalaryPeriodOpen, setIsStartSalaryPeriodOpen] = useState(false);
   const [cycleToClose, setCycleToClose] = useState<{
@@ -156,8 +159,17 @@ export default function BudgetsContent({
                   </SectionDisclosure>
                 </div>
               ) : null}
+              {!userBudgetSummary.activePeriod && userBudgets.length > 0 ? (
+                <BudgetDefinitionsSection
+                  budgets={userBudgets}
+                  onCreate={handleCreateBudget}
+                  onEdit={(id) => openModal('budget', id)}
+                />
+              ) : null}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">{ux('envelopes')}</h2>
+                {userBudgetSummary.activePeriod ? (
+                  <h2 className="text-lg font-semibold">{ux('envelopes')}</h2>
+                ) : null}
                 <Link
                   className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   href={`/budgets/history?user=${encodeURIComponent(budgetContextUserId)}`}
@@ -264,7 +276,9 @@ export default function BudgetsContent({
               </button>
             </div>
           ) : null}
-          {userBudgetSummary && userBudgetSummary.budgets.length === 0 ? (
+          {userBudgetSummary &&
+          userBudgetSummary.budgets.length === 0 &&
+          (userBudgetSummary.activePeriod || userBudgets.length === 0) ? (
             <div className={stitchRecurring.emptyState} role="status" aria-live="polite">
               <p id="budgets-section-empty-title" className={stitchRecurring.emptyTitle}>
                 {t('emptyState.title')}
