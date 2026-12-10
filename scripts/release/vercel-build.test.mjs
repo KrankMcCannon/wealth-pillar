@@ -42,7 +42,7 @@ test('Vercel verifies the database before the receipt and build, and cleans fail
     env,
     cwd,
     run(command, args) {
-      steps.push(args);
+      steps.push([command, ...args]);
       if (command === process.execPath) assert.equal(existsSync(path), false);
       else
         assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {
@@ -52,8 +52,8 @@ test('Vercel verifies the database before the receipt and build, and cleans fail
     },
   });
   assert.deepEqual(steps, [
-    ['--import', 'tsx', 'scripts/db/verify-deployment.ts'],
-    ['run', 'build'],
+    [process.execPath, '--import', 'tsx', 'scripts/db/verify-deployment.ts'],
+    ['corepack', 'pnpm', 'run', 'build'],
   ]);
   assert.throws(() =>
     buildVercel({
@@ -65,6 +65,11 @@ test('Vercel verifies the database before the receipt and build, and cleans fail
     })
   );
   assert.equal(existsSync(path), false);
+});
+
+test('Vercel installs the package.json pnpm pin with a frozen lockfile', () => {
+  const config = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(config.installCommand, 'corepack pnpm install --frozen-lockfile');
 });
 
 test('Vercel response rules keep each source and flat key/value headers separate', () => {

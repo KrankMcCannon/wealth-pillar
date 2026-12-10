@@ -31,7 +31,7 @@ export function buildHostedRelease(
       writeFileSync(temporary, `${JSON.stringify(receipt)}\n`, { flag: 'wx' });
       renameSync(temporary, path);
     }
-    run('pnpm', ['run', 'build'], { cwd, env });
+    run('corepack', ['pnpm', 'run', 'build'], { cwd, env });
   } catch (error) {
     rmSync(path, { force: true });
     throw error;
