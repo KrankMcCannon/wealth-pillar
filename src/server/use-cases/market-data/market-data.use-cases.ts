@@ -125,14 +125,16 @@ export async function refreshMarketSymbol(
         : await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS);
     if (!token && !options.dryRun) return await skipped();
     // Keep scheduled requests below the persisted 30-second lease, including pacing.
-    const budget = reason === 'scheduled' ? (isFx ? 17_000 : 28_000) : 4_500;
+    const budget = reason === 'scheduled' ? (isFx ? 24_000 : 28_000) : 4_500;
     const signal = AbortSignal.any([
       AbortSignal.timeout(budget),
       ...(options.signal ? [options.signal] : []),
     ]);
+    // FX has no request pacing: give its historical response more time per attempt.
+    const scheduledFx = reason === 'scheduled' && isFx;
     const policy = {
-      retries: reason === 'scheduled' ? 2 : 1,
-      timeoutMs: reason === 'scheduled' ? 4_000 : 1_800,
+      retries: reason === 'scheduled' && !scheduledFx ? 2 : 1,
+      timeoutMs: scheduledFx ? 10_000 : reason === 'scheduled' ? 4_000 : 1_800,
       budgetMs: budget,
       signal,
     };

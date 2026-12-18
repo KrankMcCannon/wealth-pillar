@@ -234,3 +234,65 @@ it.each([
     expect(MarketDataRepository.backoffCatalogGap).toHaveBeenCalledTimes(dryRun ? 0 : 1);
   }
 );
+
+it.each([
+  { responses: [5_000], expected: 'refreshed' },
+  { responses: [11_000, 5_000], expected: 'refreshed' },
+  { responses: [11_000, 11_000], expected: 'failed' },
+])(
+  'bounds scheduled FX retries without masking persistent timeouts: %j',
+  async ({ responses, expected }) => {
+    vi.useFakeTimers();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms);
+      return controller.signal;
+    });
+    const fetchFx = vi.fn<typeof fetch>();
+    for (const delay of responses) {
+      fetchFx.mockImplementationOnce(async (_url, init) => {
+        const signal = init?.signal;
+        return new Promise<Response>((resolve, reject) => {
+          const timer = setTimeout(
+            () =>
+              resolve(
+                Response.json([{ base: 'EUR', quote: 'CHF', date: '2026-10-30', rate: 0.94 }])
+              ),
+            delay
+          );
+          signal?.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer);
+              reject(signal.reason);
+            },
+            { once: true }
+          );
+        });
+      });
+    }
+    vi.stubGlobal('fetch', fetchFx);
+    try {
+      const refresh = refreshMarketSymbol('EUR/CHF', 'scheduled', { optionalCatalog: true });
+      await vi.advanceTimersByTimeAsync(24_000);
+      const result = await refresh;
+      expect(fetchFx).toHaveBeenCalledTimes(responses.length);
+      expect(twelveData.getTimeSeries).not.toHaveBeenCalled();
+      expect(result.outcome).toBe(expected);
+      if (expected === 'failed') {
+        expect(result).toMatchObject({ reason: 'provider-timeout', data: [] });
+        expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
+      } else {
+        expect(MarketDataRepository.completeRefresh).toHaveBeenCalledExactlyOnceWith(
+          'EUR/CHF',
+          'token',
+          [{ datetime: '2026-10-30', close: 0.94 }]
+        );
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      timeout.mockRestore();
+      vi.useRealTimers();
+    }
+  }
+);
