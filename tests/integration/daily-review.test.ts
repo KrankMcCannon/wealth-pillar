@@ -264,6 +264,21 @@ it('removes device default categories and their trigger without blocking unrelat
   ).toHaveLength(0);
 });
 
+it('merges FX overlap revisions without dropping older observations', async () => {
+  const older = { datetime: '2025-08-01', close: 0.91 };
+  await MarketDataRepository.upsert('EUR/CHF', [older, { datetime: '2026-11-20', close: 0.94 }]);
+  const token = await MarketDataRepository.tryClaimRefresh('EUR/CHF', 0);
+  expect(token).toBeTruthy();
+  const revised = { datetime: '2026-11-20', close: 0.95 };
+  const latest = { datetime: '2026-11-23', close: 0.96 };
+  await MarketDataRepository.completeRefresh('EUR/CHF', token!, [revised, latest]);
+  expect((await MarketDataRepository.findBySymbol('EUR/CHF'))?.data).toEqual([
+    latest,
+    revised,
+    older,
+  ]);
+});
+
 it('allows just one cold refresh and rejects expired or superseded writers', async () => {
   const leases = await Promise.all(
     Array.from({ length: 5 }, () => MarketDataRepository.tryClaimRefresh('LEASE', 60000))

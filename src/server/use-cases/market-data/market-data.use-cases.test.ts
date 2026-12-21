@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import { MarketHttpError } from '@/lib/market-provider-request';
 import { twelveData } from '@/lib/twelve-data';
@@ -296,3 +296,111 @@ it.each([
     }
   }
 );
+
+describe('Frankfurter history windows', () => {
+  const symbol = 'EUR/CHF';
+  const recent = [{ datetime: '2026-12-18', close: 0.94 }];
+  const healthy = [{ datetime: '2025-01-03', close: 0.95 }, ...recent];
+  const rate = (date: string, value = 0.93) => ({ base: 'EUR', quote: 'CHF', date, rate: value });
+  const provider = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-20T14:00:00Z')); // Sunday; Friday is a valid latest date.
+    provider.mockReset();
+    vi.stubGlobal('fetch', provider);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const requestedFrom = () => new URL(String(provider.mock.calls[0]?.[0])).searchParams.get('from');
+
+  it('updates the 14-day overlap with revised rates and accepts Friday on Sunday', async () => {
+    vi.mocked(MarketDataRepository.findBySymbol).mockResolvedValue({ symbol, data: healthy });
+    provider.mockResolvedValueOnce(Response.json([rate('2026-12-18')]));
+    expect(await refreshMarketSymbol(symbol, 'scheduled')).toMatchObject({ outcome: 'refreshed' });
+    expect(requestedFrom()).toBe('2026-12-07');
+    expect(provider).toHaveBeenCalledOnce();
+    expect(MarketDataRepository.completeRefresh).toHaveBeenCalledExactlyOnceWith(symbol, 'token', [
+      { datetime: '2026-12-18', close: 0.93 },
+    ]);
+  });
+
+  it.each([
+    { name: 'empty cache', data: [] },
+    { name: 'insufficient history', data: recent },
+    { name: 'gap before the overlap', data: [{ datetime: '2026-11-18', close: 0.92 }] },
+  ])('uses the standard two years for $name', async ({ data }) => {
+    vi.mocked(MarketDataRepository.findBySymbol).mockResolvedValue({ symbol, data });
+    provider.mockResolvedValueOnce(Response.json([rate('2026-12-18')]));
+    expect(await refreshMarketSymbol(symbol, 'scheduled')).toMatchObject({ outcome: 'refreshed' });
+    expect(requestedFrom()).toBe('2024-12-20');
+    expect(provider).toHaveBeenCalledOnce();
+  });
+
+  it('can explicitly repair older gaps without waiting for the recent-check interval', async () => {
+    vi.mocked(MarketDataRepository.findBySymbol).mockResolvedValue({ symbol, data: healthy });
+    provider.mockResolvedValueOnce(Response.json([rate('2025-03-01'), rate('2026-12-18')]));
+    expect(await refreshMarketSymbol(symbol, 'scheduled', { fxFullHistory: true })).toMatchObject({
+      outcome: 'refreshed',
+    });
+    expect(requestedFrom()).toBe('2024-12-20');
+    expect(MarketDataRepository.tryClaimRefresh).toHaveBeenCalledExactlyOnceWith(symbol, 0);
+    expect(MarketDataRepository.completeRefresh).toHaveBeenCalledExactlyOnceWith(symbol, 'token', [
+      { datetime: '2025-03-01', close: 0.93 },
+      { datetime: '2026-12-18', close: 0.93 },
+    ]);
+  });
+
+  it('does not report an explicit repair as done if another worker has the lease', async () => {
+    vi.mocked(MarketDataRepository.tryClaimRefresh).mockResolvedValue(null);
+    expect(await refreshMarketSymbol(symbol, 'scheduled', { fxFullHistory: true })).toMatchObject({
+      outcome: 'failed',
+      reason: 'cache-unverified',
+    });
+    expect(provider).not.toHaveBeenCalled();
+    expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: 'empty history', rows: [], reason: 'provider-unavailable' },
+    { label: 'older data only', rows: [rate('2026-12-17')], reason: 'provider-invalid-response' },
+    {
+      label: 'data outside the window',
+      rows: [rate('2026-12-06')],
+      reason: 'provider-invalid-response',
+    },
+  ])('leaves stored data unverified when the provider returns $label', async ({ rows, reason }) => {
+    vi.mocked(MarketDataRepository.findBySymbol).mockResolvedValue({ symbol, data: healthy });
+    provider.mockResolvedValueOnce(Response.json(rows));
+    expect(await refreshMarketSymbol(symbol, 'scheduled')).toMatchObject({
+      outcome: 'failed',
+      reason,
+    });
+    expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
+  });
+
+  it('uses the cold path unchanged and does not add a cache read', async () => {
+    provider.mockResolvedValueOnce(Response.json([rate('2026-12-18')]));
+    expect(await refreshMarketSymbol(symbol, 'cold')).toMatchObject({ outcome: 'refreshed' });
+    expect(requestedFrom()).toBe('2024-12-20');
+    expect(MarketDataRepository.findBySymbol).not.toHaveBeenCalled();
+  });
+
+  it('checks the full window in dry run without claiming or completing a lease', async () => {
+    vi.mocked(MarketDataRepository.findBySymbol).mockResolvedValue({ symbol, data: healthy });
+    provider.mockResolvedValueOnce(Response.json([rate('2026-12-18')]));
+    expect(
+      await refreshMarketSymbol(symbol, 'scheduled', {
+        fxFullHistory: true,
+        dryRun: true,
+      })
+    ).toMatchObject({ outcome: 'refreshed' });
+    expect(requestedFrom()).toBe('2024-12-20');
+    expect(MarketDataRepository.tryClaimRefresh).not.toHaveBeenCalled();
+    expect(MarketDataRepository.completeRefresh).not.toHaveBeenCalled();
+  });
+});
