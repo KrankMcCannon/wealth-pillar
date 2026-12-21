@@ -36,3 +36,25 @@ a new path on retry. Keep reports outside the
 repository and never upload it to GitHub or share it publicly. This option is
 blocked in CI and without `--dry-run`. It can diagnose a new attempt, not recover
 symbols that were absent from historical public logs.
+
+## Frankfurter: incremental FX updates and history repair
+
+The routine job requests 14 calendar days, including today in UTC, when the
+stored series spans the start of that window. The cache keeps older dates and
+merges corrected observations by date. Empty or too short a cache, or a gap
+since the last observation extending outside the window, triggers the standard
+two-year fetch. Missing or older-only responses do not verify freshness; a
+same-day rate is valid, including when no new rate is published over a weekend.
+
+For an isolated older gap in an otherwise current series, an operator can
+request two years for just the affected pairs using the approved environment:
+
+```bash
+pnpm exec tsx scripts/update-market-data-cache.ts --fx-full-history --symbols=EUR/USD,EUR/CHF --dry-run
+pnpm exec tsx scripts/update-market-data-cache.ts --fx-full-history --symbols=EUR/USD,EUR/CHF
+```
+
+The first command checks the provider without writing. The second merges
+observations under the existing lease, bypassing only the recent-check interval
+for those explicit pairs. It does not repair dates older than two years or
+rebuild portfolio snapshots. Do not run it in parallel with the scheduled job.

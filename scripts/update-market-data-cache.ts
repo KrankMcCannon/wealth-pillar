@@ -8,6 +8,7 @@ import { withPrivateMarketReport } from '../src/server/use-cases/market-data/pri
 import { createMarketRequestThrottle } from '../src/lib/market-provider-request';
 import { historicalOnlyCatalogSymbols } from '../src/server/use-cases/market-data/listing-lifecycle';
 import {
+  marketProviderFor,
   planMarketCatalogExclusions,
   runScheduledMarketRefresh,
   type MarketRefreshDiagnostic,
@@ -26,6 +27,7 @@ const parseArgs = () => {
     interval: DEFAULT_INTERVAL,
     outputsize: DEFAULT_OUTPUTSIZE,
     dryRun: false,
+    fxFullHistory: false,
     privateReport: '',
   };
 
@@ -47,12 +49,21 @@ const parseArgs = () => {
     } else if (arg.startsWith('--private-report=')) {
       options.privateReport = arg.slice('--private-report='.length);
       if (!isAbsolute(options.privateReport)) throw new Error('Invalid diagnostic path');
+    } else if (arg === '--fx-full-history') {
+      options.fxFullHistory = true;
     } else if (arg === '--dry-run') {
       options.dryRun = true;
     } else {
       throw new Error('Invalid market refresh argument');
     }
   });
+
+  if (
+    options.fxFullHistory &&
+    (!options.symbols.length ||
+      options.symbols.some((symbol) => marketProviderFor(symbol.toUpperCase()) !== 'frankfurter'))
+  )
+    throw new Error('FX history repair requires explicit currency pairs');
 
   return options;
 };
@@ -81,8 +92,10 @@ const refreshMarketCache = async (options: ReturnType<typeof parseArgs>, report?
       ? Array.from(new Set(options.symbols.map((s) => s.toUpperCase())))
       : await fetchSymbols(options.from, options.limit);
 
-  for (const pair of ['EUR/USD', 'EUR/GBP', 'EUR/CHF'])
-    if (!symbols.includes(pair)) symbols.push(pair);
+  if (!options.fxFullHistory) {
+    for (const pair of ['EUR/USD', 'EUR/GBP', 'EUR/CHF'])
+      if (!symbols.includes(pair)) symbols.push(pair);
+  }
 
   const required = new Set(symbols);
 
@@ -126,6 +139,7 @@ const refreshMarketCache = async (options: ReturnType<typeof parseArgs>, report?
         interval: options.interval,
         outputsize: options.outputsize,
         dryRun: options.dryRun,
+        fxFullHistory: options.fxFullHistory,
         optionalCatalog: !required.has(symbol),
         signal,
         beforeTwelveDataRequest,

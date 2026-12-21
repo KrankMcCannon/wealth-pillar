@@ -15,6 +15,7 @@ import {
 } from '@/lib/types/market-data.types';
 
 import { SCHEDULED_CHECK_INTERVAL_MS } from './refresh-policy';
+import { planFxHistory } from './fx-history-policy';
 
 const BATCH_FETCH_CONCURRENCY = 3;
 
@@ -90,6 +91,7 @@ export async function refreshMarketSymbol(
     interval?: string;
     outputsize?: number;
     dryRun?: boolean;
+    fxFullHistory?: boolean;
     optionalCatalog?: boolean;
     signal?: AbortSignal;
     beforeTwelveDataRequest?: MarketRequestPolicy['beforeRequest'];
@@ -117,13 +119,17 @@ export async function refreshMarketSymbol(
   try {
     const [base = '', quote = ''] = symbol.split('/');
     const isFx = marketProviderFor(symbol) === 'frankfurter';
-    const optionalCatalog = reason === 'scheduled' && options.optionalCatalog === true;
+    const repairFx = reason === 'scheduled' && isFx && options.fxFullHistory === true;
+    const optionalCatalog = reason === 'scheduled' && options.optionalCatalog === true && !repairFx;
     const token = options.dryRun
       ? null
       : optionalCatalog
         ? await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS, true)
-        : await MarketDataRepository.tryClaimRefresh(symbol, SCHEDULED_CHECK_INTERVAL_MS);
-    if (!token && !options.dryRun) return await skipped();
+        : await MarketDataRepository.tryClaimRefresh(
+            symbol,
+            repairFx ? 0 : SCHEDULED_CHECK_INTERVAL_MS
+          );
+    if (!token && !options.dryRun) return repairFx ? failed('cache-unverified') : await skipped();
     // Keep scheduled requests below the persisted 30-second lease, including pacing.
     const budget = reason === 'scheduled' ? (isFx ? 24_000 : 28_000) : 4_500;
     const signal = AbortSignal.any([
@@ -138,22 +144,23 @@ export async function refreshMarketSymbol(
       budgetMs: budget,
       signal,
     };
+    const cachedFx = scheduledFx
+      ? validSeriesValues((await MarketDataRepository.findBySymbol(symbol))?.data)
+      : [];
     let values: TimeSeriesEntry[] = [];
     try {
       if (isFx) {
-        const from = new Date();
-        from.setUTCFullYear(from.getUTCFullYear() - 2);
+        // A scheduled lease serializes refreshes; a dry run reads but never claims it.
+        const { from, latest } = planFxHistory(new Date(), cachedFx, repairFx);
         values = validSeriesValues(
-          (
-            await fetchExchangeRates(
-              base,
-              [quote],
-              undefined,
-              from.toISOString().slice(0, 10),
-              policy
-            )
-          ).map((row) => ({ datetime: row.date, close: row.rate }))
-        );
+          (await fetchExchangeRates(base, [quote], undefined, from, policy)).map((row) => ({
+            datetime: row.date,
+            close: row.rate,
+          }))
+        ).filter((point) => point.datetime! >= from);
+        const newest = latestQuoteDate(values);
+        // Equal dates are valid (weekends, holidays, or corrections); a regression is not.
+        if (latest && (!newest || newest < latest)) return failed('provider-invalid-response');
       } else {
         const stockPolicy = options.beforeTwelveDataRequest
           ? { ...policy, beforeRequest: options.beforeTwelveDataRequest }
@@ -210,7 +217,7 @@ export async function refreshMarketSymbol(
     if (!values.length) return failed('no-usable-data');
     if (!token) return { outcome: 'refreshed', data: values };
     const saved = await MarketDataRepository.completeRefresh(symbol, token, values);
-    if (!saved) return await skipped();
+    if (!saved) return repairFx ? failed('cache-unverified') : await skipped();
     return { outcome: 'refreshed', data: validSeriesValues(saved.data) };
   } catch {
     // No provider URL or credentials in logs. The failed lease expires on its own.
