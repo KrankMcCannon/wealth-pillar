@@ -122,7 +122,8 @@ export async function commitImportAction(
           return row.recurring_series_id
             ? { ...commitRow, recurring_series_id: row.recurring_series_id }
             : commitRow;
-        })
+        }),
+        currentUser
       );
 
       return { data, error: null };

@@ -163,7 +163,16 @@ export async function readFinancialOperation(
       throw new Error('OPERATION_PAYLOAD_MISMATCH');
     await assertReceiptVisibility(actor, operation.result);
   }
+  const rejected =
+    !!operation?.result &&
+    typeof operation.result === 'object' &&
+    'error' in operation.result &&
+    Boolean(operation.result.error);
   return operation?.committed_at
-    ? { status: 'committed' as const, result: operation.result }
+    ? {
+        status: 'committed' as const,
+        outcome: rejected ? ('rejected' as const) : ('applied' as const),
+        result: operation.result,
+      }
     : { status: 'unknown' as const };
 }

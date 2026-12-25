@@ -82,7 +82,7 @@ export const closeBudgetPeriodUseCase = async (
         end_date: endDateStr,
         is_active: false,
         ...snapshotFieldsFromAmounts(amounts),
-        budgets_snapshot: toBudgetsSnapshot(budgets),
+        budgets_snapshot: toBudgetsSnapshot(budgets, period.start_date),
       },
       tx
     );

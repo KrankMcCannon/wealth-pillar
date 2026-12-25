@@ -608,7 +608,7 @@ export async function getPeriodPreviewAction(
     );
 
     // Calculate total budget amount
-    const totalBudget = allocatedFromBudgets(budgets);
+    const totalBudget = allocatedFromBudgets(budgets, startDt);
 
     return {
       data: {

@@ -70,7 +70,7 @@ async function persistSnapshot(
   await BudgetPeriodsRepository.update(
     period.id,
     {
-      budgets_snapshot: toBudgetsSnapshot(budgets),
+      budgets_snapshot: toBudgetsSnapshot(budgets, period.start_date),
     },
     executor
   );

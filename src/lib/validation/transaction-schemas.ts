@@ -41,7 +41,7 @@ export const commitImportSchema = z.object({
         preparation_token: z.string().min(1).max(200),
         category: z.string().min(1),
         user_id: idSchema,
-        recurring_series_id: idSchema.optional(),
+        recurring_series_id: z.uuid().optional(),
       })
     )
     .min(1)

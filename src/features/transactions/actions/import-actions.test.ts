@@ -103,13 +103,16 @@ describe('import action boundary', () => {
     commit.rows[0]!.category = 'other';
     commit.rows[0]!.user_id = 'u2';
     expect((await commitImportAction(commit)).error).toBeNull();
-    expect(bulkCreateTransactionsUseCase).toHaveBeenCalledWith([
-      expect.objectContaining({
-        category: 'other',
-        user_id: 'u2',
-        import_hash: commit.rows[0]!.import_hash,
-      }),
-    ]);
+    expect(bulkCreateTransactionsUseCase).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          category: 'other',
+          user_id: 'u2',
+          import_hash: commit.rows[0]!.import_hash,
+        }),
+      ],
+      user
+    );
   });
 
   it('rejects receipts reused by another authenticated user', async () => {
