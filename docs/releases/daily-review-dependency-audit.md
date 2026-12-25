@@ -31,3 +31,12 @@ build e preview isolata.
 - La compatibilità operativa di Postgres.js 4 è verificata dal job dedicato
   ai flussi finanziari su PostgreSQL 17. Le versioni di Postgres.js e
   Next.js restano invariate in questo aggiornamento.
+
+## Verifica finale di sicurezza
+
+L'audit del lockfile ha rilevato un advisory moderato su `semver` 6.3.1,
+transitivo di `eslint-plugin-import`. L'override limita l'aggiornamento alla
+linea 6 e risolve 6.3.2, versione corretta secondo
+[GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6).
+L'installazione congelata e `pnpm audit` sono stati ripetuti sul lockfile
+aggiornato, senza advisory segnalati al momento della verifica.
