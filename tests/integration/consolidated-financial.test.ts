@@ -1,3 +1,4 @@
+import { writeTestQuotes } from './market-data-fixture';
 import {
   listMemberTransferOptions,
   postMemberTransfer,
@@ -11,7 +12,6 @@ import {
   updateInvestmentAction,
 } from '@/features/investments/actions/investment-actions';
 import { InvestmentRepository } from '@/server/repositories/investment.repository';
-import { MarketDataRepository } from '@/server/repositories/market-data.repository';
 import {
   addInvestmentUseCase,
   getInvestmentsOverviewUseCase,
@@ -816,6 +816,31 @@ it('reconciles signed reserve contributions without disclosing raw member entrie
   expect(await getReserveContributions(member, { ...window, member: memberId })).toBeNull();
   expect(await getReserveContributions(actor, { ...window, member: otherId })).toBeNull();
   expect(await getReserveContributions(actor, { ...window, startDate: '2026-11-31' })).toBeNull();
+  // Exercise the former aggregate limit with distinct dates and categories.
+  await client`insert into transactions(description,amount,type,category,date,account_id,to_account_id,user_id,group_id)
+    select 'Synthetic volume',0.01,'transfer','synthetic_food',('2026-11-18'::date - n),
+      ${memberAccount},${destination},${memberId},${group} from generate_series(1,5001) n`;
+  const start = performance.now();
+  const old = await TransactionsRepository.aggregateByGroup(
+    group,
+    {
+      startDate: new Date('2010-01-01'),
+      endDate: new Date('2026-11-30'),
+      reserveViewerId: null,
+      aggregateLimit: 5001,
+    },
+    db
+  );
+  const oldMs = performance.now() - start;
+  const nextStart = performance.now();
+  const large = await getReserveContributions(actor, { ...window, startDate: '2010-01-01' });
+  const newMs = performance.now() - nextStart;
+  expect(old).toHaveLength(5001);
+  expect(large?.total).toEqual({ deposits: 62.32, withdrawals: 5, net: 57.32, count: 5034 });
+  process.stdout.write(
+    `Synthetic reserve benchmark: old aggregate ${oldMs.toFixed(1)}ms, totals and page ${newMs.toFixed(1)}ms\n`
+  );
+
   const legacy = await fetchTransactionsWindow(
     group,
     { ...window, dateRange: 'custom', reserve: true },
@@ -928,7 +953,7 @@ it('uses a repeatable portfolio read when a write changes positions and invalida
     [{ user_id: actorId, snapshot_date: '2026-11-02', value: '90' }],
     db
   );
-  await MarketDataRepository.upsert('AAA', [{ datetime: '2026-11-03', close: '60' }]);
+  await writeTestQuotes('AAA', [{ datetime: '2026-11-03', close: '60' }]);
   const find = InvestmentRepository.findByUser.bind(InvestmentRepository);
   const spy = vi
     .spyOn(InvestmentRepository, 'findByUser')

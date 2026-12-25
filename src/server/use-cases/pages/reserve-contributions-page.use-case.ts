@@ -1,13 +1,13 @@
 import type { User } from '@/lib/types';
 import { financialDateKey, financialDateTime } from '@/lib/utils/financial-date';
-import { minorUnitsToPresentation } from '@/lib/utils/exact-money';
+import { moneyToMinorUnits, minorUnitsToPresentation } from '@/lib/utils/exact-money';
 import {
   hasContributionCursorShape,
   readContributionCursor,
   writeContributionCursor,
 } from '@/server/ledger/contribution-cursor';
 import { isAdmin } from '@/lib/utils/permissions';
-import { accountsToMap, classifyMovement, computeNetSavings } from '@/server/ledger';
+import { accountsToMap, classifyMovement } from '@/server/ledger';
 import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { consistentFinancialRead } from '@/server/repositories/db-executor';
 import {
@@ -17,7 +17,6 @@ import {
 import { UsersRepository } from '@/server/repositories/users.repository';
 
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const MAX_GROUPS = 5000;
 const PAGE_SIZE = 30;
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -68,9 +67,11 @@ export async function getReserveContributions(actor: User, query: ReserveContrib
     if (query.cursor && (!cursorAfter || !UUID.test(cursorAfter.id))) return null;
     const options = { startDate, endDate, reserveViewerId: viewerId };
     const accounts = await AccountsRepository.findByGroup(groupId, executor);
-    const aggregate = await TransactionsRepository.aggregateByGroup(
+    const aggregate = await TransactionsRepository.reserveTotals(
       groupId,
-      { ...options, aggregateLimit: MAX_GROUPS + 1 },
+      viewerId,
+      startDate,
+      endDate,
       executor
     );
     const batch = await TransactionsRepository.getByGroup(
@@ -108,15 +109,14 @@ export async function getReserveContributions(actor: User, query: ReserveContrib
     });
     const tail = ledgerRows.at(-1);
     return {
-      total:
-        aggregate.length > MAX_GROUPS
-          ? null
-          : computeNetSavings(
-              aggregate,
-              accounts,
-              { start: startDate, end: endDate },
-              viewerId ?? undefined
-            ),
+      total: {
+        deposits: minorUnitsToPresentation(moneyToMinorUnits(aggregate.deposits)),
+        withdrawals: minorUnitsToPresentation(moneyToMinorUnits(aggregate.withdrawals)),
+        net: minorUnitsToPresentation(
+          moneyToMinorUnits(aggregate.deposits) - moneyToMinorUnits(aggregate.withdrawals)
+        ),
+        count: Number(aggregate.count),
+      },
       rows,
       next: batch.hasMore && tail ? writeContributionCursor(tail, cursorScope) : null,
     };

@@ -1,6 +1,8 @@
 'use client';
 
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useState, useCallback } from 'react';
+import type { GroupRoster } from '@/lib/auth/group-roster';
+import { retryGroupRosterAction } from '@/features/settings/actions/group-roster-actions';
 import type { User } from '@/lib/types';
 
 // ============================================================================
@@ -14,6 +16,7 @@ export interface UserContextValue {
 
 interface UserProviderProps {
   children: React.ReactNode;
+  roster?: GroupRoster;
   currentUser: User;
   groupUsers: User[];
 }
@@ -24,6 +27,10 @@ interface UserProviderProps {
 
 const CurrentUserContext = createContext<User | null>(null);
 const GroupUsersContext = createContext<User[] | null>(null);
+const RosterContext = createContext<{
+  status: GroupRoster['status'];
+  retry: () => Promise<void>;
+} | null>(null);
 
 // ============================================================================
 // Component
@@ -36,10 +43,33 @@ const GroupUsersContext = createContext<User[] | null>(null);
  * subscribe only to currentUser or only to groupUsers and avoid unnecessary
  * re-renders when the other slice changes.
  */
-export function UserProvider({ children, currentUser, groupUsers }: Readonly<UserProviderProps>) {
+export function UserProvider({
+  children,
+  currentUser,
+  groupUsers,
+  roster,
+}: Readonly<UserProviderProps>) {
+  const source = roster ?? groupUsers;
+  const [retried, setRetried] = useState<{
+    source: GroupRoster | User[];
+    value: GroupRoster;
+  } | null>(null);
+  const state =
+    retried?.source === source
+      ? retried.value
+      : (roster ?? { status: 'available', users: groupUsers });
+  const retry = useCallback(async () => {
+    try {
+      setRetried({ source, value: await retryGroupRosterAction() });
+    } catch {
+      setRetried({ source, value: { status: 'error', users: [currentUser] } });
+    }
+  }, [currentUser, source]);
   return (
     <CurrentUserContext.Provider value={currentUser}>
-      <GroupUsersContext.Provider value={groupUsers}>{children}</GroupUsersContext.Provider>
+      <RosterContext.Provider value={{ status: state.status, retry }}>
+        <GroupUsersContext.Provider value={state.users}>{children}</GroupUsersContext.Provider>
+      </RosterContext.Provider>
     </CurrentUserContext.Provider>
   );
 }
@@ -77,4 +107,8 @@ export function useUserContext(): UserContextValue {
   }
 
   return { currentUser, groupUsers };
+}
+
+export function useGroupRoster() {
+  return useContext(RosterContext);
 }

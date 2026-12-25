@@ -300,7 +300,11 @@ it.each([
 describe('Frankfurter history windows', () => {
   const symbol = 'EUR/CHF';
   const recent = [{ datetime: '2026-12-18', close: 0.94 }];
-  const healthy = [{ datetime: '2025-01-03', close: 0.95 }, ...recent];
+  const healthy = Array.from({ length: 731 }, (_, i) => {
+    const date = new Date(Date.UTC(2024, 11, 20 + i));
+    return { datetime: date.toISOString().slice(0, 10), close: 0.95 };
+  }).filter(({ datetime }) => ![0, 6].includes(new Date(datetime).getUTCDay()));
+  healthy.push(...recent);
   const rate = (date: string, value = 0.93) => ({ base: 'EUR', quote: 'CHF', date, rate: value });
   const provider = vi.fn<typeof fetch>();
 

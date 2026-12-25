@@ -1,5 +1,6 @@
 'use client';
 
+import { GroupRosterStatus } from '@/components/shared/group-roster-status';
 import { withDeadline } from '@/lib/utils/with-deadline';
 
 import { useMemo } from 'react';
@@ -133,6 +134,7 @@ export function ManageGroupModal({
           </div>
 
           <ModalSection title={t('membersTitle')}>
+            <GroupRosterStatus />
             <ul className={cn(sSettings.sectionCard, 'flex flex-col p-0')}>
               {sortUsersByRole(groupUsers).map((member, index, members) => {
                 const roleKey =

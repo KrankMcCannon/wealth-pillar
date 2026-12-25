@@ -2573,5 +2573,9 @@
     "pages": "Pagine dei contributi",
     "first": "Prima pagina",
     "next": "Altri contributi"
+  },
+  "GroupRoster": {
+    "unavailable": "Elenco del gruppo non disponibile.",
+    "retry": "Riprova"
   }
 }
