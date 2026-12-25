@@ -84,7 +84,7 @@ export async function getBudgetDetailPageData(
         )
       : [];
     const metrics = summarizeBudgetContributions(entries, accountMap, budget.user_id);
-    const base = calculateBudgetProgress(budget, []);
+    const base = calculateBudgetProgress(budget, [], accounts, budget.user_id, periodStart);
     const spent = Math.max(0, metrics.net);
     const progress = {
       ...base,

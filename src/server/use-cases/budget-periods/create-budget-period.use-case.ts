@@ -66,7 +66,7 @@ async function snapshotAndDeactivateActive(
       is_active: false,
       end_date: endDate,
       ...snapshotFieldsFromAmounts(amounts),
-      budgets_snapshot: toBudgetsSnapshot(budgets),
+      budgets_snapshot: toBudgetsSnapshot(budgets, active.start_date),
     },
     executor
   );

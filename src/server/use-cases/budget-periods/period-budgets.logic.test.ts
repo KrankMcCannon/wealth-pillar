@@ -6,10 +6,27 @@ import {
   deletePeriodBudgetList,
   materializePeriodBudgets,
   parseBudgetsSnapshot,
+  periodBudgetAmount,
+  toBudgetsSnapshot,
   resolvePeriodBudgets,
   snapshotNeedsLiveCopy,
   upsertPeriodBudgetList,
 } from './period-budgets.logic';
+
+it('distributes annual cents across cycle start months and freezes historical allocations', () => {
+  const annual: Budget = { ...live, amount: 100, type: 'annually' };
+  const months = Array.from(
+    { length: 12 },
+    (_, index) => `2026-${String(index + 1).padStart(2, '0')}-15`
+  );
+  const cents = months.map((start) => Math.round(periodBudgetAmount(annual, start) * 100));
+  expect(cents).toEqual([834, 834, 834, 834, 833, 833, 833, 833, 833, 833, 833, 833]);
+  expect(cents.reduce((sum, value) => sum + value, 0)).toBe(10000);
+  const legacy = parseBudgetsSnapshot([annual])![0]!;
+  expect(periodBudgetAmount(legacy, months[0])).toBe(8.33);
+  const frozen = parseBudgetsSnapshot(toBudgetsSnapshot([annual], months[0]))![0]!;
+  expect(periodBudgetAmount(frozen, months[11])).toBe(8.34);
+});
 
 const live: Budget = {
   id: 'live-1',

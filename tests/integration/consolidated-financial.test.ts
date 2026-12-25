@@ -47,6 +47,8 @@ import { BudgetsRepository } from '@/server/repositories/budgets.repository';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { GroupsRepository } from '@/server/repositories/groups.repository';
 import { createTransactionUseCase } from '@/server/use-cases/transactions/create-transaction.use-case';
+import { bulkCreateTransactionsUseCase } from '@/server/use-cases/transactions/bulk-create-transactions.use-case';
+import { runDurableAction } from '@/lib/server-action/run-durable-action';
 import { recalculateAccountBalanceUseCase } from '@/server/use-cases/accounts/account.use-cases';
 import type { User } from '@/lib/types';
 import type { Account } from '@/lib/types';
@@ -479,10 +481,12 @@ it.each([
     expect(persistedAccount?.balance).toBe(expectedBalance);
     expect(await readFinancialOperation(actor, kind, firstId)).toEqual({
       status: 'committed',
+      outcome: 'applied',
       result: first,
     });
     expect(await readFinancialOperation(actor, kind, secondId)).toEqual({
       status: 'committed',
+      outcome: 'applied',
       result: second,
     });
   }
@@ -519,6 +523,62 @@ it('preserves a committed success when invalidation fails and reconciles edits/d
   expect(removed.error).toBeNull();
   expect(await deleteTransactionAction(created.data!.id, deletionId)).toEqual(removed);
   expect((await AccountsRepository.findById(account))?.balance).toBe('0.00');
+});
+
+it('serializes one-off import links and rejects a different account', async () => {
+  const seriesId = randomUUID();
+  await RecurringRepository.create(
+    {
+      id: seriesId,
+      description: 'One-off',
+      amount: '10.00',
+      type: 'expense',
+      category: 'synthetic_food',
+      account_id: account,
+      start_date: '2026-11-01',
+      frequency: 'once',
+      user_ids: [actorId],
+    },
+    db
+  );
+  const row = {
+    ...input(),
+    amount: 10,
+    rowId: 'one',
+    recurring_series_id: seriesId,
+    import_hash: 'a'.repeat(64),
+  };
+  await expect(
+    bulkCreateTransactionsUseCase([{ ...row, account_id: destination }], actor)
+  ).rejects.toThrow('RECURRING_NOT_AVAILABLE');
+  const results = await Promise.allSettled([
+    bulkCreateTransactionsUseCase([row], actor),
+    bulkCreateTransactionsUseCase([{ ...row, import_hash: 'b'.repeat(64) }], actor),
+  ]);
+  expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+  expect(
+    await client`select id from transactions where recurring_series_id=${seriesId}`
+  ).toHaveLength(1);
+});
+
+it('rolls back rejected writes and retains the rejection receipt for replay', async () => {
+  session.actor = actor;
+  const operationId = randomUUID();
+  const execute = vi.fn(async () => {
+    await createTransactionUseCase(input());
+    return { data: null, error: 'Rejected' };
+  });
+  const submit = () => runDurableAction('test.rejected', [input()], operationId, execute);
+  expect(await submit()).toEqual({ data: null, error: 'Rejected' });
+  expect(await submit()).toEqual({ data: null, error: 'Rejected' });
+  expect(execute).toHaveBeenCalledTimes(1);
+  expect(await client`select id from transactions`).toHaveLength(0);
+  expect((await AccountsRepository.findById(account))?.balance).toBe('0.00');
+  expect(await readFinancialOperation(actor, 'test.rejected', operationId)).toMatchObject({
+    status: 'committed',
+    outcome: 'rejected',
+    result: { data: null, error: 'Rejected' },
+  });
 });
 
 it('rolls back the operation identity and ledger together on failure', async () => {
@@ -1260,6 +1320,7 @@ it('preserves imported notification movements and receipts without maintaining r
   expect(await client`select id from bank_merchant_rules`).toHaveLength(0);
   expect(await readFinancialOperation(actor, kind, operationId)).toEqual({
     status: 'committed',
+    outcome: 'applied',
     result: historicalReceipt,
   });
 });

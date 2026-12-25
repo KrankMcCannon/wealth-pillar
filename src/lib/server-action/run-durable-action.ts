@@ -8,10 +8,25 @@ import {
 import { actionErrorMessage } from './action-error';
 import { recordDatabaseEvent } from '@/server/db/telemetry';
 import { performanceStage, tracePerformance } from '@/server/db/performance-trace';
+import { financialSavepoint } from '@/server/repositories/db-executor';
 
 class RejectedAction extends Error {
   constructor(readonly result: ServiceResult<unknown>) {
     super('Action rejected');
+  }
+}
+
+async function executeWithReceipt<T>(execute: () => Promise<ServiceResult<T>>) {
+  try {
+    return await financialSavepoint(async () => {
+      const result = await execute();
+      if (result.error) throw new RejectedAction(result);
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof RejectedAction && error.result.errorCode !== 'OUTCOME_UNKNOWN')
+      return error.result as ServiceResult<T>;
+    throw error;
   }
 }
 
@@ -43,11 +58,7 @@ async function invokeDurableAction<T>(
       kind,
       operationId,
       payload,
-      execute: async () => {
-        const result = await execute();
-        if (result.error) throw new RejectedAction(result);
-        return result;
-      },
+      execute: () => executeWithReceipt(execute),
     });
   } catch (error) {
     if (error instanceof RejectedAction) return error.result as ServiceResult<T>;
@@ -93,7 +104,13 @@ export async function runPreparedDurableAction<P, T>(
         ? Promise.resolve({ ...prepared, data: null } satisfies ServiceResult<T>)
         : execute(actor, prepared.data);
     return durable
-      ? await executeFinancialOperation({ actor, kind, operationId, payload, execute: run })
+      ? await executeFinancialOperation({
+          actor,
+          kind,
+          operationId,
+          payload,
+          execute: () => executeWithReceipt(run),
+        })
       : await run();
   } catch (error) {
     if (error instanceof RejectedAction) return error.result as ServiceResult<T>;

@@ -1,5 +1,7 @@
 import type { Budget, BudgetPeriod } from '@/lib/types';
 import { roundMoney } from '@/lib/utils/money';
+import { minorUnitsToPresentation, moneyToMinorUnits } from '@/lib/utils/exact-money';
+import { financialDateTime, type FinancialDateInput } from '@/lib/utils/financial-date';
 import type { CreateBudgetInput } from '../budgets/types';
 
 const BUDGET_TYPES = new Set(['monthly', 'annually']);
@@ -26,6 +28,16 @@ function parseSnapshotItem(raw: unknown): Budget | null {
     id,
     description,
     amount,
+    ...(type === 'annually'
+      ? {
+          period_allocated_amount:
+            typeof row.period_allocated_amount === 'number' &&
+            Number.isFinite(row.period_allocated_amount) &&
+            row.period_allocated_amount >= 0
+              ? row.period_allocated_amount
+              : roundMoney(amount / 12),
+        }
+      : {}),
     type: type as Budget['type'],
     icon: typeof row.icon === 'string' ? row.icon : null,
     categories,
@@ -49,11 +61,14 @@ export function snapshotNeedsLiveCopy(raw: unknown): boolean {
   return raw == null;
 }
 
-export function toBudgetsSnapshot(budgets: Budget[]): Budget[] {
+export function toBudgetsSnapshot(budgets: Budget[], start?: FinancialDateInput): Budget[] {
   return budgets.map((budget) => ({
     id: budget.id,
     description: budget.description,
     amount: Number(budget.amount),
+    ...(budget.type === 'annually' && start
+      ? { period_allocated_amount: periodBudgetAmount(budget, start) }
+      : {}),
     type: budget.type,
     icon: budget.icon ?? null,
     categories: [...budget.categories],
@@ -76,16 +91,28 @@ export function materializePeriodBudgets(period: BudgetPeriod): Budget[] {
 }
 
 /** Annual targets allocate one twelfth to each household budget cycle. */
-export function periodBudgetAmount(budget: Pick<Budget, 'amount' | 'type'>): number {
-  return roundMoney(budget.type === 'annually' ? budget.amount / 12 : budget.amount);
+export function periodBudgetAmount(
+  budget: Pick<Budget, 'amount' | 'type' | 'period_allocated_amount'>,
+  start?: FinancialDateInput | null
+): number {
+  if (budget.type !== 'annually') return roundMoney(budget.amount);
+  if (budget.period_allocated_amount !== undefined) return budget.period_allocated_amount;
+  if (!start) return roundMoney(budget.amount / 12);
+  const cents = moneyToMinorUnits(budget.amount);
+  const sign = cents < BigInt(0) ? -BigInt(1) : BigInt(1);
+  const absolute = cents * sign;
+  const month = BigInt(financialDateTime(start).month - 1);
+  const allocation =
+    absolute / BigInt(12) + (month < absolute % BigInt(12) ? BigInt(1) : BigInt(0));
+  return minorUnitsToPresentation(allocation * sign);
 }
 
-export function allocatedFromBudgets(budgets: Budget[]): number {
-  let total = 0;
+export function allocatedFromBudgets(budgets: Budget[], start?: FinancialDateInput | null): number {
+  let total = BigInt(0);
   for (const budget of budgets) {
-    if (budget.amount > 0) total += periodBudgetAmount(budget);
+    if (budget.amount > 0) total += moneyToMinorUnits(periodBudgetAmount(budget, start));
   }
-  return roundMoney(total);
+  return minorUnitsToPresentation(total);
 }
 
 export function categoryKeysFromBudgets(budgets: Budget[]): Set<string> {
@@ -107,7 +134,7 @@ export function upsertPeriodBudgetList(
     const index = list.findIndex((row) => row.id === budgetId);
     if (index < 0) return list;
     const next = [...list];
-    const current = list[index]!;
+    const { period_allocated_amount: _allocation, ...current } = list[index]!;
     next[index] = {
       ...current,
       description: input.description,

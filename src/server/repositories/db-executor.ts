@@ -10,6 +10,18 @@ export function resolveDb(executor?: DbExecutor): DbExecutor {
   return executor ?? transactionContext.getStore()?.executor ?? db;
 }
 
+/** Roll back a rejected command's writes and deferred effects while retaining the outer receipt. */
+export async function financialSavepoint<T>(work: () => Promise<T>): Promise<T> {
+  const current = transactionContext.getStore();
+  if (!current) throw new Error('FINANCIAL_TRANSACTION_REQUIRED');
+  const effects = new Map<string, () => void>();
+  const result = await current.executor.transaction((executor) =>
+    transactionContext.run({ ...current, executor, afterCommit: effects }, work)
+  );
+  for (const [key, effect] of effects) current.afterCommit.set(key, effect);
+  return result;
+}
+
 /** The command owns the transaction; nested command coordination reuses it. */
 export async function financialTransaction<T>(
   work: (executor: DbExecutor) => Promise<T>,

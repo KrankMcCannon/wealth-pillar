@@ -4,6 +4,10 @@ import type { CommitImportRowInput, BulkImportResult } from '@/lib/import/types'
 import { computeExactBalanceDeltas } from '@/server/use-cases/transactions/transaction-balance-delta.core';
 import { applyBalanceDeltas } from './transaction-balance';
 import { invalidateTransactionCaches } from '@/lib/utils/cache-utils';
+import { assertImportRecurringOccurrences } from './import-recurring-guard';
+import { FinancialResourcePolicy } from '@/server/permissions/financial-resource-policy';
+import type { User } from '@/lib/types';
+import { AccountsRepository } from '@/server/repositories/accounts.repository';
 
 const BULK_CHUNK_SIZE = 500;
 
@@ -26,7 +30,8 @@ function toInsertRow(row: CommitImportRowInput) {
 }
 
 export async function bulkCreateTransactionsUseCase(
-  rows: CommitImportRowInput[]
+  rows: CommitImportRowInput[],
+  actor?: User
 ): Promise<BulkImportResult> {
   if (rows.length === 0) {
     return { inserted: 0, skipped: 0 };
@@ -43,6 +48,17 @@ export async function bulkCreateTransactionsUseCase(
   let insertedCount = 0;
 
   await financialTransaction(async (tx) => {
+    if (rows.some((row) => row.group_id !== groupId)) throw new Error('Invalid import group');
+    const accountIds = [...new Set(rows.map((row) => row.account_id))].sort();
+    // Account locks protect mutable visibility and archival state until commit.
+    await AccountsRepository.findAuthorizationRows(accountIds, tx);
+    if (actor) {
+      const policy = new FinancialResourcePolicy(actor);
+      if (policy.groupId !== groupId) throw new Error('Permesso negato');
+      await policy.assertUsableAccounts(accountIds);
+      await policy.assertUsers([...new Set(rows.map((row) => row.user_id))]);
+    }
+    await assertImportRecurringOccurrences(orderedRows, tx);
     const deltaTotals = new Map<string, bigint>();
     for (let index = 0; index < orderedRows.length; index += BULK_CHUNK_SIZE) {
       const chunk = orderedRows.slice(index, index + BULK_CHUNK_SIZE).map(toInsertRow);

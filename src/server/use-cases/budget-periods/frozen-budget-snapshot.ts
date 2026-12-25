@@ -199,7 +199,7 @@ export function readActiveEnvelopeComparison(
       {
         id: budget.id,
         name: budget.description,
-        allocated: periodBudgetAmount(budget),
+        allocated: periodBudgetAmount(budget, current.start),
         spent,
         categories: budget.categories,
       },

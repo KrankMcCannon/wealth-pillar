@@ -150,7 +150,7 @@ export function calculatePeriodBudgetRollup(
     accounts,
     userId
   );
-  const allocated = allocatedFromBudgets(budgets);
+  const allocated = allocatedFromBudgets(budgets, periodStart);
   const spent = roundMoney(budgetProgress.reduce((sum, row) => sum + row.spent, 0));
   return {
     budgetProgress,
@@ -194,10 +194,11 @@ export function calculateBudgetProgress(
   budget: Budget,
   transactions: Transaction[],
   accounts: Account[] = [],
-  userId?: string
+  userId?: string,
+  periodStart?: DateInput
 ): BudgetProgress {
   const effectiveSpent = effectiveSpentFromTransactions(transactions, accounts, userId);
-  const amount = periodBudgetAmount(budget);
+  const amount = periodBudgetAmount(budget, periodStart);
   const remaining = amount - effectiveSpent;
   const percentage = amount > 0 ? (effectiveSpent / amount) * 100 : 0;
 
@@ -236,7 +237,13 @@ export function calculateBudgetsWithProgress(
     : [];
   return validBudgets.map((budget) => {
     const budgetTransactions = filterByCategories(periodTransactions, budget.categories);
-    return calculateBudgetProgress(budget, budgetTransactions, accounts, userId ?? budget.user_id);
+    return calculateBudgetProgress(
+      budget,
+      budgetTransactions,
+      accounts,
+      userId ?? budget.user_id,
+      periodStart
+    );
   });
 }
 

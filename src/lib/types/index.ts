@@ -173,6 +173,8 @@ export interface Budget {
   id: string;
   description: string;
   amount: number;
+  /** Frozen cycle allocation, present only in historical snapshots. */
+  period_allocated_amount?: number;
   type: BudgetType;
   icon: string | null;
   categories: string[];
