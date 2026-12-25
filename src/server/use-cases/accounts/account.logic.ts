@@ -60,6 +60,7 @@ export function computeAccountStats(
 }
 
 export interface DashboardBalanceViewModel {
+  accountOwnerIds: string[];
   totalBalanceAll: number;
   spendableBalanceAll: number;
   reserveBalanceAll: number;
@@ -109,6 +110,9 @@ export function computeDashboardBalanceViewModel(
   }
 
   return {
+    accountOwnerIds: groupUserIds.filter((userId) =>
+      accounts.some((account) => account.user_ids.includes(userId))
+    ),
     totalBalanceAll: allStats.totalBalance,
     spendableBalanceAll: allStats.spendableBalance,
     reserveBalanceAll: allStats.reserveBalance,

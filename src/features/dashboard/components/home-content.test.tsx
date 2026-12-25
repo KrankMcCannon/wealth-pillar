@@ -44,6 +44,7 @@ function props(overrides: Partial<Props> = {}): Props {
       { id: 'u2', name: 'Sam' },
     ]),
     balances: Promise.resolve({
+      accountOwnerIds: ['u1', 'u2'],
       totalBalanceAll: 555,
       spendableBalanceAll: 550,
       reserveBalanceAll: 5,
@@ -156,6 +157,38 @@ describe('HomeContent', () => {
     expect(hero.getByText(/0[.,]00/)).toBeVisible();
     expect(hero.queryByRole('status')).not.toBeInTheDocument();
     expect(hero.queryByText('reserveLabel')).not.toBeInTheDocument();
+  });
+
+  it('shows a real zero for a member with no accounts in a complete account read', async () => {
+    state.selected = 'u2';
+    const balances = (await props().balances)!;
+    await show({
+      viewer: { id: 'u1', role: 'admin' },
+      balances: Promise.resolve({
+        ...balances,
+        accountOwnerIds: ['u1'],
+        spendableByUserId: { u1: 110 },
+        reserveByUserId: { u1: 2 },
+      }),
+    });
+    const hero = within(screen.getByRole('region', { name: 'spendableLabel' }));
+    expect(hero.getByText(/0[.,]00/)).toBeVisible();
+  });
+
+  it('shows an unavailable balance when an authorized scope has incomplete totals', async () => {
+    state.selected = 'u2';
+    const balances = (await props().balances)!;
+    await show({
+      viewer: { id: 'u1', role: 'admin' },
+      balances: Promise.resolve({
+        ...balances,
+        spendableByUserId: { u1: 110 },
+        reserveByUserId: { u1: 2 },
+      }),
+    });
+    const hero = within(screen.getByRole('region', { name: 'spendableLabel' }));
+    expect(hero.getByRole('status')).toHaveTextContent('sectionUnavailable');
+    expect(hero.queryByText(/0[.,]00/)).not.toBeInTheDocument();
   });
 
   it('does not silently substitute group money or allow an entry for a removed member', async () => {
