@@ -30,5 +30,9 @@
   {
     "name": "0007_market_catalog_retry",
     "catalog": "0007_catalog.json"
+  },
+  {
+    "name": "0008_account_lifecycle",
+    "catalog": "0008_catalog.json"
   }
 ]
