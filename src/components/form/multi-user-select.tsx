@@ -1,5 +1,7 @@
 'use client';
 
+import { GroupRosterStatus } from '@/components/shared/group-roster-status';
+
 /**
  * MultiUserSelect — checkbox list for the nested users picker.
  * Always keeps at least the current user selected.
@@ -39,6 +41,7 @@ export function MultiUserSelect({
 
   return (
     <div className={cn(s.multiUser.container, className)} role="group">
+      <GroupRosterStatus />
       {users.map((user) => {
         const checked = value.includes(user.id);
         return (

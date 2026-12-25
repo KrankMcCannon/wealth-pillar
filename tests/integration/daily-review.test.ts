@@ -1,3 +1,4 @@
+import { writeTestQuotes } from './market-data-fixture';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -186,22 +187,27 @@ it.each(['reference-first', 'reference-first-direct', 'delete-first'])(
   }
 );
 it('preserves cached quotes and their timestamp on empty, invalid or unchanged refreshes', async () => {
-  await MarketDataRepository.upsert('AAA', [{ datetime: '2026-10-30', close: '10' }]);
+  await writeTestQuotes('AAA', [{ datetime: '2026-10-30', close: '10' }]);
   const first = await MarketDataRepository.findBySymbol('AAA');
+  const invalidToken = (await MarketDataRepository.tryClaimRefresh('AAA', 0))!;
   for (const values of [
     [],
     [{ datetime: '2026-02-30', close: 20 }],
     [{ datetime: '2026-11-02', close: 'broken' }],
   ]) {
-    await expect(MarketDataRepository.upsert('AAA', values)).rejects.toThrow('No valid quotes');
+    await expect(MarketDataRepository.completeRefresh('AAA', invalidToken, values)).rejects.toThrow(
+      'No valid quotes'
+    );
     expect(await MarketDataRepository.findBySymbol('AAA')).toEqual(first);
   }
-  await MarketDataRepository.upsert('AAA', [{ datetime: '2026-10-30', close: '10' }]);
+  await MarketDataRepository.completeRefresh('AAA', invalidToken, [
+    { datetime: '2026-10-30', close: '10' },
+  ]);
   const unchanged = await MarketDataRepository.findBySymbol('AAA');
   expect(unchanged?.last_updated).toEqual(first?.last_updated);
   expect(unchanged?.last_checked_at).not.toBeNull();
   expect(unchanged?.data).toEqual(first?.data);
-  await MarketDataRepository.upsert('AAA', [{ datetime: '2026-11-02', close: '12' }]);
+  await writeTestQuotes('AAA', [{ datetime: '2026-11-02', close: '12' }]);
   const updated = await MarketDataRepository.findBySymbol('AAA');
   expect(updated?.data).toEqual([
     { datetime: '2026-11-02', close: '12' },
@@ -266,7 +272,7 @@ it('removes device default categories and their trigger without blocking unrelat
 
 it('merges FX overlap revisions without dropping older observations', async () => {
   const older = { datetime: '2025-08-01', close: 0.91 };
-  await MarketDataRepository.upsert('EUR/CHF', [older, { datetime: '2026-11-20', close: 0.94 }]);
+  await writeTestQuotes('EUR/CHF', [older, { datetime: '2026-11-20', close: 0.94 }]);
   const token = await MarketDataRepository.tryClaimRefresh('EUR/CHF', 0);
   expect(token).toBeTruthy();
   const revised = { datetime: '2026-11-20', close: 0.95 };
@@ -350,7 +356,7 @@ it('rotates 100 optional symbols despite 20 recurring gaps without verifying non
 });
 
 it('caps optional 404 delay, fences stale tokens and never cools down required refreshes', async () => {
-  await MarketDataRepository.upsert('COOLDOWN', [{ datetime: '2026-10-30', close: '10' }]);
+  await writeTestQuotes('COOLDOWN', [{ datetime: '2026-10-30', close: '10' }]);
   for (const days of [1, 2, 4, 7, 7, 7]) {
     const token = (await MarketDataRepository.tryClaimRefresh('COOLDOWN', 0, true))!;
     expect(token).toBeTruthy();

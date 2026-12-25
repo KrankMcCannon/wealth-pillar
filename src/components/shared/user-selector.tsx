@@ -1,5 +1,7 @@
 'use client';
 
+import { GroupRosterStatus } from '@/components/shared/group-roster-status';
+
 import { memo, useCallback, useId, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Users } from 'lucide-react';
@@ -109,6 +111,7 @@ const UserSelector = memo(
 
     return (
       <section className={`${userSelectorStyles.container} ${className}`}>
+        <GroupRosterStatus />
         {!hideTitle ? (
           <h2 id={headingId} className={userSelectorStyles.heading}>
             {t('contextLabel')}

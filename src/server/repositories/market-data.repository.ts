@@ -171,13 +171,4 @@ export class MarketDataRepository {
       .returning(quoteColumns);
     return row ? project(row) : null;
   }
-
-  static async upsert(symbol: string, data: TimeSeriesEntry[]) {
-    const values = validSeriesValues(data);
-    if (!values.length) throw new Error(`No valid quotes for ${symbol}`);
-    await resolveDb()
-      .insert(marketDataCache)
-      .values({ symbol: symbol.toUpperCase(), data: values, last_checked_at: new Date() })
-      .onConflictDoUpdate({ target: marketDataCache.symbol, set: writeFields(sql`excluded.data`) });
-  }
 }

@@ -1,3 +1,4 @@
+import { writeTestQuotes } from './market-data-fixture';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { beforeAll, beforeEach, afterAll, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -406,8 +407,8 @@ it('retains quotes outside rolling windows and persists only complete closed-day
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-01T12:00:00Z'));
   try {
-    await MarketDataRepository.upsert('AAA', [{ datetime: '2026-10-29', close: '10' }]);
-    await MarketDataRepository.upsert('AAA', [{ datetime: '2026-10-30', close: '12' }]);
+    await writeTestQuotes('AAA', [{ datetime: '2026-10-29', close: '10' }]);
+    await writeTestQuotes('AAA', [{ datetime: '2026-10-30', close: '12' }]);
     const cached = await MarketDataRepository.findBySymbol('AAA');
     expect(cached?.data).toHaveLength(2);
     await financialTransaction((tx) =>
@@ -441,7 +442,7 @@ it('retains quotes outside rolling windows and persists only complete closed-day
     await persistPortfolioSnapshotsUseCase(adminA);
     let snapshots = await PortfolioSnapshotRepository.findByUserIds([adminA]);
     expect(snapshots.map((s) => s.snapshot_date)).toEqual(['2026-10-29']);
-    await MarketDataRepository.upsert('BBB', [{ datetime: '2026-10-30', close: '5' }]);
+    await writeTestQuotes('BBB', [{ datetime: '2026-10-30', close: '5' }]);
     await persistPortfolioSnapshotsUseCase(adminA);
     await persistPortfolioSnapshotsUseCase(adminA);
     snapshots = await PortfolioSnapshotRepository.findByUserIds([adminA]);
@@ -493,7 +494,7 @@ it('isolates category catalogs and keeps durable references stable when a label 
 });
 
 it('runs the production snapshot CLI against the local fixture', async () => {
-  await MarketDataRepository.upsert('AAA', [{ datetime: '2026-10-30', close: '10' }]);
+  await writeTestQuotes('AAA', [{ datetime: '2026-10-30', close: '10' }]);
   await financialTransaction((tx) =>
     InvestmentRepository.create(
       {
@@ -520,7 +521,7 @@ it('runs the production snapshot CLI against the local fixture', async () => {
 it.each(['projection-first', 'mutation-first'] as const)(
   'coordinates snapshot rebuild and holding edits (%s)',
   async (order) => {
-    await MarketDataRepository.upsert('AAA', [{ datetime: '2026-10-30', close: '10' }]);
+    await writeTestQuotes('AAA', [{ datetime: '2026-10-30', close: '10' }]);
     const lot = await financialTransaction((tx) =>
       InvestmentRepository.create(
         {
@@ -625,10 +626,10 @@ it('persists mixed-currency history with dated FX and omits days before any requ
       )
     );
   }
-  await MarketDataRepository.upsert('AAA', [{ datetime: '2026-10-30', close: 200 }]);
+  await writeTestQuotes('AAA', [{ datetime: '2026-10-30', close: 200 }]);
   expect(await persistPortfolioSnapshotsUseCase(adminA)).toEqual({ saved: 0 });
   expect(await PortfolioSnapshotRepository.findByUserIds([adminA])).toEqual([]);
-  await MarketDataRepository.upsert('USD/EUR', [
+  await writeTestQuotes('USD/EUR', [
     { datetime: '2026-10-30', close: 0.8 },
     { datetime: '2026-11-02', close: 0.86 },
   ]);

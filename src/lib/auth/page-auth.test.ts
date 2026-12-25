@@ -29,6 +29,7 @@ vi.mock('@/lib/utils/with-timeout', () => ({
 
 vi.mock('@/lib/utils/permissions', () => ({
   getSelectableUsers: (_user: unknown, users: unknown[]) => users,
+  isAdmin: () => false,
 }));
 
 import { getCurrentUser, getGroupUsers, getAuth } from '@/lib/auth/cached-auth';

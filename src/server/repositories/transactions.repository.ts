@@ -93,6 +93,37 @@ function reserveContributionsPredicate(viewerId: string | null) {
 }
 
 export class TransactionsRepository {
+  /** Exact totals in one row, using the same scope as the paginated reserve ledger. */
+  static async reserveTotals(
+    groupId: string,
+    viewerId: string | null,
+    startDate: Date,
+    endDate: Date,
+    executor: DbExecutor
+  ) {
+    const [row] = await executor.execute<{
+      deposits: string;
+      withdrawals: string;
+      count: string;
+    }>(sql`
+      with movements as (
+        select case when coalesce(source.liquidity, case when source.type in ('savings', 'investments') then 'reserve' else 'spendable' end) = 'reserve'
+          then -${transactions.amount} else ${transactions.amount} end as delta
+        from ${transactions}
+        join ${accounts} source on source.id = ${transactions.account_id}
+        where ${transactions.group_id} = ${groupId}
+          and ${transactions.date} >= ${financialDateKey(startDate)}
+          and ${transactions.date} <= ${financialDateKey(endDate)}
+          and ${reserveContributionsPredicate(viewerId)}
+      )
+      select coalesce(sum(delta) filter (where delta > 0), 0)::text as deposits,
+        coalesce(-sum(delta) filter (where delta < 0), 0)::text as withdrawals,
+        count(*)::text as count from movements
+    `);
+    if (!row) throw new Error('Reserve totals unavailable');
+    return row;
+  }
+
   /** SQL removes per-entry payloads while retaining every dimension used by the ledger rules. */
   static async aggregateByGroup(
     groupId: string,

@@ -2573,5 +2573,9 @@
     "pages": "Contribution pages",
     "first": "First page",
     "next": "More contributions"
+  },
+  "GroupRoster": {
+    "unavailable": "Group members are unavailable.",
+    "retry": "Retry"
   }
 }

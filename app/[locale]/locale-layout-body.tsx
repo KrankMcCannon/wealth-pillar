@@ -9,11 +9,10 @@ import { connection } from 'next/server';
 import { Toaster } from '@/components/ui/sonner';
 import { ThemeProvider } from '@/components/theme-provider';
 import { routing } from '@/i18n/routing';
-import { getCurrentUser, getGroupUsers } from '@/lib/auth/cached-auth';
+import { getCurrentUser } from '@/lib/auth/cached-auth';
+import { getPageGroupRoster } from '@/lib/auth/group-roster';
 import { withDeadline } from '@/lib/utils/with-deadline';
-import { withTimeout } from '@/lib/utils/with-timeout';
 import { AccessScope } from '@/lib/permissions/access-scope';
-import { isAdmin } from '@/lib/utils/permissions';
 import {
   getAccountsByGroupDeduped,
   getAllCategoriesDeduped,
@@ -116,14 +115,12 @@ async function loadSession(children: React.ReactNode) {
 
   // Session resources are independent. Members do not need a group roster
   // to render the shell or to select an authorized form owner.
-  const [currencySnapshot, locale, groupUsers] = await Promise.all([
+  const [currencySnapshot, locale, roster] = await Promise.all([
     performanceStage('preferences', () => getUserPreferencesUseCase(currentUser.id)).then(
       ({ currency }) => performanceStage('currency', () => getCurrencySnapshot(currency ?? 'EUR'))
     ),
     getLocale(),
-    currentUser.group_id && isAdmin(currentUser)
-      ? performanceStage('members', () => withTimeout(getGroupUsers(), 1500, [currentUser]))
-      : Promise.resolve([currentUser]),
+    performanceStage('members', getPageGroupRoster),
   ]);
 
   const wrapCurrency = (content: React.ReactNode) => (
@@ -132,7 +129,7 @@ async function loadSession(children: React.ReactNode) {
     </CurrencyProvider>
   );
   const session = (
-    <UserProvider currentUser={currentUser} groupUsers={groupUsers}>
+    <UserProvider currentUser={currentUser} groupUsers={roster.users} roster={roster}>
       <ModalProvider>{children}</ModalProvider>
     </UserProvider>
   );
@@ -142,7 +139,7 @@ async function loadSession(children: React.ReactNode) {
   }
 
   return wrapCurrency(
-    <UserProvider currentUser={currentUser} groupUsers={groupUsers}>
+    <UserProvider currentUser={currentUser} groupUsers={roster.users} roster={roster}>
       <Suspense fallback={<ModalProvider>{children}</ModalProvider>}>
         <ReferenceDataGate groupId={currentUser.group_id} currentUser={currentUser}>
           <ModalProvider>{children}</ModalProvider>
