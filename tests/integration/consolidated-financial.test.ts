@@ -676,6 +676,14 @@ it('matches activity SQL to the domain for all shared, ownerless and transfer co
     );
 });
 
+it('treats search wildcards and backslashes as literal transaction text', async () => {
+  await client`insert into transactions(description,amount,type,category,date,account_id,user_id,group_id)
+    values ('Sconto 50%_a\\b',1,'expense','synthetic_food','2026-11-01',${account},${actorId},${group}),
+      ('Sconto 50XXa-b',1,'expense','synthetic_food','2026-11-01',${account},${actorId},${group})`;
+  const result = await TransactionsRepository.getByGroup(group, { searchQuery: '50%_a\\b' });
+  expect(result.data.map((row) => row.description)).toEqual(['Sconto 50%_a\\b']);
+});
+
 it('returns bounded activity and keyset pages across null and microsecond timestamps', async () => {
   await expect(TransactionsRepository.getByGroup(group, { offset: 1 })).rejects.toThrow(
     'Offset pagination requires an explicit total'

@@ -2,6 +2,7 @@ import { measureDatabaseMapping } from '@/server/db/telemetry';
 import { minorUnitsToMoney, normalizeMoneyAmount } from '@/lib/utils/exact-money';
 import { readWithRetry } from '@/server/db/read-with-retry';
 import { financialDateKey } from '@/lib/utils/financial-date';
+import { literalContainsPattern } from '@/lib/utils/sql-like';
 import { transactions, accounts } from '@/server/db/schema';
 import { and, desc, eq, or, sql, count, inArray, ilike, lt, getTableColumns } from 'drizzle-orm';
 import { resolveDb, type DbExecutor } from '@/server/repositories/db-executor';
@@ -281,7 +282,9 @@ export class TransactionsRepository {
       );
     }
     if (options?.searchQuery) {
-      filterConditions.push(ilike(transactions.description, `%${options.searchQuery}%`));
+      filterConditions.push(
+        ilike(transactions.description, literalContainsPattern(options.searchQuery))
+      );
     }
 
     const dataConditions = [...filterConditions];
