@@ -77,6 +77,16 @@ describe('parseImportRows', () => {
 });
 
 describe('parseImportFile', () => {
+  it('does not read a superseded file', async () => {
+    const { parseImportFile } = await import('./index');
+    const controller = new AbortController();
+    controller.abort();
+    const file = new File(['unused'], 'unused.csv');
+    await expect(parseImportFile(file, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+  });
+
   it('reads utf-8 csv euro amounts', async () => {
     const { parseImportFile } = await import('./index');
     const csv = [

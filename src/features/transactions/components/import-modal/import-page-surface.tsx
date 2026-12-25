@@ -45,16 +45,39 @@ export function ImportPageSurface({
     return () => window.removeEventListener('beforeunload', warn);
   }, [busy, hasDraft]);
 
+  useEffect(() => {
+    if (!hasDraft && !busy) return;
+    function guardNavigation(event: MouseEvent) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!(link instanceof HTMLAnchorElement) || link.target || link.hasAttribute('download'))
+        return;
+      const destination = new URL(link.href, window.location.href);
+      if (
+        destination.origin !== window.location.origin ||
+        destination.href === window.location.href
+      )
+        return;
+      if (busy || (hasDraft && !window.confirm(t('page.discard')))) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    document.addEventListener('click', guardNavigation, true);
+    return () => document.removeEventListener('click', guardNavigation, true);
+  }, [busy, hasDraft, t]);
+
   return (
     <HomeDashboardMain id="main-transactions-import">
-      <Link
-        href={backHref}
-        prefetch={false}
-        className={`${stitchHome.overviewLink} self-start`}
-        onNavigate={(event) => {
-          if (busy || (hasDraft && !window.confirm(t('page.discard')))) event.preventDefault();
-        }}
-      >
+      <Link href={backHref} prefetch={false} className={`${stitchHome.overviewLink} self-start`}>
         {stage === 'result' ? t('page.viewLedger') : t('page.backToLedger')}
       </Link>
       {stage === 'recovery' ? null : (

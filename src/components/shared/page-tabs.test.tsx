@@ -30,6 +30,14 @@ describe('PageTabs', () => {
     expect(onValueChange).toHaveBeenCalledWith('sandbox');
   });
 
+  it('moves focus between tabs using the keyboard', async () => {
+    const user = userEvent.setup();
+    render(<PageTabs value="personal" ariaLabel="Sections" items={items} />);
+    screen.getByRole('tab', { name: 'Personale' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Sandbox' })).toHaveFocus();
+  });
+
   it('connects each tab to its panel', () => {
     render(
       <>

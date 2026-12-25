@@ -71,7 +71,7 @@ export function Header({
         {!isSettingsPage ? (
           <Link
             href="/settings"
-            prefetch
+            prefetch={false}
             aria-label={t('aria.settings')}
             className={headerStyles.iconButton}
           >
@@ -110,7 +110,7 @@ function ReturnToBack({ label }: Readonly<{ label: string }>) {
 
 function BackLink({ href, label }: Readonly<{ href: string; label: string }>) {
   return (
-    <Link href={href} prefetch aria-label={label} className={headerStyles.iconButton}>
+    <Link href={href} prefetch={false} aria-label={label} className={headerStyles.iconButton}>
       <BackLinkIcon className={headerStyles.icon} />
     </Link>
   );
