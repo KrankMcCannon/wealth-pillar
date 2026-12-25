@@ -497,6 +497,15 @@ test('imports a CSV on its own page and returns to the same ledger filters', asy
   });
   const matching = importer.getByRole('heading', { name: 'Abbina i conti' });
   await expect(matching).toBeFocused();
+  // Chromium supports cancelling same-document history traversals.
+  if (await page.evaluate(() => Boolean(window.navigation))) {
+    await matching.click();
+    await Promise.all([
+      page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
+      page.evaluate(() => window.history.back()),
+    ]);
+    await expect(matching).toBeVisible();
+  }
   await Promise.all([
     page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
     importer.getByRole('link', { name: 'Torna ai movimenti' }).click(),
