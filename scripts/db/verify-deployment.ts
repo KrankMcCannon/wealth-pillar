@@ -27,7 +27,11 @@ async function main() {
            has_table_privilege(current_user, 'public.account_managers', 'DELETE')) as managers_write,
           has_column_privilege(current_user, 'public.accounts', 'archived_at', 'UPDATE') as archive_write,
           has_column_privilege(current_user, 'public.users', 'deleted_at', 'UPDATE') as retirement_write`;
-        if (!permissions?.managers_write || !permissions.archive_write || !permissions.retirement_write)
+        if (
+          !permissions?.managers_write ||
+          !permissions.archive_write ||
+          !permissions.retirement_write
+        )
           throw new Error('Required runtime write privileges are missing');
         await tx`select member_transfer_recipient_id from public.transactions limit 0`;
         await tx`select user_id, group_id, account_id from public.member_transfer_settings limit 0`;
