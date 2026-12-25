@@ -19,6 +19,16 @@ async function main() {
       await tx`select last_checked_at, refresh_lease_until, refresh_lease_id,
         catalog_last_attempt_at, catalog_retry_at, catalog_gap_count from public.market_data_cache limit 0`;
       if (!market) {
+        await tx`select archived_at from public.accounts limit 0`;
+        await tx`select account_id, user_id, group_id from public.account_managers limit 0`;
+        await tx`select deleted_at, historical_name, deleted_clerk_hash from public.users limit 0`;
+        const [permissions] = await tx`select
+          (has_table_privilege(current_user, 'public.account_managers', 'INSERT') and
+           has_table_privilege(current_user, 'public.account_managers', 'DELETE')) as managers_write,
+          has_column_privilege(current_user, 'public.accounts', 'archived_at', 'UPDATE') as archive_write,
+          has_column_privilege(current_user, 'public.users', 'deleted_at', 'UPDATE') as retirement_write`;
+        if (!permissions?.managers_write || !permissions.archive_write || !permissions.retirement_write)
+          throw new Error('Required runtime write privileges are missing');
         await tx`select member_transfer_recipient_id from public.transactions limit 0`;
         await tx`select user_id, group_id, account_id from public.member_transfer_settings limit 0`;
         await tx`select user_id from public.budget_categories limit 0`;
