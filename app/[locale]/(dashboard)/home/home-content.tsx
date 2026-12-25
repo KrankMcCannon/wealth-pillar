@@ -210,7 +210,18 @@ function Balance({
 }) {
   const data = use(result);
   const t = useTranslations('HomeContent');
-  if (!data) {
+  const spendable = userId ? data?.spendableByUserId[userId] : data?.spendableBalanceAll;
+  const reserve = userId ? data?.reserveByUserId[userId] : data?.reserveBalanceAll;
+  // An authoritative account list can establish a genuine zero for a member
+  // without accounts. Missing totals for an owner remain unavailable.
+  const noAccounts = Boolean(
+    userId &&
+    data?.accountOwnerIds &&
+    !data.accountOwnerIds.includes(userId) &&
+    spendable === undefined &&
+    reserve === undefined
+  );
+  if (!data || (!noAccounts && (spendable === undefined || reserve === undefined))) {
     return (
       <HomeUnavailable
         title={t('spendableLabel')}
@@ -220,13 +231,7 @@ function Balance({
       />
     );
   }
-  return (
-    <HomeBalance
-      href={href}
-      spendable={userId ? (data.spendableByUserId[userId] ?? 0) : data.spendableBalanceAll}
-      reserve={userId ? (data.reserveByUserId[userId] ?? 0) : data.reserveBalanceAll}
-    />
-  );
+  return <HomeBalance href={href} spendable={spendable ?? 0} reserve={reserve ?? 0} />;
 }
 
 function HomeSlice<T>({

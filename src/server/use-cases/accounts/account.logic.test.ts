@@ -50,6 +50,7 @@ describe('computeDashboardBalanceViewModel', () => {
       }),
     ];
     const vm = computeDashboardBalanceViewModel(accounts, { a1: 100, a2: 200 }, ['u1', 'u2']);
+    expect(vm.accountOwnerIds).toEqual(['u1', 'u2']);
     expect(vm.totalBalanceAll).toBe(300);
     expect(vm.spendableBalanceAll).toBe(100);
     expect(vm.reserveBalanceAll).toBe(200);
