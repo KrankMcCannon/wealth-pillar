@@ -2,7 +2,7 @@
 import { ChartDataTable } from '@/components/ui/chart-data-table';
 import { useCurrency } from '@/providers/currency-provider';
 
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   LineChart,
@@ -25,24 +25,10 @@ import {
 } from './investment-chart-theme';
 import { formatBenchmarkAxisHead, formatLocaleMediumDate } from './chart-format-utils';
 import { InvestmentChartContainer } from './investment-chart-container';
-
-function rowDateKey(row: {
-  datetime?: string | undefined;
-  time?: string | undefined;
-  date?: string | undefined;
-}): string {
-  return row.datetime ?? row.date ?? row.time ?? '';
-}
+import { normalizeBenchmarkSeries, type BenchmarkPoint } from './benchmark-series';
 
 interface BenchmarkChartProps {
-  indexData?:
-    | Array<{
-        datetime?: string | undefined;
-        time?: string | undefined;
-        date?: string | undefined;
-        close: string | number;
-      }>
-    | undefined;
+  indexData?: BenchmarkPoint[] | undefined;
   currentIndex: string;
   onBenchmarkChange: (symbol: string) => void;
   anchorId?: string | undefined;
@@ -60,17 +46,17 @@ export function BenchmarkChart({
   const common = useTranslations('Common');
   const titleId = useId();
   const summaryId = useId();
-  const hasData = indexData && indexData.length > 0;
-  const sortedData = hasData ? [...indexData].reverse() : [];
+  const sortedData = useMemo(() => normalizeBenchmarkSeries(indexData), [indexData]);
+  const hasData = sortedData.length > 0;
   const firstRow = sortedData[0];
   const lastRow = sortedData[sortedData.length - 1];
   const srSummary =
     hasData && firstRow && lastRow
       ? t('dataSummary', {
           count: sortedData.length,
-          from: formatLocaleMediumDate(rowDateKey(firstRow), locale),
-          to: formatLocaleMediumDate(rowDateKey(lastRow), locale),
-          value: formatMoney(Number(lastRow.close) || 0, locale),
+          from: formatLocaleMediumDate(firstRow.date, locale),
+          to: formatLocaleMediumDate(lastRow.date, locale),
+          value: formatMoney(lastRow.close, locale),
         })
       : null;
 
@@ -116,7 +102,7 @@ export function BenchmarkChart({
                     stroke={investmentChartColors.grid}
                   />
                   <XAxis
-                    dataKey="datetime"
+                    dataKey="date"
                     minTickGap={40}
                     tickFormatter={(val) => formatBenchmarkAxisHead(val)}
                     stroke={investmentChartColors.axis}
@@ -162,17 +148,15 @@ export function BenchmarkChart({
               caption={t('title')}
               columns={[common('chartDate'), common('chartClose')]}
               rows={sortedData}
-              rowKey={(row, i) => rowDateKey(row) + i}
-              label={(row) => formatLocaleMediumDate(rowDateKey(row), locale)}
-              value={(row) =>
-                Number.isFinite(Number(row.close))
-                  ? formatMoney(Number(row.close), locale)
-                  : common('chartUnavailable')
-              }
+              rowKey={(row) => row.date}
+              label={(row) => formatLocaleMediumDate(row.date, locale)}
+              value={(row) => formatMoney(row.close, locale)}
             />
           </>
         ) : (
-          <div className={investmentsStyles.charts.fallback}>{t('fallback')}</div>
+          <div className={investmentsStyles.charts.fallback}>
+            {t('fallback', { index: currentIndex })}
+          </div>
         )}
       </div>
     </section>

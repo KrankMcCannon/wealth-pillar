@@ -160,7 +160,10 @@ export async function updateTransactionAction(
  * Wraps TransactionService.deleteTransaction for client component usage
  * Validates permissions: members can only delete their own transactions
  */
-export async function getTransactionByIdAction(id: string): Promise<ServiceResult<Transaction>> {
+export async function getTransactionByIdAction(
+  id: string,
+  fresh = false
+): Promise<ServiceResult<Transaction>> {
   try {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
@@ -168,7 +171,7 @@ export async function getTransactionByIdAction(id: string): Promise<ServiceResul
     }
 
     const policy = new FinancialResourcePolicy(currentUser);
-    const transaction = await getTransactionByIdUseCase(id, policy.resourceScope);
+    const transaction = await getTransactionByIdUseCase(id, policy.resourceScope, fresh);
     if (!transaction) {
       return { data: null, error: 'Movimento non trovato' };
     }

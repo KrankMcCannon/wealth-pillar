@@ -704,7 +704,7 @@
     "BenchmarkChart": {
       "title": "Indice di riferimento",
       "description": "Confronta il portafoglio con l'indice {index}",
-      "fallback": "Dati non disponibili",
+      "fallback": "Dati storici non disponibili per {index}. Puoi selezionare un altro indice.",
       "dataSummary": "Grafico benchmark: {count, plural, one {# giorno di negoziazione} other {# giorni di negoziazione}}, da {from} a {to}. Ultima chiusura {value}."
     },
     "SandboxTab": {

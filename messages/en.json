@@ -704,7 +704,7 @@
     "BenchmarkChart": {
       "title": "Market index",
       "description": "Compare your portfolio with index {index}",
-      "fallback": "Data not available",
+      "fallback": "Historical data is unavailable for {index}. You can select another index.",
       "dataSummary": "Benchmark chart: {count, plural, one {# trading day} other {# trading days}}, from {from} to {to}. Latest close {value}."
     },
     "SandboxTab": {

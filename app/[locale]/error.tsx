@@ -34,11 +34,7 @@ export default function LocaleError({
   const t = useTranslations(namespace);
 
   useEffect(() => {
-    console.error(`[${namespace}]`, {
-      message: error.message,
-      digest: error.digest,
-      stack: error.stack,
-    });
+    console.error(`[${namespace}]`, { digest: error.digest });
   }, [error, namespace]);
 
   return (
