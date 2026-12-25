@@ -7,6 +7,9 @@ import {
 } from '@/server/use-cases/reports/reports.use-cases';
 import type { User } from '@/lib/types';
 
+vi.mock('@/server/repositories/db-executor', () => ({
+  consistentFinancialRead: (work: (executor: object) => unknown) => work({}),
+}));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock('@/lib/auth/cached-auth', () => ({ getCurrentUser: vi.fn(), getGroupUsers: vi.fn() }));
 vi.mock('@/server/use-cases/reports/reports.use-cases', () => ({
@@ -47,7 +50,7 @@ describe('loadReportPeriodsAction', () => {
   it('derives the group from auth and returns only the member’s periods', async () => {
     const result = await loadReportPeriodsAction(window);
     expect(getGroupUsers).not.toHaveBeenCalled();
-    expect(getReportsPeriodContextUseCase).toHaveBeenCalledWith('g1', ['u1']);
+    expect(getReportsPeriodContextUseCase).toHaveBeenCalledWith('g1', ['u1'], expect.any(Object));
     expect(result.data).toEqual([{ userId: 'u1' }]);
   });
   it('allows admins to see their group, excluding unrelated users', async () => {
@@ -58,7 +61,11 @@ describe('loadReportPeriodsAction', () => {
       { ...member, id: 'u3', group_id: 'other' },
     ]);
     const result = await loadReportPeriodsAction(window);
-    expect(getReportsPeriodContextUseCase).toHaveBeenCalledWith('g1', ['u1', 'u2']);
+    expect(getReportsPeriodContextUseCase).toHaveBeenCalledWith(
+      'g1',
+      ['u1', 'u2'],
+      expect.any(Object)
+    );
     expect(result.data).toHaveLength(2);
   });
   it('rejects a foreign scope before reading and restricts an admin request to one authorized member', async () => {
@@ -73,6 +80,6 @@ describe('loadReportPeriodsAction', () => {
     expect((await loadReportPeriodsAction(window, 'u3')).data).toBeNull();
     expect(getReportsPeriodContextUseCase).not.toHaveBeenCalled();
     expect((await loadReportPeriodsAction(window, 'u2')).data).toEqual([{ userId: 'u2' }]);
-    expect(getReportsPeriodContextUseCase).toHaveBeenCalledWith('g1', ['u2']);
+    expect(getReportsPeriodContextUseCase).toHaveBeenCalledWith('g1', ['u2'], expect.any(Object));
   });
 });

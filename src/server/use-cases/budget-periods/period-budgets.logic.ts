@@ -43,10 +43,10 @@ export function parseBudgetsSnapshot(raw: unknown): Budget[] | null {
   return raw.map(parseSnapshotItem).filter((row): row is Budget => row !== null);
 }
 
-/** Closed period with no stored envelopes (null or []). Safe to seed from live once. */
+/** An empty array is an intentional historical snapshot. Only an absent value
+ * can be considered for an explicit, evidence-backed repair. */
 export function snapshotNeedsLiveCopy(raw: unknown): boolean {
-  const parsed = parseBudgetsSnapshot(raw);
-  return parsed == null || parsed.length === 0;
+  return raw == null;
 }
 
 export function toBudgetsSnapshot(budgets: Budget[]): Budget[] {

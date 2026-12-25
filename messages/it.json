@@ -1020,6 +1020,7 @@
       "retry": "Riprova a caricare"
     },
     "Table": {
+      "historicalName": "Nome storico: {name}",
       "memberTransfer": {
         "title": "Trasferimento tra membri",
         "sent": "Inviato a un membro",
@@ -1613,10 +1614,10 @@
       },
       "dialogs": {
         "delete": {
-          "title": "Elimina conto",
-          "message": "Eliminare definitivamente il conto \"{name}\" e tutti i movimenti collegati? Anche i trasferimenti saranno cancellati e i saldi degli altri conti coinvolti verranno rettificati. Lo storico eliminato non può essere recuperato.",
-          "messageFallback": "Eliminare definitivamente il conto selezionato e tutti i movimenti collegati? Anche i trasferimenti saranno cancellati e i saldi degli altri conti coinvolti verranno rettificati. Lo storico eliminato non può essere recuperato.",
-          "confirm": "Elimina conto e movimenti",
+          "title": "Archivia conto",
+          "message": "Archiviare il conto «{name}»? Il saldo deve essere zero. I movimenti e i trasferimenti restano nello storico.",
+          "messageFallback": "Archiviare il conto selezionato? Il saldo deve essere zero. Lo storico sarà conservato.",
+          "confirm": "Archivia conto",
           "cancel": "Annulla"
         }
       },
@@ -1698,13 +1699,19 @@
           "placeholder": "Seleziona proprietari",
           "memberHelper": "I membri possono creare e modificare solo i propri dati"
         },
+        "recovery": {
+          "label": "Assegna un proprietario",
+          "hint": "Disponibile agli amministratori per i conti senza proprietari assegnati.",
+          "none": "Nessuna assegnazione"
+        },
+        "relinquish": "Rinuncia alla gestione del conto",
         "isDefault": "Predefinito"
       },
       "buttons": {
         "create": "Crea conto",
         "update": "Salva modifiche",
         "cancel": "Annulla",
-        "delete": "Elimina conto"
+        "delete": "Archivia conto"
       },
       "toast": {
         "errorTitle": "Errore",
@@ -1712,8 +1719,8 @@
         "updatedDescription": "Modifiche salvate correttamente.",
         "createdTitle": "Conto creato",
         "createdDescription": "Conto aggiunto correttamente.",
-        "deletedTitle": "Conto eliminato",
-        "deletedDescription": "Il conto è stato rimosso.",
+        "deletedTitle": "Conto archiviato",
+        "deletedDescription": "Il conto è stato archiviato. Lo storico è conservato.",
         "revertedHint": "I dati mostrati sono tornati allo stato precedente.",
         "optimisticCreateFailedHint": "La bozza è stata rimossa dalla lista."
       },
@@ -1724,6 +1731,7 @@
     },
     "Actions": {
       "errors": {
+        "archiveBalanceNotZero": "Per archiviare il conto il saldo deve essere zero.",
         "unauthenticated": "Non autenticato. Effettua il login per continuare.",
         "noPermissionCreate": "Non hai i permessi per creare un conto per questo utente.",
         "nameRequired": "Il nome del conto è obbligatorio.",

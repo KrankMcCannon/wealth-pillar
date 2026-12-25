@@ -48,6 +48,8 @@ export const TransactionRow = memo(function TransactionRow({
       : t(`movementType.${transaction.type}`),
     !peer && getCategoryLabel(transaction.category),
     direction || accountNames?.[transaction.account_id],
+    transaction.historical_user_name &&
+      t('historicalName', { name: transaction.historical_user_name }),
   ]
     .map((label) => (label || '').trim())
     .filter(

@@ -4,6 +4,13 @@ import { clerkClient } from '@clerk/nextjs/server';
 import { updateUserProfileUseCase } from './user.use-cases';
 import { syncProfileWithClerkUseCase } from './sync-profile-with-clerk.use-case';
 
+vi.mock('./clerk-identity-lock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./clerk-identity-lock')>()),
+  withClerkIdentityLock: (_id: string, work: () => unknown) => work(),
+}));
+vi.mock('@/server/repositories/db-executor', () => ({
+  financialTransaction: (work: (tx: object) => unknown) => work({}),
+}));
 vi.mock('@clerk/nextjs/server', () => ({ clerkClient: vi.fn() }));
 vi.mock('./user.use-cases', () => ({ updateUserProfileUseCase: vi.fn() }));
 const user = { id: 'u1', clerk_id: 'clerk-1', name: 'Old', email: 'old@example.com' } as User;
@@ -20,6 +27,7 @@ const updateUser = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(updateUserProfileUseCase).mockResolvedValue(user as never);
   getUser.mockResolvedValue(verified());
   updateUser.mockImplementation(async (_id, data) => ({ ...verified(), ...data }));
   vi.mocked(clerkClient).mockResolvedValue({ users: { getUser, updateUser } } as never);

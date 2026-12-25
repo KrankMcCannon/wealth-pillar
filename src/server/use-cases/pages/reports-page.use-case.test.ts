@@ -8,6 +8,9 @@ import {
 } from '../reports/reports.use-cases';
 import { getReportsPageDataUseCase } from './reports-page.use-case';
 
+vi.mock('@/server/repositories/db-executor', () => ({
+  consistentFinancialRead: (work: (executor: object) => unknown) => work({}),
+}));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock('../reports/reports.use-cases', () => ({
   getReportsPageContextUseCase: vi.fn(),

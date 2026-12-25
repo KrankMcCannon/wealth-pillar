@@ -33,6 +33,6 @@ export const groupReadColumns = () => ({
   ...(relationalReadsEnabled() && {
     user_ids: sql<
       string[]
-    >`coalesce((select array_agg(u.id order by u.id) from users u where u.group_id=groups.id), ARRAY[]::uuid[])`,
+    >`coalesce((select array_agg(u.id order by u.id) from users u where u.group_id=groups.id and u.deleted_at is null), ARRAY[]::uuid[])`,
   }),
 });

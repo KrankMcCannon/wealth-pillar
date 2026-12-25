@@ -68,13 +68,13 @@ const viewer = { id: adminA, group_id: groupA, role: 'admin' } as User;
 
 beforeAll(async () => {
   await db.execute(
-    sql`CREATE TABLE users (id uuid PRIMARY KEY, clerk_id text, name text, email text, avatar text, theme_color text, budget_start_date integer, group_id uuid, role text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), default_account_id uuid)`
+    sql`CREATE TABLE users (id uuid PRIMARY KEY, clerk_id text, name text, email text, avatar text, theme_color text, budget_start_date integer, group_id uuid, role text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), default_account_id uuid, deleted_at timestamptz, historical_name text, deleted_clerk_hash text)`
   );
   await db.execute(
     sql`CREATE TABLE group_invitations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), group_id uuid NOT NULL, invited_by_user_id uuid NOT NULL, email varchar(255) NOT NULL, status varchar(20) NOT NULL DEFAULT 'pending', invitation_token varchar(255) NOT NULL UNIQUE, expires_at timestamptz NOT NULL, accepted_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`
   );
   await db.execute(
-    sql`CREATE TABLE accounts (id uuid PRIMARY KEY, name text, type text, user_ids uuid[], group_id uuid, balance numeric DEFAULT 0, liquidity text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())`
+    sql`CREATE TABLE accounts (id uuid PRIMARY KEY, name text, type text, user_ids uuid[], group_id uuid, balance numeric DEFAULT 0, liquidity text, archived_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())`
   );
   await db.execute(
     sql`CREATE TABLE budgets (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), description text, amount numeric, type text, icon text, categories jsonb, user_id uuid, group_id uuid, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now())`

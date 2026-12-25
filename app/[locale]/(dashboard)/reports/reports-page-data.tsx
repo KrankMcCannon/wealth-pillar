@@ -9,7 +9,10 @@ import {
 } from '@/server/use-cases/pages/reports-page.use-case';
 import ReportsContent from './reports-content';
 import { buildReportsSearchQuery } from '@/features/reports/utils/reports-transactions-href';
-import { resolveReportsPreset } from '@/features/reports/utils/reporting-window';
+import {
+  isValidReportsRange,
+  resolveReportsPreset,
+} from '@/features/reports/utils/reporting-window';
 
 function parseReportsParams(
   searchParams: Record<string, string | string[] | undefined>
@@ -17,11 +20,13 @@ function parseReportsParams(
   const presetRaw = typeof searchParams.preset === 'string' ? searchParams.preset : undefined;
   const preset = resolveReportsPreset(presetRaw);
 
+  const start = typeof searchParams.customStart === 'string' ? searchParams.customStart : undefined;
+  const end = typeof searchParams.customEnd === 'string' ? searchParams.customEnd : undefined;
+  const validCustom = start && end && isValidReportsRange({ start, end });
   return {
-    preset,
-    customStart:
-      typeof searchParams.customStart === 'string' ? searchParams.customStart : undefined,
-    customEnd: typeof searchParams.customEnd === 'string' ? searchParams.customEnd : undefined,
+    preset: preset === 'custom' && !validCustom ? resolveReportsPreset() : preset,
+    customStart: validCustom ? start : undefined,
+    customEnd: validCustom ? end : undefined,
     memberUserId: typeof searchParams.member === 'string' ? searchParams.member : undefined,
   };
 }

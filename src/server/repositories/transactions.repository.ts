@@ -327,6 +327,9 @@ export class TransactionsRepository {
     let query: any = dbConn
       .select({
         ...getTableColumns(transactions),
+        historical_user_name: sql<
+          string | null
+        >`(select u.historical_name from users u where u.id = ${transactions.user_id} and u.deleted_at is not null)`,
         // JS Date truncates PostgreSQL microseconds. Bulk imports share a
         // timestamp, so losing precision here can skip every subsequent row.
         created_at: sql<string>`${transactions.created_at}::text`,

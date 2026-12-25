@@ -73,7 +73,12 @@ export async function executeFinancialOperation<T>(options: {
       const [member] = await performanceStage('tx.actor-lock', async () =>
         tx.select().from(users).where(eq(users.id, actor.id)).for('no key update')
       );
-      if (!member || member.group_id !== actor.group_id || member.role !== actor.role)
+      if (
+        !member ||
+        member.deleted_at ||
+        member.group_id !== actor.group_id ||
+        member.role !== actor.role
+      )
         throw new Error('AUTHORIZATION_CHANGED');
       const key = and(
         eq(financialOperations.group_id, actor.group_id!),
@@ -127,7 +132,12 @@ export async function readFinancialOperation(
   if (!actor.group_id) throw new Error('UNAUTHORIZED');
   const executor = resolveDb();
   const [member] = await executor.select().from(users).where(eq(users.id, actor.id));
-  if (!member || member.group_id !== actor.group_id || member.role !== actor.role)
+  if (
+    !member ||
+    member.deleted_at ||
+    member.group_id !== actor.group_id ||
+    member.role !== actor.role
+  )
     throw new Error('AUTHORIZATION_CHANGED');
   const [operation] = await executor
     .select({

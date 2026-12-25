@@ -1020,6 +1020,7 @@
       "retry": "Try loading again"
     },
     "Table": {
+      "historicalName": "Historical name: {name}",
       "memberTransfer": {
         "title": "Transfer between members",
         "sent": "Sent to a member",
@@ -1613,10 +1614,10 @@
       },
       "dialogs": {
         "delete": {
-          "title": "Delete account",
-          "message": "Permanently delete account \"{name}\" and all its movements? Transfers will also be deleted and the balances of other affected accounts adjusted. Deleted history cannot be recovered.",
-          "messageFallback": "Permanently delete account selected and all its movements? Transfers will also be deleted and the balances of other affected accounts adjusted. Deleted history cannot be recovered.",
-          "confirm": "Delete account and movements",
+          "title": "Archive account",
+          "message": "Archive account “{name}”? Its balance must be zero. Movements and transfers remain in history.",
+          "messageFallback": "Archive the selected account? Its balance must be zero. History will be preserved.",
+          "confirm": "Archive account",
           "cancel": "Cancel"
         }
       },
@@ -1698,13 +1699,19 @@
           "placeholder": "Select owners",
           "memberHelper": "Members can create and edit only their own data"
         },
+        "recovery": {
+          "label": "Assign an owner",
+          "hint": "Administrators can use this for accounts without assigned owners.",
+          "none": "No assignment"
+        },
+        "relinquish": "Give up account management",
         "isDefault": "Default"
       },
       "buttons": {
         "create": "Create account",
         "update": "Save changes",
         "cancel": "Cancel",
-        "delete": "Delete account"
+        "delete": "Archive account"
       },
       "toast": {
         "errorTitle": "Error",
@@ -1712,8 +1719,8 @@
         "updatedDescription": "Changes saved successfully.",
         "createdTitle": "Account created",
         "createdDescription": "Account added successfully.",
-        "deletedTitle": "Account deleted",
-        "deletedDescription": "The account was removed.",
+        "deletedTitle": "Account archived",
+        "deletedDescription": "The account was archived. Its history is preserved.",
         "revertedHint": "What you see has been restored to the previous state.",
         "optimisticCreateFailedHint": "The draft entry was removed from the list."
       },
@@ -1724,6 +1731,7 @@
     },
     "Actions": {
       "errors": {
+        "archiveBalanceNotZero": "The account balance must be zero before archiving.",
         "unauthenticated": "Not authenticated. Please sign in to continue.",
         "noPermissionCreate": "You do not have permission to create an account for this user.",
         "nameRequired": "Account name is required.",

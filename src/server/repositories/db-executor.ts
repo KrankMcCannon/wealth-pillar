@@ -16,20 +16,36 @@ export async function financialTransaction<T>(
   config?: Parameters<typeof db.transaction>[1]
 ): Promise<T> {
   const current = transactionContext.getStore();
-  if (current) return work(current.executor);
+  if (current) {
+    // PostgreSQL isolation and access mode belong to the outer transaction.
+    const isolation = current.config?.isolationLevel ?? 'read committed';
+    const access = current.config?.accessMode ?? 'read write';
+    if (
+      (config?.isolationLevel && config.isolationLevel !== isolation) ||
+      (config?.accessMode && config.accessMode !== access) ||
+      (config?.deferrable !== undefined &&
+        config.deferrable !== (current.config?.deferrable ?? false))
+    ) {
+      throw new Error('INCOMPATIBLE_NESTED_TRANSACTION');
+    }
+    return work(current.executor);
+  }
   const afterCommit = new Map<string, () => void>();
   let endSettle: (() => void) | undefined;
   const result = await performanceStage('tx.total', async () => {
     try {
       return await db.transaction(
         (tx) =>
-          transactionContext.run({ executor: tx, afterCommit }, async () => {
-            try {
-              return await work(tx);
-            } finally {
-              endSettle = startPerformanceStage('tx.settle');
+          transactionContext.run(
+            { executor: tx, afterCommit, ...(config ? { config } : {}) },
+            async () => {
+              try {
+                return await work(tx);
+              } finally {
+                endSettle = startPerformanceStage('tx.settle');
+              }
             }
-          }),
+          ),
         config
       );
     } finally {
@@ -48,5 +64,16 @@ export async function financialTransaction<T>(
 /** A projection must not silently inherit a weaker isolation level. */
 export function consistentFinancialRead<T>(work: (executor: DbExecutor) => Promise<T>) {
   if (transactionContext.getStore()) throw new Error('CONSISTENT_READ_REQUIRES_OWN_TRANSACTION');
-  return db.transaction(work, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+  return db.transaction(
+    (executor) =>
+      transactionContext.run(
+        {
+          executor,
+          afterCommit: new Map(),
+          config: { isolationLevel: 'repeatable read', accessMode: 'read only' },
+        },
+        () => work(executor)
+      ),
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
 }

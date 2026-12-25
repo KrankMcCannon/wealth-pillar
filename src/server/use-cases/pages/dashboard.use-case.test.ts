@@ -79,6 +79,9 @@ describe('Home reads', () => {
         ...user,
         name: user.name ?? '',
         email: '',
+        deleted_at: null,
+        historical_name: null,
+        deleted_clerk_hash: null,
         created_at: null,
         updated_at: null,
       }))

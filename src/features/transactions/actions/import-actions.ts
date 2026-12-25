@@ -43,7 +43,7 @@ export async function prepareImportAction(input: {
 
     const policy = new FinancialResourcePolicy(currentUser);
     for (const accountId of new Set(parsed.data.rows.map((row) => row.account_id))) {
-      await policy.assertAccount(accountId);
+      await policy.assertUsableAccounts([accountId]);
     }
     const rows = await prepareImportRowProofs(parsed.data.rows, {
       userId: currentUser.id,
@@ -101,7 +101,9 @@ export async function commitImportAction(
         await verifyImportRowProof(row, { userId: currentUser.id, groupId: policy.groupId });
       }
       await policy.assertUsers([...new Set(parsed.data.rows.map((row) => row.user_id))]);
-      await policy.assertAccounts([...new Set(parsed.data.rows.map((row) => row.account_id))]);
+      await policy.assertUsableAccounts([
+        ...new Set(parsed.data.rows.map((row) => row.account_id)),
+      ]);
 
       const data = await bulkCreateTransactionsUseCase(
         parsed.data.rows.map((row) => {

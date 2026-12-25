@@ -25,11 +25,12 @@ export class MemberTransferDenied extends Error {
 
 type Endpoint = Pick<
   typeof accounts.$inferSelect,
-  'id' | 'group_id' | 'user_ids' | 'type' | 'liquidity'
+  'id' | 'group_id' | 'user_ids' | 'type' | 'liquidity' | 'archived_at'
 >;
 function canUseEndpoint(account: Endpoint | undefined, group: string, owner: string) {
   return (
     account?.group_id === group &&
+    !account.archived_at &&
     account.user_ids.length === 1 &&
     account.user_ids[0] === owner &&
     resolveAccountLiquidity({
@@ -54,13 +55,13 @@ export async function listMemberTransferOptions(actor: User): Promise<MemberTran
       select id from users where id = ${actor.id}::uuid and group_id = ${group}::uuid and role = ${actor.role}
     ), own as (
       select a.id, a.name from accounts a
-      where a.group_id = ${group}::uuid and a.user_ids = array[${actor.id}::uuid]
+      where a.group_id = ${group}::uuid and a.archived_at is null and a.user_ids = array[${actor.id}::uuid]
         and coalesce(a.liquidity, case when a.type in ('savings','investments') then 'reserve' else 'spendable' end) = 'spendable'
     ), eligible as (
       select u.id, u.name, s.account_id from member_transfer_settings s
       join users u on u.id = s.user_id and u.group_id = s.group_id
       join accounts a on a.id = s.account_id and a.group_id = s.group_id
-      where s.group_id = ${group}::uuid and a.user_ids = array[u.id]
+      where s.group_id = ${group}::uuid and a.archived_at is null and a.user_ids = array[u.id]
         and coalesce(a.liquidity, case when a.type in ('savings','investments') then 'reserve' else 'spendable' end) = 'spendable'
     )
     select (select coalesce(jsonb_agg(own order by name, id), '[]'::jsonb) from own) own_accounts,

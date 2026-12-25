@@ -8,6 +8,7 @@ import {
   ModalCheckboxField,
   ModalMultiSelectField,
   ModalRadioField,
+  ModalSelectField,
   ModalTextField,
   formModalStyles as s,
 } from '@/components/form';
@@ -21,6 +22,7 @@ interface AccountFormFieldsProps {
   shouldDisableUserField: boolean;
   isSubmitting: boolean;
   isEditMode: boolean;
+  canRecover?: boolean;
 }
 
 export function AccountFormFields({
@@ -30,6 +32,7 @@ export function AccountFormFields({
   shouldDisableUserField,
   isSubmitting,
   isEditMode,
+  canRecover = false,
 }: AccountFormFieldsProps) {
   const t = useTranslations('Accounts.FormModal');
   const { control, getFieldState, setValue, watch } = form;
@@ -109,6 +112,30 @@ export function AccountFormFields({
           users={groupUsers}
           currentUserId={currentUserId}
           disabled={shouldDisableUserField || isSubmitting}
+        />
+      ) : null}
+
+      {isEditMode && canRecover ? (
+        <ModalSelectField
+          control={control}
+          name="recoveryManagerId"
+          label={t('fields.recovery.label')}
+          hint={t('fields.recovery.hint')}
+          placeholder={t('fields.recovery.none')}
+          options={[
+            { value: 'none', label: t('fields.recovery.none') },
+            ...groupUsers.map((user) => ({ value: user.id, label: user.name ?? '' })),
+          ]}
+          disabled={isSubmitting}
+        />
+      ) : null}
+
+      {isEditMode ? (
+        <ModalCheckboxField
+          control={control}
+          name="relinquishManagement"
+          label={t('fields.relinquish')}
+          disabled={isSubmitting}
         />
       ) : null}
 

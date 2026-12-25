@@ -77,6 +77,11 @@ const a = '00000000-0000-4000-8000-000000000003';
 const b = '00000000-0000-4000-8000-000000000004';
 
 beforeAll(async () => {
+  await db.execute(sql`CREATE TABLE users (
+    id uuid PRIMARY KEY, clerk_id text, group_id uuid, default_account_id uuid,
+    updated_at timestamptz DEFAULT now(), historical_name text, deleted_at timestamptz
+  )`);
+  await db.execute(sql`CREATE TABLE member_transfer_settings (account_id uuid)`);
   await db.execute(sql`CREATE TABLE user_preferences (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
     currency varchar(3) NOT NULL DEFAULT 'EUR', language varchar(5) NOT NULL DEFAULT 'it-IT',
@@ -88,7 +93,7 @@ beforeAll(async () => {
   await db.execute(sql`CREATE TABLE accounts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, type text NOT NULL,
     user_ids uuid[] NOT NULL, group_id uuid NOT NULL, balance numeric(12,2) DEFAULT 0,
-    liquidity text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
+    liquidity text, archived_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
   )`);
   await db.execute(sql`CREATE TABLE transactions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), description text NOT NULL, amount numeric(15,2) NOT NULL,
@@ -124,7 +129,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.execute(
-    sql`DROP TABLE IF EXISTS transactions, accounts, budget_periods, user_preferences CASCADE`
+    sql`DROP TABLE IF EXISTS transactions, accounts, budget_periods, user_preferences, users, member_transfer_settings CASCADE`
   );
   await db.execute(
     sql`DROP FUNCTION IF EXISTS fail_account_delete(), fixture_accounts_updated_at(), public.bump_account_balance_version()`
@@ -188,11 +193,12 @@ it('paginates every imported row when created_at timestamps share microseconds',
   expect(new Set(ids).size).toBe(125);
 });
 
-describe('account deletion against PostgreSQL', () => {
+describe('account archival against PostgreSQL', () => {
   it.each(['outgoing', 'incoming'] as const)(
-    'reconciles %s transfers and preserves unrelated rows',
+    'preserves %s transfers and unrelated rows',
     async (direction) => {
       const outgoing = direction === 'outgoing';
+      await AccountsRepository.update(a, { balance: '0' }, db);
       await AccountsRepository.update(b, { balance: outgoing ? '700' : '300' }, db);
       const transfer = await TransactionsRepository.create(
         {
@@ -223,19 +229,16 @@ describe('account deletion against PostgreSQL', () => {
       );
       if (!transfer || !income) throw new Error('Failed to seed transactions');
       await deleteAccountUseCase(a);
-      expect(await AccountsRepository.findById(a)).toBeNull();
-      expect(Number((await AccountsRepository.findById(b))?.balance)).toBe(500);
-      expect(await TransactionsRepository.getById(transfer.id)).toBeNull();
+      expect((await AccountsRepository.findById(a))?.archived_at).toBeTruthy();
+      expect(Number((await AccountsRepository.findById(b))?.balance)).toBe(outgoing ? 700 : 300);
+      expect(await TransactionsRepository.getById(transfer.id)).not.toBeNull();
       expect(await TransactionsRepository.getById(income.id)).not.toBeNull();
-      expect(invalidateTransactionCaches).toHaveBeenCalledWith(
-        expect.objectContaining({ groupId, toAccountId: outgoing ? b : a })
-      );
-      await expect(deleteAccountUseCase(a)).rejects.toThrow('Account not found');
-      expect(Number((await AccountsRepository.findById(b))?.balance)).toBe(500);
+      await expect(deleteAccountUseCase(a)).resolves.toBe(true);
     }
   );
 
-  it('rolls back the ledger and surviving balance if account deletion fails', async () => {
+  it('preserves the ledger and balances if account archival fails', async () => {
+    await AccountsRepository.update(a, { balance: '0' }, db);
     const transfer = await TransactionsRepository.create(
       {
         description: 'Transfer',
@@ -255,7 +258,7 @@ describe('account deletion against PostgreSQL', () => {
       sql`CREATE FUNCTION fail_account_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced delete failure'; END $$`
     );
     await db.execute(
-      sql`CREATE TRIGGER fail_delete BEFORE DELETE ON accounts FOR EACH ROW EXECUTE FUNCTION fail_account_delete()`
+      sql`CREATE TRIGGER fail_delete BEFORE UPDATE OF archived_at ON accounts FOR EACH ROW EXECUTE FUNCTION fail_account_delete()`
     );
     try {
       await expect(deleteAccountUseCase(a)).rejects.toThrow();
@@ -267,6 +270,11 @@ describe('account deletion against PostgreSQL', () => {
     } finally {
       await db.execute(sql`DROP TRIGGER fail_delete ON accounts`);
     }
+  });
+
+  it('rejects archival of a nonzero balance', async () => {
+    await expect(deleteAccountUseCase(a)).rejects.toThrow('ACCOUNT_BALANCE_NOT_ZERO');
+    expect((await AccountsRepository.findById(a))?.archived_at).toBeNull();
   });
 });
 

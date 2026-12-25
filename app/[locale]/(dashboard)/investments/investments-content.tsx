@@ -12,7 +12,7 @@ import { investmentViewHref } from '@/features/investments/utils/investment-view
 import { parseAccountsReturnTo } from '@/features/accounts/utils/accounts-return';
 import { usePageHeader } from '@/hooks/use-page-header';
 import UserSelector from '@/components/shared/user-selector';
-import { PageTabsSticky } from '@/components/shared/page-tabs';
+import { PageTabsSticky, PageTabPanel } from '@/components/shared/page-tabs';
 import { User } from '@/lib';
 import { PersonalInvestmentTab } from '@/features/investments/components/personal-investment-tab';
 import { stitchInvestments } from '@/styles/home-design-foundation';
@@ -126,22 +126,27 @@ export default function InvestmentsContent({
       />
 
       <HomeDashboardMain id="main-investments">
-        {activeTab === 'sandbox' ? (
-          <div className={stitchInvestments.mainStack}>
-            <Suspense fallback={<SimulatorLoading />}>
-              <SandboxForecastTab />
-            </Suspense>
-          </div>
-        ) : (
-          <div className={stitchInvestments.mainStack}>
-            <PersonalInvestmentTab
-              summary={summary}
-              marketDataUpdatedAt={marketDataUpdatedAt}
-              holdings={holdings}
-              analysisHref={analysisHref}
-            />
-          </div>
-        )}
+        <PageTabPanel
+          value="sandbox"
+          active={activeTab === 'sandbox'}
+          className={stitchInvestments.mainStack}
+        >
+          <Suspense fallback={<SimulatorLoading />}>
+            <SandboxForecastTab />
+          </Suspense>
+        </PageTabPanel>
+        <PageTabPanel
+          value="personal"
+          active={activeTab === 'personal'}
+          className={stitchInvestments.mainStack}
+        >
+          <PersonalInvestmentTab
+            summary={summary}
+            marketDataUpdatedAt={marketDataUpdatedAt}
+            holdings={holdings}
+            analysisHref={analysisHref}
+          />
+        </PageTabPanel>
       </HomeDashboardMain>
       <PageFab
         onClick={() => openModal('investment')}

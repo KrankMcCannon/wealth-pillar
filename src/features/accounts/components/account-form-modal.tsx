@@ -37,6 +37,8 @@ type AccountPayload = {
   type: Account['type'];
   liquidity: AccountLiquidity;
   user_ids: string[];
+  recoveryManagerId?: string | undefined;
+  relinquishManagement?: boolean | undefined;
   isDefault: boolean;
 };
 
@@ -83,7 +85,7 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
         name: account.name,
         type: account.type,
         liquidity: resolveAccountLiquidity(account),
-        user_ids: account.user_ids.length > 0 ? account.user_ids : [currentUser.id],
+        user_ids: account.user_ids,
         isDefault: currentUser.default_account_id === account.id,
       };
     },
@@ -110,6 +112,8 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
       type: data.type,
       liquidity: data.liquidity,
       user_ids: data.user_ids,
+      recoveryManagerId: data.recoveryManagerId,
+      relinquishManagement: data.relinquishManagement,
       isDefault: data.isDefault,
     }),
     []
@@ -237,6 +241,10 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
           type: payload.type,
           liquidity: payload.liquidity,
           user_ids: payload.user_ids,
+          ...(payload.recoveryManagerId && payload.recoveryManagerId !== 'none'
+            ? { recoveryManagerId: payload.recoveryManagerId }
+            : {}),
+          ...(payload.relinquishManagement ? { relinquishManagement: true } : {}),
         },
         payload.isDefault,
         locale,
@@ -346,6 +354,7 @@ function AccountFormModal({ isOpen, onClose, editId }: Readonly<AccountFormModal
         <AccountFormFields
           form={form}
           isEditMode={isEditMode}
+          canRecover={currentUser.role === 'admin'}
           groupUsers={groupUsers}
           currentUserId={currentUser.id}
           shouldDisableUserField={shouldDisableUserField}

@@ -1,3 +1,9 @@
+import { clerkIdentityHash } from './clerk-identity-lock';
+import { sql } from 'drizzle-orm';
+import { transactionContext } from '@/server/db/transaction-context';
+import { financialTransaction } from '@/server/repositories/db-executor';
+import { AccountsRepository } from '@/server/repositories/accounts.repository';
+import { invalidateAccountCaches } from '@/lib/utils/cache-utils';
 import { UsersRepository } from '@/server/repositories/users.repository';
 import { cached } from '@/lib/cache';
 import { cacheOptions } from '@/lib/cache/config';
@@ -22,6 +28,10 @@ export async function getUserByIdUseCase(userId: string): Promise<User | null> {
 }
 
 export async function getUserByClerkIdUseCase(clerkId: string): Promise<User | null> {
+  if (transactionContext.getStore()) {
+    const user = await UsersRepository.findByClerkId(clerkId);
+    return user ? (serialize(user) as unknown as User) : null;
+  }
   const getCachedUser = cached(
     async () => await UsersRepository.findByClerkId(clerkId),
     userCacheKeys.byClerkId(clerkId),
@@ -54,14 +64,11 @@ export async function ensureClerkIdentityStubUseCase(params: {
 
   const emailOwner = await UsersRepository.findByEmail(email);
   if (emailOwner) {
-    console.warn('[ensureClerkIdentityStub] Email already registered for another user', {
-      clerkId,
-      email,
-    });
+    console.warn(JSON.stringify({ event: 'clerk.identity.email_conflict' }));
     return null;
   }
 
-  const user = await UsersRepository.create({
+  const user = await createUserUseCase({
     id: crypto.randomUUID(),
     clerk_id: clerkId,
     email,
@@ -77,7 +84,7 @@ export async function ensureClerkIdentityStubUseCase(params: {
 
   invalidateUserCaches({ userId: user.id, clerkId, groupId: user.group_id });
 
-  return serialize(user) as unknown as User;
+  return user;
 }
 
 export async function createUserUseCase(data: UserInsert): Promise<User> {
@@ -86,7 +93,14 @@ export async function createUserUseCase(data: UserInsert): Promise<User> {
     created_at: data.created_at ? new Date(data.created_at) : undefined,
     updated_at: data.updated_at ? new Date(data.updated_at) : undefined,
   };
-  const user = await UsersRepository.create(userInsert);
+  const user = await financialTransaction(async (tx) => {
+    if (userInsert.clerk_id) {
+      const hash = clerkIdentityHash(userInsert.clerk_id);
+      await UsersRepository.lockIdentity(hash, tx);
+      if (await UsersRepository.isRetiredIdentity(hash, tx)) throw new Error('IDENTITY_RETIRED');
+    }
+    return UsersRepository.create(userInsert);
+  });
   if (!user) throw new Error('Failed to create user');
 
   invalidateUserCaches({ userId: user.id, clerkId: user.clerk_id, groupId: user.group_id });
@@ -115,42 +129,30 @@ export async function updateUserUseCase(userId: string, data: Partial<UserInsert
 }
 
 export async function deleteUserUseCase(userId: string): Promise<void> {
-  const user = await UsersRepository.findById(userId);
-  if (!user) {
-    throw new Error('User not found');
-  }
-
-  // Sequential deletion (previously handled by UserService)
-  const { deleteBudgetsByUserUseCase } = await import('../budgets/delete-budget.use-case');
-  const { deleteTransactionsByUserUseCase } =
-    await import('../transactions/delete-transaction.use-case');
-  const { getAccountsByUserUseCase, deleteAccountUseCase, updateAccountUseCase } =
-    await import('../accounts/account.use-cases');
-
-  // 1. Delete budgets
-  await deleteBudgetsByUserUseCase(userId);
-
-  // 2. Delete transactions
-  await deleteTransactionsByUserUseCase(userId);
-
-  // 3. Handle accounts
-  const accounts = await getAccountsByUserUseCase(userId);
-  if (accounts) {
-    for (const account of accounts) {
-      if (account.user_ids.length === 1 && account.user_ids[0] === userId) {
-        await deleteAccountUseCase(account.id);
-      } else {
-        const newUserIds = account.user_ids.filter((id) => id !== userId);
-        await updateAccountUseCase(account.id, { user_ids: newUserIds });
-      }
+  await financialTransaction(async (tx) => {
+    const initial = await UsersRepository.findById(userId, tx);
+    if (!initial || initial.deleted_at) return;
+    const hash = clerkIdentityHash(initial.clerk_id ?? 'local:' + initial.id);
+    await UsersRepository.lockIdentity(hash, tx);
+    if (initial.group_id) {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${'financial-commands:' + initial.group_id}::text,0::bigint))`
+      );
     }
-  }
-
-  // 4. Delete user record
-  await UsersRepository.delete(userId);
-
-  // Invalidate cache
-  invalidateUserCaches({ userId, clerkId: user.clerk_id, groupId: user.group_id });
+    const user = await UsersRepository.lockById(userId, tx);
+    if (!user || user.deleted_at) return;
+    if (user.group_id !== initial.group_id || user.clerk_id !== initial.clerk_id)
+      throw new Error('IDENTITY_CHANGED');
+    const accounts = await AccountsRepository.findAllForMember(userId, tx);
+    await UsersRepository.retireIdentity(userId, user.group_id, hash, user.name, tx);
+    for (const account of accounts)
+      invalidateAccountCaches({
+        accountId: account.id,
+        groupId: account.group_id,
+        userIds: account.user_ids,
+      });
+    invalidateUserCaches({ userId, clerkId: user.clerk_id, groupId: user.group_id });
+  });
 }
 
 export async function getUserByEmailUseCase(email: string): Promise<User | null> {

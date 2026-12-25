@@ -52,9 +52,9 @@ describe('parseBudgetsSnapshot', () => {
 });
 
 describe('snapshotNeedsLiveCopy', () => {
-  it('is true for missing or empty snapshots, false when envelopes exist', () => {
+  it('distinguishes a missing snapshot from an intentionally empty one', () => {
     expect(snapshotNeedsLiveCopy(null)).toBe(true);
-    expect(snapshotNeedsLiveCopy([])).toBe(true);
+    expect(snapshotNeedsLiveCopy([])).toBe(false);
     expect(snapshotNeedsLiveCopy([snap])).toBe(false);
   });
 });

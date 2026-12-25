@@ -1,3 +1,6 @@
+import { TransactionsRepository } from '@/server/repositories/transactions.repository';
+import { UsersRepository } from '@/server/repositories/users.repository';
+import { invalidateUserCaches } from '@/lib/utils/cache-utils';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { serialize } from '@/lib/utils/serializer';
 import { cached } from '@/lib/cache';
@@ -9,9 +12,7 @@ import {
   validateRequiredString,
   validateNonEmptyArray,
 } from '@/lib/utils/validation-utils';
-import { invalidateAccountCaches, invalidateTransactionCaches } from '@/lib/utils/cache-utils';
-import { TransactionsRepository } from '@/server/repositories/transactions.repository';
-import { computeExactBalanceDeltas } from '@/server/use-cases/transactions/transaction-balance-delta.core';
+import { invalidateAccountCaches } from '@/lib/utils/cache-utils';
 import type { Account, AccountLiquidity } from '@/lib/types';
 import { defaultLiquidityForType } from '@/lib/utils/account-classification';
 
@@ -29,6 +30,8 @@ export interface UpdateAccountInput {
   type?: Account['type'];
   liquidity?: AccountLiquidity | null;
   user_ids?: string[];
+  recoveryManagerId?: string;
+  relinquishManagement?: boolean;
 }
 
 function serializeAccountRow(account: Account): Account {
@@ -59,7 +62,7 @@ export const getAccountsByUserUseCase = async (userId: string): Promise<Account[
   if (!userId?.trim()) throw new Error('User ID is required');
 
   const accounts = await AccountsRepository.findByUser(userId);
-  return serialize(accounts.map(serializeAccountRow));
+  return serialize(accounts.filter((a) => !a.archived_at).map(serializeAccountRow));
 };
 
 export const getAccountsByGroupUseCase = async (groupId: string): Promise<Account[]> => {
@@ -68,7 +71,7 @@ export const getAccountsByGroupUseCase = async (groupId: string): Promise<Accoun
   const getCachedAccounts = cached(
     async () => {
       const accounts = await AccountsRepository.findByGroup(groupId);
-      return serialize(accounts.map((a) => serializeAccountRow(a)));
+      return serialize(accounts.filter((a) => !a.archived_at).map(serializeAccountRow));
     },
     accountCacheKeys.byGroup(groupId),
     cacheOptions.accountsByGroup(groupId)
@@ -103,8 +106,8 @@ export const createAccountUseCase = async (data: CreateAccountInput): Promise<Ac
 
   const liquidity = data.liquidity ?? defaultLiquidityForType(data.type);
 
-  const account = await financialTransaction((tx) =>
-    AccountsRepository.create(
+  const account = await financialTransaction(async (tx) => {
+    const created = await AccountsRepository.create(
       {
         ...(data.id !== undefined && { id: data.id }),
         name,
@@ -116,8 +119,10 @@ export const createAccountUseCase = async (data: CreateAccountInput): Promise<Ac
         updated_at: now,
       },
       tx
-    )
-  );
+    );
+    await AccountsRepository.replaceManagers(created.id, data.group_id, data.user_ids, tx);
+    return created;
+  });
 
   if (!account) throw new Error('Failed to create account');
 
@@ -132,7 +137,8 @@ export const createAccountUseCase = async (data: CreateAccountInput): Promise<Ac
 
 export const updateAccountUseCase = async (
   accountId: string,
-  data: UpdateAccountInput
+  data: UpdateAccountInput,
+  managerIds?: string[]
 ): Promise<Account> => {
   validateId(accountId, 'Account ID');
 
@@ -146,16 +152,28 @@ export const updateAccountUseCase = async (
     updatePayload.liquidity = defaultLiquidityForType(data.type);
   }
 
-  const account = await financialTransaction((tx) =>
-    AccountsRepository.update(accountId, updatePayload, tx)
-  );
+  let previousIds: string[] = [];
+  const account = await financialTransaction(async (tx) => {
+    const previous = await AccountsRepository.findByIdForUpdate(accountId, tx);
+    if (!previous || previous.archived_at) throw new Error('Account not found');
+    previousIds = previous.user_ids;
+    const updated = await AccountsRepository.update(accountId, updatePayload, tx);
+    if (managerIds !== undefined)
+      await AccountsRepository.replaceManagers(accountId, previous.group_id, managerIds, tx);
+    if (data.user_ids !== undefined) {
+      const cleared = await UsersRepository.clearAccountDefaults(accountId, data.user_ids, tx);
+      for (const user of cleared)
+        invalidateUserCaches({ userId: user.id, clerkId: user.clerk_id, groupId: user.group_id });
+    }
+    return updated;
+  });
 
   if (!account) throw new Error('Failed to update account');
 
   invalidateAccountCaches({
     accountId,
     groupId: account.group_id ?? undefined,
-    userIds: account.user_ids,
+    userIds: [...previousIds, ...account.user_ids],
   });
 
   return serialize(serializeAccountRow(account));
@@ -192,45 +210,25 @@ export const recalculateAccountBalanceUseCase = async (accountId: string): Promi
 export const deleteAccountUseCase = async (accountId: string): Promise<boolean> => {
   validateId(accountId, 'Account ID');
 
-  const { account, removed } = await financialTransaction(async (tx) => {
-    const account = await AccountsRepository.findById(accountId, tx);
-    if (!account) throw new Error('Account not found');
-
-    // RETURNING gives the exact rows removed, so concurrent deletes cannot reverse them twice.
-    const removed = await TransactionsRepository.deleteByAccount(accountId, tx);
-    const deltas = new Map<string, bigint>();
-    for (const row of removed) {
-      for (const [id, delta] of computeExactBalanceDeltas(row, -1)) {
-        if (id !== accountId) deltas.set(id, (deltas.get(id) ?? BigInt(0)) + delta);
-      }
-    }
-    for (const [id, delta] of [...deltas].sort(([a], [b]) => a.localeCompare(b))) {
-      await TransactionsRepository.updateAccountBalance(id, delta, tx);
-    }
-    if (!(await AccountsRepository.delete(accountId, tx))) throw new Error('Account not found');
-    return { account, removed };
+  const account = await financialTransaction(async (tx) => {
+    const current = await AccountsRepository.findByIdForUpdate(accountId, tx);
+    if (!current) throw new Error('Account not found');
+    if (current.archived_at) return current;
+    if (current.balance == null || Number(current.balance) !== 0)
+      throw new Error('ACCOUNT_BALANCE_NOT_ZERO');
+    const archived = await AccountsRepository.update(accountId, { archived_at: new Date() }, tx);
+    if (!archived) throw new Error('Account not found');
+    const cleared = await UsersRepository.clearAccountDefaults(accountId, [], tx);
+    for (const user of cleared)
+      invalidateUserCaches({ userId: user.id, clerkId: user.clerk_id, groupId: user.group_id });
+    await AccountsRepository.clearTransferConsent(accountId, tx);
+    return archived;
   });
-
-  const affected = new Map(
-    removed.map((row) => [
-      JSON.stringify([row.group_id, row.account_id, row.to_account_id, row.user_id]),
-      row,
-    ])
-  );
-  for (const row of affected.values()) {
-    invalidateTransactionCaches({
-      groupId: row.group_id ?? account.group_id,
-      accountId: row.account_id,
-      toAccountId: row.to_account_id,
-      userId: row.user_id,
-    });
-  }
 
   invalidateAccountCaches({
     accountId,
-    groupId: account.group_id ?? undefined,
+    groupId: account.group_id,
     userIds: account.user_ids,
   });
-
   return true;
 };
