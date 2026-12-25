@@ -234,6 +234,33 @@ function TransactionFormModal({ isOpen, onClose, editId }: Readonly<TransactionF
   const rollbackUpdateOptimisticStore = useOptimisticTransactionStore(
     (state) => state.rollbackUpdateOptimistic
   );
+  const reconcileConcurrentUpdates = (id: string) => {
+    const operations = useOptimisticTransactionStore.getState().updated[id]?.operations;
+    if (!operations || operations.length < 2 || operations.some((op) => op.status !== 'committed'))
+      return;
+    const operationIds = operations.map((op) => op.id);
+    const refreshWithoutProjection = () => {
+      const store = useOptimisticTransactionStore.getState();
+      const current = store.updated[id]?.operations;
+      if (
+        current?.length === operationIds.length &&
+        current.every((operation, index) => operation.id === operationIds[index])
+      ) {
+        for (const operationId of operationIds) store.rollbackUpdateOptimistic(id, operationId);
+      }
+      router.refresh();
+    };
+    withDeadline(getTransactionByIdAction(id, true))
+      .then((result) => {
+        if (result.data) {
+          useOptimisticTransactionStore
+            .getState()
+            .reconcileUpdateOptimistic(id, operationIds, result.data);
+          router.refresh();
+        } else refreshWithoutProjection();
+      })
+      .catch(refreshWithoutProjection);
+  };
   const applyDeleteOptimisticStore = useOptimisticTransactionStore(
     (state) => state.applyDeleteOptimistic
   );
@@ -380,13 +407,12 @@ function TransactionFormModal({ isOpen, onClose, editId }: Readonly<TransactionF
     applyUpdateOptimistic: (id, payload) => {
       const overlay = useOptimisticTransactionStore.getState();
       const original =
-        seedTransaction?.id === id
-          ? seedTransaction
-          : (overlay.updated[id]?.original ?? overlay.updated[id]?.transaction ?? null);
+        overlay.updated[id]?.transaction ?? (seedTransaction?.id === id ? seedTransaction : null);
       const optimistic = original
         ? buildOptimisticTransactionFromOriginal(original, payload)
         : { ...buildOptimisticTransaction(payload, id), id };
-      applyUpdateOptimisticStore(id, optimistic, original ?? optimistic);
+      const balanceId = getTempId('balance-edit');
+      applyUpdateOptimisticStore(id, optimistic, original ?? optimistic, balanceId);
       const deltas = original
         ? getTransactionBalanceDeltas(original, -1)
         : new Map<string, number>();
@@ -394,19 +420,20 @@ function TransactionFormModal({ isOpen, onClose, editId }: Readonly<TransactionF
         for (const [accountId, delta] of getTransactionBalanceDeltas(optimistic, 1)) {
           deltas.set(accountId, (deltas.get(accountId) ?? 0) + delta);
         }
-      const balanceId = getTempId('balance-edit');
       beginBalanceMutation(balanceId, Object.fromEntries(deltas));
       return { kind: 'update' as const, editId: id, balanceId };
     },
     commitUpdate: (handle, result) => {
       if (!handle || handle.kind !== 'update') return;
-      commitUpdateOptimisticStore(handle.editId, result);
+      commitUpdateOptimisticStore(handle.editId, result, handle.balanceId);
       finishBalanceMutation(handle.balanceId, result);
+      reconcileConcurrentUpdates(handle.editId);
     },
     rollbackUpdate: (handle, _error) => {
       if (!handle || handle.kind !== 'update') return;
-      rollbackUpdateOptimisticStore(handle.editId);
+      rollbackUpdateOptimisticStore(handle.editId, handle.balanceId);
       finishBalanceMutation(handle.balanceId);
+      reconcileConcurrentUpdates(handle.editId);
     },
     getSuccessToast,
     errorToast: { title: t('toast.errorTitle') },

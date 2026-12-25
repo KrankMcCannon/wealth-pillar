@@ -109,9 +109,16 @@ export async function getUsedCategoryKeysByGroupUseCase(groupId: string): Promis
 
 export async function getTransactionByIdUseCase(
   transactionId: string,
-  scope?: TransactionScope
+  scope?: TransactionScope,
+  fresh = false
 ): Promise<Transaction> {
   if (!transactionId?.trim()) throw new Error('Transaction ID is required');
+
+  if (fresh) {
+    const transaction = await TransactionsRepository.getById(transactionId, scope);
+    if (!transaction) throw new Error('Transaction not found');
+    return serialize({ ...transaction, amount: Number(transaction.amount) }) as Transaction;
+  }
 
   const cacheKey = [
     'transaction',

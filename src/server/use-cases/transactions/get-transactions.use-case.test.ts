@@ -47,3 +47,16 @@ it('does not reuse an expense-only ledger for an income query', async () => {
   await getTransactionsByUserUseCase('owner', { type: 'income' });
   expect(TransactionsRepository.getByUser).toHaveBeenCalledTimes(2);
 });
+
+it('reads the scoped repository directly for reconciliation', async () => {
+  const row = { id: 'tx', user_id: 'owner', group_id: 'group', amount: '10' } as NonNullable<
+    Awaited<ReturnType<typeof TransactionsRepository.getById>>
+  >;
+  vi.mocked(TransactionsRepository.getById)
+    .mockResolvedValueOnce(row)
+    .mockResolvedValueOnce({ ...row, amount: '20' });
+  const scope = { groupId: 'group', userId: 'owner' };
+  expect((await getTransactionByIdUseCase('tx', scope)).amount).toBe(10);
+  expect((await getTransactionByIdUseCase('tx', scope, true)).amount).toBe(20);
+  expect(TransactionsRepository.getById).toHaveBeenLastCalledWith('tx', scope);
+});

@@ -18,5 +18,5 @@ export function formatLocaleMediumDate(isoLike: string | undefined, locale: stri
   const head = isoLike.split(/\s+/)[0] ?? isoLike;
   const d = new Date(head);
   if (Number.isNaN(d.getTime())) return head;
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(d);
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(d);
 }

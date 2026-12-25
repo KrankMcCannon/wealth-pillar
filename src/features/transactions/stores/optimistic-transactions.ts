@@ -17,6 +17,25 @@ export interface OptimisticUpdateEntry {
   transaction: Transaction;
   original: Transaction;
   status: OptimisticEntryStatus;
+  operations?: UpdateOperation[];
+}
+
+interface UpdateOperation {
+  id: string;
+  transaction: Transaction;
+  original: Transaction;
+  status: OptimisticEntryStatus;
+}
+
+function updateProjection(operations: UpdateOperation[]): OptimisticUpdateEntry | undefined {
+  const latest = operations.at(-1);
+  if (!latest) return undefined;
+  return {
+    transaction: latest.transaction,
+    original: operations[0]!.original,
+    status: latest.status,
+    operations,
+  };
 }
 
 export interface OptimisticDeleteEntry {
@@ -40,9 +59,15 @@ interface OptimisticTransactionState extends OptimisticOverlayState {
   addOptimistic: (transaction: Transaction, tempId: string) => void;
   commitOptimistic: (tempId: string, transaction: Transaction) => void;
   rollbackOptimistic: (tempId: string) => void;
-  applyUpdateOptimistic: (id: string, transaction: Transaction, original: Transaction) => void;
-  commitUpdateOptimistic: (id: string, transaction: Transaction) => void;
-  rollbackUpdateOptimistic: (id: string) => void;
+  applyUpdateOptimistic: (
+    id: string,
+    transaction: Transaction,
+    original: Transaction,
+    operationId?: string
+  ) => void;
+  commitUpdateOptimistic: (id: string, transaction: Transaction, operationId?: string) => void;
+  rollbackUpdateOptimistic: (id: string, operationId?: string) => void;
+  reconcileUpdateOptimistic: (id: string, operationIds: string[], transaction: Transaction) => void;
   applyDeleteOptimistic: (id: string, original: Transaction) => void;
   commitDeleteOptimistic: (id: string) => void;
   rollbackDeleteOptimistic: (id: string) => void;
@@ -86,42 +111,74 @@ export const useOptimisticTransactionStore = create<OptimisticTransactionState>(
           'optimistic/rollback'
         ),
 
-      applyUpdateOptimistic: (id, transaction, original) =>
+      applyUpdateOptimistic: (id, transaction, original, operationId = getTempId('edit')) =>
         set(
-          (state) => ({
-            updated: {
-              ...state.updated,
-              [id]: { transaction, original, status: 'pending' },
-            },
-          }),
+          (state) => {
+            const previous = state.updated[id]?.operations ?? [];
+            const entry = updateProjection([
+              ...previous,
+              { id: operationId, transaction, original, status: 'pending' },
+            ])!;
+            return { updated: { ...state.updated, [id]: entry } };
+          },
           false,
           'optimistic/applyUpdate'
         ),
 
-      commitUpdateOptimistic: (id, transaction) =>
+      commitUpdateOptimistic: (id, transaction, operationId) =>
         set(
           (state) => {
             const entry = state.updated[id];
             if (!entry) return state;
-            return {
-              updated: {
-                ...state.updated,
-                [id]: { ...entry, transaction, status: 'committed' as const },
-              },
-            };
+            const operations = entry.operations ?? [];
+            const target = operationId ?? operations.at(-1)?.id;
+            const next = updateProjection(
+              operations.map((operation) =>
+                operation.id === target
+                  ? { ...operation, transaction, status: 'committed' as const }
+                  : operation
+              )
+            );
+            return next ? { updated: { ...state.updated, [id]: next } } : state;
           },
           false,
           'optimistic/commitUpdate'
         ),
 
-      rollbackUpdateOptimistic: (id) =>
+      rollbackUpdateOptimistic: (id, operationId) =>
         set(
           (state) => {
+            const entry = state.updated[id];
+            if (!entry) return state;
+            const operations = entry.operations ?? [];
+            const target = operationId ?? operations.at(-1)?.id;
+            const next = updateProjection(
+              operations.filter((operation) => operation.id !== target)
+            );
             const { [id]: _removed, ...updated } = state.updated;
-            return { updated };
+            return { updated: next ? { ...updated, [id]: next } : updated };
           },
           false,
           'optimistic/rollbackUpdate'
+        ),
+
+      reconcileUpdateOptimistic: (id, operationIds, transaction) =>
+        set(
+          (state) => {
+            const operations = state.updated[id]?.operations;
+            if (
+              !operations?.length ||
+              operations.some((operation) => operation.status !== 'committed') ||
+              operations.length !== operationIds.length ||
+              operations.some((operation, index) => operation.id !== operationIds[index])
+            )
+              return state;
+            const last = operations.at(-1)!;
+            const entry = updateProjection([{ ...last, transaction }])!;
+            return { updated: { ...state.updated, [id]: entry } };
+          },
+          false,
+          'optimistic/reconcileUpdate'
         ),
 
       applyDeleteOptimistic: (id, original) =>
@@ -171,7 +228,15 @@ export const useOptimisticTransactionStore = create<OptimisticTransactionState>(
             const updated = Object.fromEntries(
               Object.entries(state.updated).filter(([id, entry]) => {
                 const server = serverById.get(id);
-                return !(server && serverReflectsOptimistic(server, entry.transaction));
+                const hasPending = entry.operations?.some(
+                  (operation) => operation.status === 'pending'
+                );
+                return !(
+                  server &&
+                  !hasPending &&
+                  (entry.operations?.length ?? 0) <= 1 &&
+                  serverReflectsOptimistic(server, entry.transaction)
+                );
               })
             );
             const deleted = Object.fromEntries(
@@ -200,6 +265,12 @@ export const useOptimisticTransactionStore = create<OptimisticTransactionState>(
 );
 
 export function serverReflectsOptimistic(server: Transaction, optimistic: Transaction): boolean {
+  const day = (value: Transaction['date']) =>
+    value instanceof Date
+      ? Number.isNaN(value.getTime())
+        ? ''
+        : value.toISOString().slice(0, 10)
+      : value.slice(0, 10);
   return (
     server.type === optimistic.type &&
     server.user_id === optimistic.user_id &&
@@ -207,7 +278,8 @@ export function serverReflectsOptimistic(server: Transaction, optimistic: Transa
     (server.to_account_id ?? null) === (optimistic.to_account_id ?? null) &&
     Number(server.amount) === Number(optimistic.amount) &&
     server.description === optimistic.description &&
-    server.category === optimistic.category
+    server.category === optimistic.category &&
+    day(server.date) === day(optimistic.date)
   );
 }
 

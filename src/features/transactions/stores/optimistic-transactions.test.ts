@@ -208,7 +208,7 @@ describe('useOptimisticTransactionStore', () => {
     ).toBe('Updated');
   });
 
-  it('drops a pending transfer overlay once the server already has the conversion', () => {
+  it('keeps a pending operation until its own result is confirmed', () => {
     const original = tx('real-1');
     const optimistic = tx('real-1', {
       type: 'transfer',
@@ -221,7 +221,69 @@ describe('useOptimisticTransactionStore', () => {
     expect(useOptimisticTransactionStore.getState().updated['real-1']?.status).toBe('pending');
 
     useOptimisticTransactionStore.getState().pruneCommitted([optimistic]);
+    expect(useOptimisticTransactionStore.getState().updated['real-1']?.status).toBe('pending');
+    useOptimisticTransactionStore.getState().commitUpdateOptimistic('real-1', optimistic);
+    useOptimisticTransactionStore.getState().pruneCommitted([optimistic]);
     expect(useOptimisticTransactionStore.getState().updated['real-1']).toBeUndefined();
+  });
+
+  it('does not undo a later successful edit when an earlier edit fails', () => {
+    const store = useOptimisticTransactionStore.getState();
+    const original = tx('real-1');
+    const first = tx('real-1', { amount: 20 });
+    const second = tx('real-1', { amount: 30 });
+    store.applyUpdateOptimistic('real-1', first, original, 'A');
+    store.applyUpdateOptimistic('real-1', second, first, 'B');
+    store.commitUpdateOptimistic('real-1', second, 'B');
+    store.rollbackUpdateOptimistic('real-1', 'A');
+    expect(useOptimisticTransactionStore.getState().updated['real-1']?.transaction.amount).toBe(30);
+    store.pruneCommitted([second]);
+    expect(useOptimisticTransactionStore.getState().updated['real-1']).toBeUndefined();
+  });
+
+  it('restores a committed earlier edit when a later edit fails', () => {
+    const store = useOptimisticTransactionStore.getState();
+    const original = tx('real-1');
+    const first = tx('real-1', { amount: 20 });
+    store.applyUpdateOptimistic('real-1', first, original, 'A');
+    store.applyUpdateOptimistic('real-1', tx('real-1', { amount: 30 }), first, 'B');
+    store.commitUpdateOptimistic('real-1', first, 'A');
+    store.rollbackUpdateOptimistic('real-1', 'B');
+    expect(useOptimisticTransactionStore.getState().updated['real-1']).toMatchObject({
+      transaction: first,
+      status: 'committed',
+    });
+  });
+
+  it('reconciles concurrent commits against the authoritative server result', () => {
+    const store = useOptimisticTransactionStore.getState();
+    const original = tx('real-1');
+    const first = tx('real-1', { amount: 20, updated_at: '2024-06-01T10:00:02Z' });
+    const second = tx('real-1', { amount: 30, updated_at: '2024-06-01T10:00:01Z' });
+    store.applyUpdateOptimistic('real-1', first, original, 'A');
+    store.applyUpdateOptimistic('real-1', second, first, 'B');
+    store.commitUpdateOptimistic('real-1', second, 'B');
+    store.commitUpdateOptimistic('real-1', first, 'A');
+    store.pruneCommitted([second]);
+    store.reconcileUpdateOptimistic('real-1', ['A', 'B'], first);
+    expect(useOptimisticTransactionStore.getState().updated['real-1']?.transaction).toEqual(first);
+    store.pruneCommitted([first]);
+    expect(useOptimisticTransactionStore.getState().updated['real-1']).toBeUndefined();
+  });
+
+  it('ignores a reconciliation response after another edit starts', () => {
+    const store = useOptimisticTransactionStore.getState();
+    const original = tx('real-1');
+    const first = tx('real-1', { amount: 20 });
+    const second = tx('real-1', { amount: 30 });
+    const third = tx('real-1', { amount: 40 });
+    store.applyUpdateOptimistic('real-1', first, original, 'A');
+    store.applyUpdateOptimistic('real-1', second, first, 'B');
+    store.commitUpdateOptimistic('real-1', first, 'A');
+    store.commitUpdateOptimistic('real-1', second, 'B');
+    store.applyUpdateOptimistic('real-1', third, second, 'C');
+    store.reconcileUpdateOptimistic('real-1', ['A', 'B'], first);
+    expect(useOptimisticTransactionStore.getState().updated['real-1']?.transaction).toEqual(third);
   });
 
   it('rolls back pending entries on failure', () => {

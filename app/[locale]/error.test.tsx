@@ -17,3 +17,12 @@ it('invokes the retry callback supplied by Next.js 16.4', () => {
   expect(retry).toHaveBeenCalledTimes(1);
   vi.restoreAllMocks();
 });
+
+it('logs only the correlation digest for route errors', () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = Object.assign(new Error('sensitive detail'), { digest: 'opaque-id' });
+  render(<LocaleError error={error} retry={vi.fn()} />);
+  expect(log).toHaveBeenCalledWith('[TransactionsError]', { digest: 'opaque-id' });
+  expect(screen.queryByText('sensitive detail')).not.toBeInTheDocument();
+  log.mockRestore();
+});
