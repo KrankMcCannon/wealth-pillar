@@ -681,7 +681,9 @@ it('treats search wildcards and backslashes as literal transaction text', async 
     values ('Sconto 50%_a\\b',1,'expense','synthetic_food','2026-11-01',${account},${actorId},${group}),
       ('Sconto 50XXa-b',1,'expense','synthetic_food','2026-11-01',${account},${actorId},${group})`;
   const result = await TransactionsRepository.getByGroup(group, { searchQuery: '50%_a\\b' });
-  expect(result.data.map((row) => row.description)).toEqual(['Sconto 50%_a\\b']);
+  expect(result.data.map((row: { description: string }) => row.description)).toEqual([
+    'Sconto 50%_a\\b',
+  ]);
 });
 
 it('returns bounded activity and keyset pages across null and microsecond timestamps', async () => {
