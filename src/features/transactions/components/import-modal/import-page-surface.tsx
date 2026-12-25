@@ -46,6 +46,24 @@ export function ImportPageSurface({
   }, [busy, hasDraft]);
 
   useEffect(() => {
+    if ((!hasDraft && !busy) || !window.navigation) return;
+    const navigation = window.navigation;
+    function guardTraversal(event: NavigateEvent) {
+      // Only same-document traversals can be cancelled by the page. Full
+      // document exits are covered by beforeunload.
+      if (
+        event.navigationType !== 'traverse' ||
+        !event.destination.sameDocument ||
+        !event.cancelable
+      )
+        return;
+      if (busy || (hasDraft && !window.confirm(t('page.discard')))) event.preventDefault();
+    }
+    navigation.addEventListener('navigate', guardTraversal);
+    return () => navigation.removeEventListener('navigate', guardTraversal);
+  }, [busy, hasDraft, t]);
+
+  useEffect(() => {
     if (!hasDraft && !busy) return;
     function guardNavigation(event: MouseEvent) {
       if (

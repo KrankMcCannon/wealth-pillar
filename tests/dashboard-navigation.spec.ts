@@ -7,7 +7,10 @@ test.describe('Dashboard navigation', () => {
   }) => {
     const fixture = readFixture();
     await page.goto(`/it/accounts?user=${fixture.userId}`);
-    await page.getByTestId(`account-card-${fixture.accountId}`).click();
+    await page
+      .getByRole('region', { name: 'Conti quotidiani' })
+      .getByTestId(`account-card-${fixture.accountId}`)
+      .click();
     await expect(page).toHaveURL(
       new RegExp(`/accounts/${fixture.accountId}\\?user=${fixture.userId}`)
     );
@@ -53,7 +56,10 @@ test.describe('Dashboard navigation', () => {
     await page.getByRole('banner').getByRole('link', { name: 'Torna indietro' }).click();
     await expect(page).toHaveURL(new RegExp(`/accounts\\?user=${fixture.userId}`));
 
-    await page.getByTestId(`account-card-${fixture.accountId}`).click();
+    await page
+      .getByRole('region', { name: 'Conti quotidiani' })
+      .getByTestId(`account-card-${fixture.accountId}`)
+      .click();
     await page.getByRole('link', { name: 'Vedi tutti i movimenti', exact: true }).click();
     await expect(page).toHaveURL(/\/transactions\?/);
     await page.goBack();
