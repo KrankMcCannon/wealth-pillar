@@ -9,9 +9,12 @@ function isZipWorkbook(bytes: Uint8Array): boolean {
   return bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b;
 }
 
-export async function readSpreadsheetRows(file: File): Promise<string[][]> {
+export async function readSpreadsheetRows(file: File, signal?: AbortSignal): Promise<string[][]> {
+  signal?.throwIfAborted();
   const XLSX = await import('xlsx');
+  signal?.throwIfAborted();
   const buffer = await file.arrayBuffer();
+  signal?.throwIfAborted();
   const bytes = new Uint8Array(buffer);
   const workbook = isZipWorkbook(bytes)
     ? XLSX.read(buffer, {
@@ -44,8 +47,12 @@ export async function readSpreadsheetRows(file: File): Promise<string[][]> {
   return sheetToRows(matrix);
 }
 
-export async function parseImportFile(file: File): Promise<ParseImportFileResult> {
-  const rows = await readSpreadsheetRows(file);
+export async function parseImportFile(
+  file: File,
+  signal?: AbortSignal
+): Promise<ParseImportFileResult> {
+  const rows = await readSpreadsheetRows(file, signal);
+  signal?.throwIfAborted();
   return parseImportRows(rows, { fileName: file.name });
 }
 

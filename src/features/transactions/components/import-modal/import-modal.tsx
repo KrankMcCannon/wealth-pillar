@@ -172,6 +172,14 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
   const [uploadError, setUploadError] = useState(false);
   const [previewStatus, setPreviewStatus] = useState('all');
   const [previewPage, setPreviewPage] = useState(0);
+  const sessionWork = useRef<AbortController | null>(null);
+  useEffect(() => () => sessionWork.current?.abort(), []);
+  const beginSessionWork = useCallback(() => {
+    sessionWork.current?.abort();
+    const controller = new AbortController();
+    sessionWork.current = controller;
+    return controller.signal;
+  }, []);
   const previewHeadingRef = useRef<HTMLParagraphElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
 
@@ -187,6 +195,7 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
   );
 
   const resetState = useCallback(() => {
+    sessionWork.current?.abort();
     setStep('upload');
     setParseResult(null);
     setPreviewRows([]);
@@ -210,11 +219,13 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
       event.target.value = '';
       if (!file) return;
 
+      const signal = beginSessionWork();
       setIsBusy(true);
       setUploadError(false);
       setFileName(file.name);
       try {
-        const parsed = await parseImportFile(file);
+        const parsed = await parseImportFile(file, signal);
+        if (signal.aborted) return;
         setParseResult(parsed);
         setPreviewRows([]);
         setPreviewPage(0);
@@ -226,103 +237,108 @@ export default function ImportWorkflow(props: Readonly<ImportWorkflowProps>) {
         mappingForm.reset(defaults);
         setStep('mapping');
       } catch {
-        setUploadError(true);
+        if (!signal.aborted) setUploadError(true);
       } finally {
-        setIsBusy(false);
+        if (!signal.aborted) setIsBusy(false);
       }
     },
-    [defaultUserId, mappingForm]
+    [beginSessionWork, defaultUserId, mappingForm]
   );
 
-  const handlePrepare = mappingForm.handleSubmit(async (values) => {
-    if (!parseResult) return;
-    setIsBusy(true);
-    try {
-      const preparedInputs = [];
-      const userByRowId = new Map<string, string>();
-      const categoryHintByRowId = new Map<string, string | undefined>();
+  const handlePrepare = async (event: React.FormEvent<HTMLFormElement>) => {
+    await mappingForm.handleSubmit(async (values) => {
+      if (!parseResult) return;
+      const signal = beginSessionWork();
+      setIsBusy(true);
+      try {
+        const preparedInputs = [];
+        const userByRowId = new Map<string, string>();
+        const categoryHintByRowId = new Map<string, string | undefined>();
 
-      let missingMapping = false;
-      for (const group of parseResult.groups) {
-        const accountField = mappingAccountField(group.productKey);
-        const accountId = values[accountField];
-        const userId = values[mappingUserField(group.productKey)];
-        const mapping = resolveImportAccount(accounts, userId, accountId);
-        if (mapping === 'excluded') continue;
-        if (mapping === 'unassigned' || !accountId || !userId) {
-          mappingForm.setError(
-            accountField,
-            { message: t('mapping.chooseOrExclude') },
-            { shouldFocus: !missingMapping }
-          );
-          missingMapping = true;
-          continue;
+        let missingMapping = false;
+        for (const group of parseResult.groups) {
+          const accountField = mappingAccountField(group.productKey);
+          const accountId = values[accountField];
+          const userId = values[mappingUserField(group.productKey)];
+          const mapping = resolveImportAccount(accounts, userId, accountId);
+          if (mapping === 'excluded') continue;
+          if (mapping === 'unassigned' || !accountId || !userId) {
+            mappingForm.setError(
+              accountField,
+              { message: t('mapping.chooseOrExclude') },
+              { shouldFocus: !missingMapping }
+            );
+            missingMapping = true;
+            continue;
+          }
+
+          for (const row of group.rows) {
+            if (row.amount <= 0) continue;
+            userByRowId.set(row.rowId, userId);
+            categoryHintByRowId.set(row.rowId, row.categoryHint);
+            preparedInputs.push({
+              rowId: row.rowId,
+              account_id: accountId,
+              date: row.date,
+              description: row.description,
+              amount: row.amount,
+              type: row.type,
+              ...(row.rawSource.causale ? { causale: row.rawSource.causale } : {}),
+            });
+          }
         }
 
-        for (const row of group.rows) {
-          if (row.amount <= 0) continue;
-          userByRowId.set(row.rowId, userId);
-          categoryHintByRowId.set(row.rowId, row.categoryHint);
-          preparedInputs.push({
-            rowId: row.rowId,
-            account_id: accountId,
-            date: row.date,
-            description: row.description,
-            amount: row.amount,
-            type: row.type,
-            ...(row.rawSource.causale ? { causale: row.rawSource.causale } : {}),
+        if (missingMapping) return;
+        if (preparedInputs.length === 0) {
+          toast({ title: t('errors.noRows'), variant: 'destructive' });
+          return;
+        }
+
+        const response = await withDeadline(
+          prepareImportAction({
+            group_id: groupId,
+            rows: preparedInputs,
+          })
+        );
+
+        if (signal.aborted) return;
+        if (response.error || !response.data) {
+          toast({
+            title: t('errors.prepareFailed'),
+            description: response.error ?? '',
+            variant: 'destructive',
           });
+          return;
         }
-      }
 
-      if (missingMapping) return;
-      if (preparedInputs.length === 0) {
-        toast({ title: t('errors.noRows'), variant: 'destructive' });
-        return;
-      }
-
-      const response = await withDeadline(
-        prepareImportAction({
-          group_id: groupId,
-          rows: preparedInputs,
-        })
-      );
-
-      if (response.error || !response.data) {
+        const preparedRows: PreviewRow[] = response.data.map((row) => ({
+          ...row,
+          include: row.includeByDefault,
+          category:
+            matchCategoryHint(categoryHintByRowId.get(row.rowId), categories) ??
+            row.suggestedCategory,
+          user_id: userByRowId.get(row.rowId) ?? defaultUserId,
+        }));
+        setPreviewRows((previous) => restorePreviewChoices(preparedRows, previous, categoryKeys));
+        setPreviewPage(0);
+        setStep('preview');
+      } catch (error) {
+        if (signal.aborted) return;
         toast({
           title: t('errors.prepareFailed'),
-          description: response.error ?? '',
+          description:
+            error instanceof ActionTimeoutError
+              ? tStatus('timeout')
+              : error instanceof Error
+                ? error.message
+                : t('errors.generic'),
           variant: 'destructive',
         });
-        return;
+      } finally {
+        if (!signal.aborted) setIsBusy(false);
       }
-
-      const preparedRows: PreviewRow[] = response.data.map((row) => ({
-        ...row,
-        include: row.includeByDefault,
-        category:
-          matchCategoryHint(categoryHintByRowId.get(row.rowId), categories) ??
-          row.suggestedCategory,
-        user_id: userByRowId.get(row.rowId) ?? defaultUserId,
-      }));
-      setPreviewRows((previous) => restorePreviewChoices(preparedRows, previous, categoryKeys));
-      setPreviewPage(0);
-      setStep('preview');
-    } catch (error) {
-      toast({
-        title: t('errors.prepareFailed'),
-        description:
-          error instanceof ActionTimeoutError
-            ? tStatus('timeout')
-            : error instanceof Error
-              ? error.message
-              : t('errors.generic'),
-        variant: 'destructive',
-      });
-    } finally {
-      setIsBusy(false);
-    }
-  });
+    })(event);
+  };
 
   const handleCommit = useCallback(async () => {
     const selected = previewRows.filter((row) => row.include);

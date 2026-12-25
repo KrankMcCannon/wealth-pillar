@@ -17,6 +17,7 @@ vi.mock('next/link', () => ({
 
 vi.mock('@/i18n/routing', () => ({
   usePathname: () => pathnameRef.current,
+  useRouter: () => ({ prefetch: vi.fn() }),
   Link: ({
     children,
     href,
