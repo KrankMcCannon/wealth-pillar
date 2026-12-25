@@ -19,7 +19,9 @@ build e preview isolata.
   f3b1bfe1cf13a40df828fe37c201649947c25bf9 ha superato controlli statici,
   unit test, integrazione PostgreSQL e build. La preview Chromium è fallita
   per un selettore conto con due elementi corrispondenti. Quality è fallito.
-  La PR richiede aggiornamento sulla base corrente e nuova verifica separata.
+  Questa release riprende le versioni proposte sulla base aggiornata,
+  con Vitest 5 e jest-dom 8 coordinati. La smoke suite usa il selettore
+  dell'area conti quotidiani per evitare ambiguità.
 - Per Next.js e Postgres.js sono stati confrontati i tag risolti con le
   [release Next.js](https://github.com/vercel/next.js/releases/tag/v16.4.6) e
   [Postgres.js](https://github.com/porsager/postgres/releases/tag/v4.2.0).
