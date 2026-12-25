@@ -1,5 +1,5 @@
-// eslint-disable-next-line camelcase
-import { experimental_createTheme, shadcn } from '@clerk/themes';
+import { shadcn } from '@clerk/ui/themes';
+import { createTheme } from '@clerk/ui/themes/experimental';
 import type { SignIn, SignUp } from '@clerk/nextjs';
 import type { ComponentProps } from 'react';
 
@@ -10,7 +10,7 @@ type ClerkAppearance = NonNullable<ComponentProps<typeof SignIn>['appearance']> 
  * Overrides on top of shadcn theme.
  * Clerk defaults to iconButton when 3+ OAuth providers are enabled; we force blockButton for readable labels.
  */
-const wealthPillarAuthTheme = experimental_createTheme({
+const wealthPillarAuthTheme = createTheme({
   name: 'wealth-pillar-auth',
   elements: {
     socialButtons: 'grid w-full grid-cols-1 gap-3',
@@ -33,7 +33,7 @@ const wealthPillarAuthTheme = experimental_createTheme({
 
 export const clerkAppearance = {
   theme: [shadcn, wealthPillarAuthTheme] as ClerkAppearance['theme'],
-  layout: {
+  options: {
     socialButtonsPlacement: 'top',
     socialButtonsVariant: 'blockButton',
     shimmer: false,
