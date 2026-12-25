@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AccountsRepository } from '@/server/repositories/accounts.repository';
 import { UsersRepository } from '@/server/repositories/users.repository';
 vi.mock('@/server/repositories/accounts.repository', () => ({
-  AccountsRepository: { findById: vi.fn() },
+  AccountsRepository: {
+    findById: vi.fn(),
+    findAuthorizationRows: async (ids: string[]) =>
+      (await Promise.all(ids.map((id) => AccountsRepository.findById(id)))).filter(Boolean),
+  },
 }));
 vi.mock('@/server/repositories/users.repository', () => ({
   UsersRepository: { findByIds: vi.fn() },

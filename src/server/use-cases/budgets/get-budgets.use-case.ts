@@ -60,9 +60,19 @@ export async function getBudgetsByUserUseCase(
   return budgets || [];
 }
 
-export async function getBudgetsByGroupUseCase(groupId: string): Promise<Budget[]> {
+export async function getBudgetsByGroupUseCase(
+  groupId: string,
+  executor?: DbExecutor
+): Promise<Budget[]> {
   if (!groupId || groupId.trim() === '') {
     throw new Error('Group ID is required');
+  }
+
+  if (executor) {
+    return (await BudgetsRepository.getByGroup(groupId, executor)).map((budget) => ({
+      ...budget,
+      amount: Number(budget.amount),
+    }));
   }
 
   const getCachedBudgets = cached(

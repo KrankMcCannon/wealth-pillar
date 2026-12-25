@@ -86,6 +86,7 @@ export interface Account {
   name: string;
   type: AccountType;
   liquidity?: AccountLiquidity | null;
+  archived_at?: DateString | null;
   user_ids: string[];
   group_id: string;
   balance?: number; // Added for performance optimization
@@ -102,6 +103,7 @@ export interface Transaction {
   category: string;
   date: DateString;
   user_id: string | null; // Nullable to match database schema
+  historical_user_name?: string | null;
   account_id: string;
   to_account_id?: string | null;
   frequency?: TransactionFrequencyType | null;

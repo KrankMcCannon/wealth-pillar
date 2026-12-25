@@ -1,90 +1,41 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleClerkWebhook } from './clerk-webhook-handler';
-import { clerkClient } from '@clerk/nextjs/server';
-vi.mock('@clerk/nextjs/server', () => ({ clerkClient: vi.fn() }));
-
-vi.mock('@/server/use-cases/users/user.use-cases', () => ({
-  ensureClerkIdentityStubUseCase: vi.fn(),
-  getUserByClerkIdUseCase: vi.fn(),
-  updateUserProfileUseCase: vi.fn(),
-  deleteUserUseCase: vi.fn(),
-}));
-
+import { syncClerkIdentityUseCase } from '@/server/use-cases/users/sync-profile-with-clerk.use-case';
 import {
-  ensureClerkIdentityStubUseCase,
-  getUserByClerkIdUseCase,
-  updateUserProfileUseCase,
   deleteUserUseCase,
+  getUserByClerkIdUseCase,
 } from '@/server/use-cases/users/user.use-cases';
-
-describe('handleClerkWebhook', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(clerkClient).mockResolvedValue({
-      users: {
-        getUser: vi.fn(async () => ({
-          firstName: 'New',
-          lastName: 'Name',
-          primaryEmailAddressId: 'em_1',
-          emailAddresses: [
-            { id: 'em_1', emailAddress: 'new@b.com', verification: { status: 'verified' } },
-          ],
-        })),
-      },
-    } as never);
+vi.mock('@/server/use-cases/users/sync-profile-with-clerk.use-case', () => ({
+  syncClerkIdentityUseCase: vi.fn(),
+}));
+vi.mock('@/server/use-cases/users/clerk-identity-lock', () => ({
+  withClerkIdentityLock: (_id: string, work: () => Promise<void>) => work(),
+}));
+vi.mock('@/server/use-cases/users/user.use-cases', () => ({
+  deleteUserUseCase: vi.fn(),
+  getUserByClerkIdUseCase: vi.fn(),
+}));
+describe('Clerk webhook', () => {
+  beforeEach(() => vi.resetAllMocks());
+  it('synchronizes created and updated events from current provider state', async () => {
+    await handleClerkWebhook({ type: 'user.created', data: { id: 'c1' } } as never);
+    await handleClerkWebhook({ type: 'user.updated', data: { id: 'c1' } } as never);
+    expect(syncClerkIdentityUseCase).toHaveBeenNthCalledWith(1, 'c1', true);
+    expect(syncClerkIdentityUseCase).toHaveBeenNthCalledWith(2, 'c1', false);
   });
-
-  it('creates identity stub on user.created', async () => {
-    await handleClerkWebhook({
-      type: 'user.created',
-      data: {
-        id: 'clerk_1',
-        email_addresses: [{ id: 'em_1', email_address: 'a@b.com' }],
-        primary_email_address_id: 'em_1',
-        first_name: 'Ada',
-        last_name: 'Lovelace',
-      },
-    } as never);
-
-    expect(ensureClerkIdentityStubUseCase).toHaveBeenCalledWith({
-      clerkId: 'clerk_1',
-      email: 'a@b.com',
-      name: 'Ada Lovelace',
-    });
+  it('retires an existing identity and ignores a repeated deletion', async () => {
+    vi.mocked(getUserByClerkIdUseCase)
+      .mockResolvedValueOnce({ id: 'u1' } as never)
+      .mockResolvedValueOnce(null);
+    const event = { type: 'user.deleted', data: { id: 'c1' } } as never;
+    await handleClerkWebhook(event);
+    await handleClerkWebhook(event);
+    expect(deleteUserUseCase).toHaveBeenCalledExactlyOnceWith('u1');
   });
-
-  it('updates profile on user.updated when user exists', async () => {
-    vi.mocked(getUserByClerkIdUseCase).mockResolvedValue({
-      id: 'u1',
-      email: 'old@b.com',
-      name: 'Old',
-    } as never);
-
-    await handleClerkWebhook({
-      type: 'user.updated',
-      data: {
-        id: 'clerk_1',
-        email_addresses: [{ id: 'em_1', email_address: 'stale@b.com' }],
-        primary_email_address_id: 'em_1',
-        first_name: 'New',
-        last_name: 'Name',
-      },
-    } as never);
-
-    expect(updateUserProfileUseCase).toHaveBeenCalledWith('u1', {
-      name: 'New Name',
-      email: 'new@b.com',
-    });
-  });
-
-  it('deletes user on user.deleted when found', async () => {
-    vi.mocked(getUserByClerkIdUseCase).mockResolvedValue({ id: 'u1' } as never);
-
-    await handleClerkWebhook({
-      type: 'user.deleted',
-      data: { id: 'clerk_1' },
-    } as never);
-
-    expect(deleteUserUseCase).toHaveBeenCalledWith('u1');
+  it('propagates processing failures for delivery retry', async () => {
+    vi.mocked(syncClerkIdentityUseCase).mockRejectedValue(new Error('private'));
+    await expect(
+      handleClerkWebhook({ type: 'user.updated', data: { id: 'c1' } } as never)
+    ).rejects.toThrow();
   });
 });

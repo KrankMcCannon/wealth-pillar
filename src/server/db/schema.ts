@@ -395,6 +395,9 @@ export const users = pgTable(
   'users',
   {
     id: uuid().defaultRandom().primaryKey(),
+    deleted_at: timestamp('deleted_at', { withTimezone: true }),
+    historical_name: text('historical_name'),
+    deleted_clerk_hash: text('deleted_clerk_hash').unique('users_deleted_clerk_hash_key'),
     clerk_id: text('clerk_id').unique('users_clerk_id_key'),
     name: text().notNull(),
     email: text().notNull().unique('users_email_key'),
@@ -408,6 +411,10 @@ export const users = pgTable(
     default_account_id: uuid('default_account_id'),
   },
   (table) => [
+    check(
+      'users_deleted_identity_check',
+      sql`deleted_at IS NULL OR (clerk_id IS NULL AND default_account_id IS NULL AND deleted_clerk_hash IS NOT NULL AND historical_name IS NOT NULL)`
+    ),
     index('users_default_account_idx').on(table.default_account_id),
 
     foreignKey({
@@ -467,6 +474,7 @@ export const accounts = pgTable(
       .default(sql`0`)
       .notNull(),
     liquidity: text(),
+    archived_at: timestamp('archived_at', { withTimezone: true }),
   },
   (table) => [
     foreignKey({
@@ -502,6 +510,7 @@ export const accounts = pgTable(
       for: 'delete',
       to: ['public'],
     }),
+    check('accounts_archived_zero_balance', sql`archived_at IS NULL OR coalesce(balance, 0) = 0`),
     check(
       'accounts_type_check',
       sql`type = ANY (ARRAY['payroll'::text, 'savings'::text, 'cash'::text, 'investments'::text])`
@@ -1246,5 +1255,28 @@ export const financialOperations = pgTable(
       columns: [table.group_id, table.actor_id, table.kind, table.operation_id],
     }),
     index('financial_operations_actor').on(table.actor_id, table.created_at),
+  ]
+).enableRLS();
+
+export const accountManagers = pgTable(
+  'account_managers',
+  {
+    account_id: uuid().notNull(),
+    user_id: uuid().notNull(),
+    group_id: uuid().notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'account_managers_pkey', columns: [table.account_id, table.user_id] }),
+    foreignKey({
+      name: 'account_managers_account_fkey',
+      columns: [table.account_id, table.group_id],
+      foreignColumns: [accounts.id, accounts.group_id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'account_managers_user_fkey',
+      columns: [table.user_id, table.group_id],
+      foreignColumns: [users.id, users.group_id],
+    }).onDelete('cascade'),
+    index('account_managers_user_idx').on(table.user_id, table.group_id),
   ]
 ).enableRLS();

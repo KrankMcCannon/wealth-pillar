@@ -1,3 +1,4 @@
+import { resolveTransactionDestination } from './transaction-destination';
 import { performanceStage } from '@/server/db/performance-trace';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { TransactionsRepository } from '@/server/repositories/transactions.repository';
@@ -25,12 +26,8 @@ export async function createTransactionUseCase(
   if (!data.date) throw new Error('Date is required');
   validateId(data.group_id, 'Group ID');
 
-  if (data.type === 'transfer') {
-    validateId(data.to_account_id, 'Destination account');
-    if (data.to_account_id === data.account_id) {
-      throw new Error('Source and destination accounts must be different');
-    }
-  }
+  const destination = resolveTransactionDestination(data.type, data.account_id, data.to_account_id);
+  if (destination) validateId(destination, 'Destination account');
 
   const transactionDate = toDateTime(data.date);
   if (!transactionDate?.isValid) throw new Error('Invalid transaction date');
@@ -43,7 +40,7 @@ export async function createTransactionUseCase(
     date: transactionDate.toISODate()!,
     user_id: data.user_id || null,
     account_id: data.account_id,
-    to_account_id: data.to_account_id || null,
+    to_account_id: destination,
     frequency: 'once',
     group_id: data.group_id,
   };

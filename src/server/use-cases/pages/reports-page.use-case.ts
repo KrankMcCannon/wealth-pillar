@@ -1,3 +1,4 @@
+import { consistentFinancialRead } from '@/server/repositories/db-executor';
 import { withDatabaseOperation } from '@/server/db/telemetry';
 import { cacheLife, cacheTag } from 'next/cache';
 import { moneyToMinorUnits } from '@/lib/utils/exact-money';
@@ -73,104 +74,106 @@ async function getCachedReportsPageData(
   );
   cacheTag(`group:${groupId}:categories`, 'group:00000000-0000-0000-0000-000000000000:categories');
 
-  const preset = params.preset ?? DEFAULT_REPORTS_PRESET;
-  const customRange =
-    params.customStart && params.customEnd
-      ? { start: params.customStart, end: params.customEnd }
-      : null;
-  const now = financialDateTime(calendarDay).startOf('day').toJSDate();
+  return consistentFinancialRead(async () => {
+    const preset = params.preset ?? DEFAULT_REPORTS_PRESET;
+    const customRange =
+      params.customStart && params.customEnd
+        ? { start: params.customStart, end: params.customEnd }
+        : null;
+    const now = financialDateTime(calendarDay).startOf('day').toJSDate();
 
-  // An individual report only needs that person's YTD period anchor.
-  const relevantIds = requestedScope ? [requestedScope] : undefined;
-  const { accounts, periods, categories, users } = await getReportsPageContextUseCase(
-    groupId,
-    relevantIds,
-    preset === 'ytd'
-  );
-  const userIds = users.map((u) => u.id);
-  if (requestedScope && !userIds.includes(requestedScope)) throw new Error('NOT_FOUND');
-  if (preset === 'ytd') {
-    cacheTag(CACHE_TAGS.BUDGET_PERIODS);
-    for (const id of userIds) cacheTag(CACHE_TAGS.USER_BUDGET_PERIODS(id));
-  }
-
-  let current = getCurrentReportingWindow(preset, customRange, now);
-  let previous = getComparisonReportingWindow(preset, current, now);
-  if (preset === 'ytd') {
-    const anchor = resolveYtdBudgetStart(periods, now);
-    if (anchor) {
-      current = { ...current, start: financialDateTime(anchor).startOf('day').toJSDate() };
-      previous = {
-        start: financialDateTime(current.start).minus({ years: 1 }).startOf('day').toJSDate(),
-        end: financialDateTime(current.end).minus({ years: 1 }).endOf('day').toJSDate(),
-      };
+    // An individual report only needs that person's YTD period anchor.
+    const relevantIds = requestedScope ? [requestedScope] : undefined;
+    const { accounts, periods, categories, users } = await getReportsPageContextUseCase(
+      groupId,
+      relevantIds,
+      preset === 'ytd'
+    );
+    const userIds = users.map((u) => u.id);
+    if (requestedScope && !userIds.includes(requestedScope)) throw new Error('NOT_FOUND');
+    if (preset === 'ytd') {
+      cacheTag(CACHE_TAGS.BUDGET_PERIODS);
+      for (const id of userIds) cacheTag(CACHE_TAGS.USER_BUDGET_PERIODS(id));
     }
-  }
 
-  const matched =
-    params.view !== undefined && params.view !== 'comparison'
-      ? null
-      : resolveReportComparison(preset, current, previous, now);
-  const shorten = matched !== null && matched.current.end.getTime() !== current.end.getTime();
-  const [headline = [], prior = [], shortened = []] =
-    params.view === 'cycles'
-      ? []
-      : await getReportWindowInputs(
-          groupId,
-          [current, matched?.previous, shorten ? matched?.current : undefined],
-          accounts,
-          requestedScope
-        );
+    let current = getCurrentReportingWindow(preset, customRange, now);
+    let previous = getComparisonReportingWindow(preset, current, now);
+    if (preset === 'ytd') {
+      const anchor = resolveYtdBudgetStart(periods, now);
+      if (anchor) {
+        current = { ...current, start: financialDateTime(anchor).startOf('day').toJSDate() };
+        previous = {
+          start: financialDateTime(current.start).minus({ years: 1 }).startOf('day').toJSDate(),
+          end: financialDateTime(current.end).minus({ years: 1 }).endOf('day').toJSDate(),
+        };
+      }
+    }
 
-  const prepared = prepareReportsCalculations(headline, accounts, [current]);
-  const section = buildReportsSectionViewModel(
-    headline,
-    accounts,
-    categories,
-    userIds,
-    current,
-    null,
-    requestedScope,
-    undefined,
-    prepared
-  );
-  return {
-    section:
-      params.view === 'overview'
-        ? { ...section, topExpenses: section.topExpenses.slice(0, REPORT_CATEGORY_PREVIEW_SIZE) }
-        : section,
-    ...(params.view === 'overview'
-      ? {
-          categoryPreview: {
-            hasMore: section.topExpenses.length > REPORT_CATEGORY_PREVIEW_SIZE,
-            positiveCents: section.topExpenses
-              .reduce(
-                (sum, item) => sum + (item.total > 0 ? moneyToMinorUnits(item.total) : BigInt(0)),
-                BigInt(0)
-              )
-              .toString(),
-          },
-        }
-      : {}),
-    comparison: matched
-      ? buildReportsComparison(
-          shorten ? shortened : headline,
-          prior,
-          accounts,
-          categories,
-          matched.current,
-          matched.previous,
-          requestedScope,
-          shorten ? undefined : prepared
-        )
-      : null,
-    comparisonMode: matched?.mode ?? null,
-    scope: requestedScope ?? 'all',
-    preset,
-    currentWindow: dateRange(current),
-    comparisonCurrentWindow: matched ? dateRange(matched.current) : null,
-    comparisonWindow: matched ? dateRange(matched.previous) : null,
-  };
+    const matched =
+      params.view !== undefined && params.view !== 'comparison'
+        ? null
+        : resolveReportComparison(preset, current, previous, now);
+    const shorten = matched !== null && matched.current.end.getTime() !== current.end.getTime();
+    const [headline = [], prior = [], shortened = []] =
+      params.view === 'cycles'
+        ? []
+        : await getReportWindowInputs(
+            groupId,
+            [current, matched?.previous, shorten ? matched?.current : undefined],
+            accounts,
+            requestedScope
+          );
+
+    const prepared = prepareReportsCalculations(headline, accounts, [current]);
+    const section = buildReportsSectionViewModel(
+      headline,
+      accounts,
+      categories,
+      userIds,
+      current,
+      null,
+      requestedScope,
+      undefined,
+      prepared
+    );
+    return {
+      section:
+        params.view === 'overview'
+          ? { ...section, topExpenses: section.topExpenses.slice(0, REPORT_CATEGORY_PREVIEW_SIZE) }
+          : section,
+      ...(params.view === 'overview'
+        ? {
+            categoryPreview: {
+              hasMore: section.topExpenses.length > REPORT_CATEGORY_PREVIEW_SIZE,
+              positiveCents: section.topExpenses
+                .reduce(
+                  (sum, item) => sum + (item.total > 0 ? moneyToMinorUnits(item.total) : BigInt(0)),
+                  BigInt(0)
+                )
+                .toString(),
+            },
+          }
+        : {}),
+      comparison: matched
+        ? buildReportsComparison(
+            shorten ? shortened : headline,
+            prior,
+            accounts,
+            categories,
+            matched.current,
+            matched.previous,
+            requestedScope,
+            shorten ? undefined : prepared
+          )
+        : null,
+      comparisonMode: matched?.mode ?? null,
+      scope: requestedScope ?? 'all',
+      preset,
+      currentWindow: dateRange(current),
+      comparisonCurrentWindow: matched ? dateRange(matched.current) : null,
+      comparisonWindow: matched ? dateRange(matched.previous) : null,
+    };
+  });
 }
 
 export async function getReportsPageDataUseCase(

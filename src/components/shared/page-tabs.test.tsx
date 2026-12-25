@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PageTabs, PageTabsSticky } from './page-tabs';
+import { PageTabs, PageTabsSticky, PageTabPanel } from './page-tabs';
 
 describe('PageTabs', () => {
   const items = [
@@ -28,6 +28,25 @@ describe('PageTabs', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Sandbox' }));
     expect(onValueChange).toHaveBeenCalledWith('sandbox');
+  });
+
+  it('connects each tab to its panel', () => {
+    render(
+      <>
+        <PageTabs value="personal" ariaLabel="Sections" items={items} />
+        <PageTabPanel value="personal" active>
+          Personal content
+        </PageTabPanel>
+        <PageTabPanel value="sandbox" active={false}>
+          Sandbox content
+        </PageTabPanel>
+      </>
+    );
+    const tab = screen.getByRole('tab', { name: 'Personale' });
+    const panel = screen.getByRole('tabpanel', { name: 'Personale' });
+    expect(tab).toHaveAttribute('aria-controls', panel.id);
+    expect(panel).toHaveAttribute('aria-labelledby', tab.id);
+    expect(screen.queryByText('Sandbox content')).not.toBeInTheDocument();
   });
 
   it('renders member chips above the switch in the sticky chrome', () => {

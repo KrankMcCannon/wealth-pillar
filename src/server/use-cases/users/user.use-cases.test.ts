@@ -2,11 +2,20 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ensureClerkIdentityStubUseCase } from './user.use-cases';
 import { UsersRepository } from '@/server/repositories/users.repository';
 
+vi.mock('./clerk-identity-lock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./clerk-identity-lock')>()),
+  withClerkIdentityLock: (_id: string, work: () => unknown) => work(),
+}));
+vi.mock('@/server/repositories/db-executor', () => ({
+  financialTransaction: (work: (tx: object) => unknown) => work({}),
+}));
 vi.mock('@/server/repositories/users.repository', () => ({
   UsersRepository: {
     findByClerkId: vi.fn(),
     findByEmail: vi.fn(),
     create: vi.fn(),
+    lockIdentity: vi.fn(),
+    isRetiredIdentity: vi.fn(async () => false),
   },
 }));
 

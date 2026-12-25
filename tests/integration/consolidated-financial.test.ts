@@ -1253,3 +1253,93 @@ it('preserves imported notification movements and receipts without maintaining r
     result: historicalReceipt,
   });
 });
+
+it('requires explicit account management and preserves archived ledger history', async () => {
+  const { deleteAccountAction } = await import('@/features/accounts/actions/account-actions');
+  const { FinancialResourcePolicy } =
+    await import('@/server/permissions/financial-resource-policy');
+  // Existing associations alone do not prove management authority.
+  const policy = new FinancialResourcePolicy(actor);
+  await financialTransaction(async (tx) => {
+    expect(await policy.assertAccountManagement(account)).toBeNull();
+    expect(await policy.assertAccountManagement(account, true)).not.toBeNull();
+    await AccountsRepository.replaceManagers(account, group, [actorId], tx);
+  });
+  const result = await createTransactionAction({ ...input(), amount: 1 }, randomUUID());
+  expect(result.error).toBeNull();
+  expect((await deleteAccountAction(account, undefined, randomUUID())).error).toBeTruthy();
+  expect(
+    (await createTransactionAction({ ...input(), type: 'income', amount: 1 }, randomUUID())).error
+  ).toBeNull();
+  expect((await deleteAccountAction(account, undefined, randomUUID())).error).toBeNull();
+  const [state] = await client`select archived_at from accounts where id=${account}`;
+  expect(state?.archived_at).toBeTruthy();
+  const [ledger] =
+    await client`select count(*)::int as count from transactions where account_id=${account}`;
+  expect(ledger?.count).toBe(2);
+  expect((await createTransactionAction(input(), randomUUID())).error).toBeTruthy();
+});
+
+it('allows the last manager to resign and an administrator to explicitly assign a successor', async () => {
+  const { updateAccountAction } = await import('@/features/accounts/actions/account-actions');
+  const successor = randomUUID();
+  await client`insert into users(id,group_id,role,name,email) values
+    (${successor},${group},'member','Successor','successor@example.test')`;
+  await AccountsRepository.replaceManagers(account, group, [actorId], db);
+  expect(
+    (
+      await updateAccountAction(
+        account,
+        { relinquishManagement: true },
+        false,
+        undefined,
+        randomUUID()
+      )
+    ).error
+  ).toBeNull();
+  expect(await AccountsRepository.managerIds(account, db)).toEqual([]);
+  expect((await updateAccountAction(account, { name: 'Implicit' })).error).toBeTruthy();
+  expect(
+    (
+      await updateAccountAction(
+        account,
+        { recoveryManagerId: successor },
+        false,
+        undefined,
+        randomUUID()
+      )
+    ).error
+  ).toBeNull();
+  expect(await AccountsRepository.managerIds(account, db)).toEqual([successor]);
+  expect((await updateAccountAction(account, { recoveryManagerId: actorId })).error).toBeTruthy();
+});
+
+it('retires an identity atomically without deleting shared movements or restoring access on retry', async () => {
+  const { deleteUserUseCase } = await import('@/server/use-cases/users/user.use-cases');
+  await AccountsRepository.replaceManagers(account, group, [actorId], db);
+  const created = await createTransactionAction({ ...input(), amount: 2 }, randomUUID());
+  expect(created.error).toBeNull();
+  await deleteUserUseCase(actorId);
+  await deleteUserUseCase(actorId);
+  const [user] =
+    await client`select clerk_id, deleted_at, historical_name, deleted_clerk_hash from users where id=${actorId}`;
+  expect(user).toMatchObject({ clerk_id: null, historical_name: 'Synthetic' });
+  expect(user?.deleted_at).toBeTruthy();
+  expect(user?.deleted_clerk_hash).toBeTruthy();
+  const [ledger] =
+    await client`select user_id, amount::text as amount from transactions where id=${created.data!.id}`;
+  expect(ledger).toMatchObject({ user_id: actorId, amount: '2.00' });
+  expect(await AccountsRepository.managerIds(account, db)).toEqual([]);
+  expect((await createTransactionAction(input(), randomUUID())).error).toBeTruthy();
+});
+
+it('keeps report context reads on one snapshot while a concurrent write commits', async () => {
+  const { consistentFinancialRead } = await import('@/server/repositories/db-executor');
+  await consistentFinancialRead(async () => {
+    const before = await AccountsRepository.findById(account);
+    await client`update accounts set name='Changed concurrently' where id=${account}`;
+    const after = await AccountsRepository.findById(account);
+    expect(after?.name).toBe(before?.name);
+  });
+  expect((await AccountsRepository.findById(account))?.name).toBe('Changed concurrently');
+});

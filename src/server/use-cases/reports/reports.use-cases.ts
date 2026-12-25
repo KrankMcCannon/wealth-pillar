@@ -1,3 +1,4 @@
+import type { DbExecutor } from '@/server/repositories/db-executor';
 import type { LedgerEntry as Transaction } from '@/server/ledger/aggregate';
 import { financialDateTime, financialDateKey } from '@/lib/utils/financial-date';
 import type { Account, Budget, BudgetPeriod, User } from '@/lib/types';
@@ -14,6 +15,7 @@ import { calculateEnvelopePeriodTotals } from '@/server/use-cases/budgets/budget
 import { getBudgetsByGroupUseCase } from '@/server/use-cases/budgets/get-budgets.use-case';
 import { parsePeriodDates } from '@/server/use-cases/shared/period.logic';
 import type { DateWindow } from './report.logic';
+import { mergePeriodWindows } from './period-windows';
 
 /** Spent vs allocation: live envelope spend (income/expense and categorized transfers). */
 export interface ReportPeriodSummary {
@@ -169,11 +171,15 @@ export async function getReportsPageContextUseCase(
 }
 
 /** Inputs consumed by the on-demand budget-period summaries. */
-export async function getReportsPeriodContextUseCase(groupId: string, groupUserIds?: string[]) {
+export async function getReportsPeriodContextUseCase(
+  groupId: string,
+  groupUserIds?: string[],
+  executor?: DbExecutor
+) {
   const [{ periods }, accounts, budgets] = await Promise.all([
     getReportsUsersAndPeriodsUseCase(groupId, groupUserIds),
     getNormalizedReportsAccountsUseCase(groupId),
-    getBudgetsByGroupUseCase(groupId),
+    executor ? getBudgetsByGroupUseCase(groupId, executor) : getBudgetsByGroupUseCase(groupId),
   ]);
   return { periods, accounts, budgets };
 }
@@ -240,10 +246,14 @@ export async function getReportsPeriodSummariesUseCase(
     );
   if (!relevant.length) return [];
 
-  const ledger = await TransactionsRepository.aggregateByGroup(groupId, {
-    startDate: new Date(Math.min(...relevant.map(({ dates }) => dates[0].toMillis()))),
-    endDate: new Date(Math.max(...relevant.map(({ dates }) => dates[1].toMillis()))),
-  });
+  const ledger: Transaction[] = [];
+  for (const [start, end] of mergePeriodWindows(relevant.map(({ dates }) => dates))) {
+    const rows = await TransactionsRepository.aggregateByGroup(groupId, {
+      startDate: start.toJSDate(),
+      endDate: end.toJSDate(),
+    });
+    ledger.push(...rows);
+  }
   return calculatePeriodSummariesUseCase(
     relevant.map(({ period }) => period),
     ledger,

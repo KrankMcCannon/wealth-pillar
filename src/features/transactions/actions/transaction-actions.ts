@@ -128,11 +128,17 @@ export async function updateTransactionAction(
       }
 
       const updates = parsed.data as Partial<CreateTransactionInput>;
-      await policy.assertTransaction({
-        ...existingTransaction,
-        ...updates,
-        group_id: updates.group_id ?? existingTransaction.group_id ?? null,
-      });
+      await policy.assertTransaction(
+        {
+          ...existingTransaction,
+          ...updates,
+          group_id: updates.group_id ?? existingTransaction.group_id ?? null,
+        },
+        (updates.account_id === undefined ||
+          updates.account_id === existingTransaction.account_id) &&
+          (updates.to_account_id === undefined ||
+            updates.to_account_id === existingTransaction.to_account_id)
+      );
       const data = await updateTransactionUseCase(
         id,
         parsed.data as Partial<CreateTransactionInput>,

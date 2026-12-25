@@ -1,6 +1,7 @@
 'use server';
 
 import { runDurableAction } from '@/lib/server-action/run-durable-action';
+import { financialTransaction } from '@/server/repositories/db-executor';
 
 import { getTranslations } from 'next-intl/server';
 import { runAuthorizedMutation } from '@/lib/server-action/run-authorized-mutation';
@@ -10,16 +11,45 @@ import {
   updateAccountUseCase,
   deleteAccountUseCase,
   recalculateAccountBalanceUseCase,
-  getAccountByIdUseCase,
   type CreateAccountInput,
   type UpdateAccountInput,
 } from '@/server/use-cases/accounts/account.use-cases';
 import { setUserDefaultAccountUseCase } from '@/server/use-cases/users/user.use-cases';
 import type { ServiceResult } from '@/lib/types/service-result';
 import { Account } from '@/lib/types';
-import { AccessScope } from '@/lib/permissions/access-scope';
 import { defaultAccountUserId } from '@/features/accounts/utils/default-account-id';
+import { AccessScope } from '@/lib/permissions/access-scope';
 import { FinancialResourcePolicy } from '@/server/permissions/financial-resource-policy';
+import { defaultLiquidityForType } from '@/lib/utils/account-classification';
+
+class AccountActionRejected extends Error {
+  constructor(readonly result: ServiceResult<unknown>) {
+    super('Account action rejected');
+  }
+}
+
+/** Keep authorization locks through the write even when durable operations are disabled. */
+async function runAccountAction<T>(
+  kind: string,
+  payload: unknown,
+  operationId: string | undefined,
+  execute: () => Promise<ServiceResult<T>>
+): Promise<ServiceResult<T>> {
+  return runDurableAction(kind, payload, operationId, async () => {
+    try {
+      return await financialTransaction(async () => {
+        const actor = await getCurrentUser();
+        if (actor?.group_id) await new FinancialResourcePolicy(actor).lockActor();
+        const result = await execute();
+        if (result.error) throw new AccountActionRejected(result);
+        return result;
+      });
+    } catch (error) {
+      if (error instanceof AccountActionRejected) return error.result as ServiceResult<T>;
+      throw error;
+    }
+  });
+}
 
 export type { ServiceResult } from '@/lib/types/service-result';
 
@@ -39,7 +69,7 @@ export async function createAccountAction(
   locale?: string,
   operationId?: string
 ): Promise<ServiceResult<Account>> {
-  return runDurableAction(
+  return runAccountAction(
     'createAccountAction',
     [input, isDefault, locale],
     operationId,
@@ -59,7 +89,9 @@ export async function createAccountAction(
 
         const policy = new FinancialResourcePolicy(currentUser);
         policy.assertGroup(input.group_id);
-        await policy.assertUsers(input.user_ids);
+        if (!AccessScope.for(currentUser).isAdmin && !input.user_ids.includes(currentUser.id))
+          return { data: null, error: t('errors.noPermissionUpdate') };
+        await policy.assertGroupMembers(input.user_ids);
         const account = await createAccountUseCase({ ...input, group_id: policy.groupId });
 
         const defaultUserId = defaultAccountUserId(isDefault, input.user_ids, currentUser.id);
@@ -89,7 +121,7 @@ export async function updateAccountAction(
   locale?: string,
   operationId?: string
 ): Promise<ServiceResult<Account>> {
-  return runDurableAction(
+  return runAccountAction(
     'updateAccountAction',
     [accountId, input, isDefault, locale],
     operationId,
@@ -102,33 +134,60 @@ export async function updateAccountAction(
           return { data: null, error: t('errors.unauthenticated') };
         }
 
-        const existingAccount = await getAccountByIdUseCase(accountId);
-
-        if (currentUser.group_id !== existingAccount.group_id) {
-          return { data: null, error: t('errors.noPermissionUpdate') };
-        }
-
-        const scope = AccessScope.for(currentUser);
-        if (!scope.canViewShared(existingAccount)) {
-          return { data: null, error: t('errors.noPermissionUpdate') };
-        }
-
-        if (input.user_ids) {
-          for (const userId of input.user_ids) {
-            if (!scope.canViewUser(userId)) {
-              return { data: null, error: t('errors.noPermissionUpdate') };
-            }
-          }
-        }
+        const policy = new FinancialResourcePolicy(currentUser);
+        const management = await policy.assertAccountManagement(
+          accountId,
+          Boolean(input.recoveryManagerId)
+        );
+        if (!management) return { data: null, error: t('errors.noPermissionUpdate') };
+        const existingAccount = management.account;
 
         if (input.name !== undefined && input.name.trim() === '')
           return { data: null, error: t('errors.nameEmpty') };
-        if (input.user_ids?.length === 0) return { data: null, error: t('errors.userRequired') };
+        if (input.user_ids?.length === 0 && !input.recoveryManagerId)
+          return { data: null, error: t('errors.userRequired') };
 
-        const policy = new FinancialResourcePolicy(currentUser);
         if ('group_id' in input) policy.assertGroup(input.group_id);
-        if (input.user_ids) await policy.assertUsers(input.user_ids);
-        const account = await updateAccountUseCase(accountId, input);
+        if (input.recoveryManagerId && management.managers.length)
+          return { data: null, error: t('errors.noPermissionUpdate') };
+        if (
+          input.recoveryManagerId &&
+          ((input.name !== undefined && input.name !== existingAccount.name) ||
+            (input.type !== undefined && input.type !== existingAccount.type) ||
+            (input.liquidity !== undefined &&
+              input.liquidity !==
+                (existingAccount.liquidity ?? defaultLiquidityForType(existingAccount.type))) ||
+            (input.user_ids !== undefined &&
+              (input.user_ids.length !== existingAccount.user_ids.length ||
+                input.user_ids.some((id) => !existingAccount.user_ids.includes(id)))))
+        )
+          return { data: null, error: t('errors.noPermissionUpdate') };
+        if (
+          input.relinquishManagement &&
+          (input.recoveryManagerId || !management.managers.includes(currentUser.id))
+        )
+          return { data: null, error: t('errors.noPermissionUpdate') };
+        if (input.user_ids) await policy.assertGroupMembers(input.user_ids);
+        if (input.recoveryManagerId) await policy.assertGroupMembers([input.recoveryManagerId]);
+        const userIds = input.recoveryManagerId
+          ? [...new Set([...(input.user_ids ?? existingAccount.user_ids), input.recoveryManagerId])]
+          : input.user_ids;
+        let managers = input.recoveryManagerId
+          ? [input.recoveryManagerId]
+          : input.user_ids === undefined
+            ? undefined
+            : management.managers.length
+              ? input.user_ids.filter(
+                  (id) => management.managers.includes(id) || !existingAccount.user_ids.includes(id)
+                )
+              : undefined;
+        if (input.relinquishManagement)
+          managers = (managers ?? management.managers).filter((id) => id !== currentUser.id);
+        const account = await updateAccountUseCase(
+          accountId,
+          { ...input, ...(userIds ? { user_ids: userIds } : {}) },
+          managers
+        );
 
         const defaultUserId = defaultAccountUserId(
           isDefault,
@@ -159,25 +218,27 @@ export async function deleteAccountAction(
   locale?: string,
   operationId?: string
 ): Promise<ServiceResult<boolean>> {
-  return runDurableAction('deleteAccountAction', [accountId, locale], operationId, async () => {
+  return runAccountAction('deleteAccountAction', [accountId, locale], operationId, async () => {
     const t = await getAccountsActionTranslator(locale);
     return runAuthorizedMutation({
       unauthenticatedError: t('errors.unauthenticated'),
       authorize: async (currentUser) => {
-        const existingAccount = await getAccountByIdUseCase(accountId);
-        if (currentUser.group_id !== existingAccount.group_id) {
-          return { data: null, error: t('errors.noPermissionDelete') };
-        }
-        if (!AccessScope.for(currentUser).canViewShared(existingAccount)) {
-          return { data: null, error: t('errors.noPermissionDelete') };
-        }
+        const management = await new FinancialResourcePolicy(currentUser).assertAccountManagement(
+          accountId
+        );
+        if (!management) return { data: null, error: t('errors.noPermissionDelete') };
         return null;
       },
       mutate: async () => {
         await deleteAccountUseCase(accountId);
         return true;
       },
-      formatError: (error) => (error instanceof Error ? error.message : t('errors.deleteFailed')),
+      formatError: (error) =>
+        error instanceof Error && error.message === 'ACCOUNT_BALANCE_NOT_ZERO'
+          ? t('errors.archiveBalanceNotZero')
+          : error instanceof Error
+            ? error.message
+            : t('errors.deleteFailed'),
     });
   });
 }
@@ -190,7 +251,7 @@ export async function recalculateAccountBalanceAction(
   locale?: string,
   operationId?: string
 ): Promise<ServiceResult<Account>> {
-  return runDurableAction(
+  return runAccountAction(
     'recalculateAccountBalanceAction',
     [accountId, locale],
     operationId,
@@ -199,13 +260,10 @@ export async function recalculateAccountBalanceAction(
       return runAuthorizedMutation({
         unauthenticatedError: t('errors.unauthenticated'),
         authorize: async (currentUser) => {
-          const existingAccount = await getAccountByIdUseCase(accountId);
-          if (currentUser.group_id !== existingAccount.group_id) {
-            return { data: null, error: t('errors.noPermissionUpdate') };
-          }
-          if (!AccessScope.for(currentUser).canViewShared(existingAccount)) {
-            return { data: null, error: t('errors.noPermissionUpdate') };
-          }
+          const management = await new FinancialResourcePolicy(currentUser).assertAccountManagement(
+            accountId
+          );
+          if (!management) return { data: null, error: t('errors.noPermissionUpdate') };
           return null;
         },
         mutate: async () => recalculateAccountBalanceUseCase(accountId),

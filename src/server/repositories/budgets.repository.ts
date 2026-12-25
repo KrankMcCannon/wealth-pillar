@@ -45,9 +45,12 @@ export class BudgetsRepository {
     return serialize(result) as unknown as Budget[];
   }
 
-  static async getByGroup(groupId: string): Promise<Budget[]> {
+  static async getByGroup(groupId: string, executor?: DbExecutor): Promise<Budget[]> {
     const result = await readWithRetry(() =>
-      resolveDb().select(budgetReadColumns()).from(budgets).where(eq(budgets.group_id, groupId))
+      resolveDb(executor)
+        .select(budgetReadColumns())
+        .from(budgets)
+        .where(eq(budgets.group_id, groupId))
     );
     return serialize(result) as unknown as Budget[];
   }

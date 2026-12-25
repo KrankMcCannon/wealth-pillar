@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { verifyWebhook } from '@clerk/nextjs/webhooks';
 import { handleClerkWebhook } from '@/lib/webhooks/clerk-webhook-handler';
 
@@ -21,8 +22,8 @@ export async function POST(req: Request) {
   let evt;
   try {
     evt = await verifyWebhook(req as Parameters<typeof verifyWebhook>[0], { signingSecret });
-  } catch (err) {
-    console.error('Error verifying webhook:', err);
+  } catch {
+    console.warn(JSON.stringify({ event: 'clerk.webhook.invalid_signature' }));
     return new Response('Invalid signature', { status: 400 });
   }
 
@@ -32,23 +33,22 @@ export async function POST(req: Request) {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
-  } catch (error) {
-    const clerkId = evt?.data?.id ?? undefined;
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    const logPayload = {
-      eventType: evt?.type,
-      clerkId,
-      errorMessage,
-      stack: error instanceof Error ? error.stack : undefined,
-      timestamp: new Date().toISOString(),
-    };
-    console.error('[Clerk Webhook] Processing failed:', JSON.stringify(logPayload));
-    return new Response(
-      JSON.stringify({ error: 'Webhook processing failed', details: errorMessage }),
+  } catch {
+    const correlationId = randomUUID();
+    console.error(
+      JSON.stringify({
+        event: 'clerk.webhook.processing_failed',
+        correlationId,
+        eventType: evt.type,
+      })
+    );
+    return Response.json(
       {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
+        code: 'CLERK_WEBHOOK_PROCESSING_FAILED',
+        message: 'Webhook processing failed',
+        correlationId,
+      },
+      { status: 500 }
     );
   }
 }

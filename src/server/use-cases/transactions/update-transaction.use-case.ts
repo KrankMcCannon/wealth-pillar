@@ -1,3 +1,4 @@
+import { resolveTransactionDestination } from './transaction-destination';
 import { financialTransaction } from '@/server/repositories/db-executor';
 import { TransactionsRepository } from '@/server/repositories/transactions.repository';
 import type { UpdateTransactionInput } from '@/server/use-cases/transactions/types';
@@ -37,17 +38,17 @@ export async function updateTransactionUseCase(
         throw new Error('Cannot move a transaction to another group');
       }
 
-      if (data.type === 'transfer' || existing.type === 'transfer') {
-        const toAccountId =
-          data.to_account_id !== undefined ? data.to_account_id : existing.to_account_id;
-        const accountId = data.account_id ?? existing.account_id;
-        if ((data.type || existing.type) === 'transfer' && !toAccountId) {
-          throw new Error('Destination account is required for transfers');
-        }
-        if (toAccountId === accountId) {
-          throw new Error('Source and destination accounts must be different');
-        }
+      const finalType = data.type ?? existing.type;
+      if (finalType !== 'income' && finalType !== 'expense' && finalType !== 'transfer') {
+        throw new Error('Invalid transaction type');
       }
+      const destination = resolveTransactionDestination(
+        finalType,
+        data.account_id ?? existing.account_id,
+        data.to_account_id === undefined ? existing.to_account_id : data.to_account_id
+      );
+      // Clear a stale transfer destination when changing to income or expense.
+      updateData.to_account_id = destination;
 
       const row = await TransactionsRepository.update(id, updateData, tx);
       if (!row) throw new Error('Failed to update transaction');

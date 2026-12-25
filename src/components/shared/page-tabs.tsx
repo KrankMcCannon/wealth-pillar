@@ -17,10 +17,18 @@ type PageTabsProps = {
   ariaLabel: string;
   onValueChange?: (value: string) => void;
   className?: string;
+  idPrefix?: string;
 };
 
 /** Capsule page switch — investments template, shared by dashboard pages. */
-export function PageTabs({ value, items, ariaLabel, onValueChange, className }: PageTabsProps) {
+export function PageTabs({
+  value,
+  items,
+  ariaLabel,
+  onValueChange,
+  className,
+  idPrefix = 'page-tabs',
+}: PageTabsProps) {
   return (
     <Tabs
       value={value}
@@ -29,12 +37,46 @@ export function PageTabs({ value, items, ariaLabel, onValueChange, className }: 
     >
       <TabsList className={stitchPageTabs.list} aria-label={ariaLabel}>
         {items.map((item) => (
-          <TabsTrigger key={item.value} value={item.value} className={stitchPageTabs.trigger}>
+          <TabsTrigger
+            key={item.value}
+            value={item.value}
+            id={`${idPrefix}-tab-${item.value}`}
+            aria-controls={`${idPrefix}-panel-${item.value}`}
+            className={stitchPageTabs.trigger}
+          >
             {item.label}
           </TabsTrigger>
         ))}
       </TabsList>
     </Tabs>
+  );
+}
+
+/** Panels can sit outside the sticky tab bar while retaining their ARIA relationship. */
+export function PageTabPanel({
+  value,
+  active,
+  idPrefix = 'page-tabs',
+  children,
+  className,
+}: {
+  value: string;
+  active: boolean;
+  idPrefix?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      role="tabpanel"
+      id={`${idPrefix}-panel-${value}`}
+      aria-labelledby={`${idPrefix}-tab-${value}`}
+      hidden={!active}
+      tabIndex={0}
+      className={className}
+    >
+      {active ? children : null}
+    </div>
   );
 }
 

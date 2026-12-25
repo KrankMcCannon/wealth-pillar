@@ -1,5 +1,6 @@
 'use server';
 
+import { consistentFinancialRead } from '@/server/repositories/db-executor';
 import { cacheLife, cacheTag } from 'next/cache';
 import { financialDateTime } from '@/lib/utils/financial-date';
 import { getCurrentUser, getGroupUsers } from '@/lib/auth/cached-auth';
@@ -27,10 +28,16 @@ async function getCachedPeriods(groupId: string, userIds: string[], window: Repo
   );
   for (const id of userIds) cacheTag(CACHE_TAGS.USER_BUDGET_PERIODS(id));
   cacheTag(CACHE_TAGS.GROUP_USERS(groupId));
-  const { periods, accounts, budgets } = await getReportsPeriodContextUseCase(groupId, userIds);
-  return getReportsPeriodSummariesUseCase(groupId, periods, accounts, budgets, {
-    start: financialDateTime(window.start).startOf('day').toJSDate(),
-    end: financialDateTime(window.end).endOf('day').toJSDate(),
+  return consistentFinancialRead(async (executor) => {
+    const { periods, accounts, budgets } = await getReportsPeriodContextUseCase(
+      groupId,
+      userIds,
+      executor
+    );
+    return getReportsPeriodSummariesUseCase(groupId, periods, accounts, budgets, {
+      start: financialDateTime(window.start).startOf('day').toJSDate(),
+      end: financialDateTime(window.end).endOf('day').toJSDate(),
+    });
   });
 }
 
