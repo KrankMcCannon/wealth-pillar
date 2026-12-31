@@ -62,7 +62,7 @@
     "date-fns": "^4.4.0",
     "decimal.js": "10.6.0",
     "drizzle-orm": "^0.45.4",
-    "framer-motion": "^14.8.0",
+    "framer-motion": "^15.0.3",
     "fuse.js": "^7.5.0",
     "lucide-react": "^0.542.0",
     "luxon": "^3.7.2",
